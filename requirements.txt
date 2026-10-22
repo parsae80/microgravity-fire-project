@@ -1,0 +1,9 @@
+streamlit
+fastapi
+uvicorn
+pandas
+numpy
+plotly
+pydantic
+google-genai
+scikit-learn
