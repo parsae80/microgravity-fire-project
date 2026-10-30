@@ -12,8 +12,8 @@ import os
 import re
 from typing import Any
 
-from app.agent.tools import TOOL_SPECS, run_tool
-from app.config import CONFORMAL_ALPHA, HABITATS
+from backend.agent.tools import TOOL_SPECS, run_tool
+from backend.config import CONFORMAL_ALPHA, HABITATS
 
 MODEL = os.environ.get("LLM_MODEL", "claude-sonnet-5-5")
 MAX_STEPS = 6
