@@ -30,7 +30,6 @@ from fastapi import File, Form, UploadFile
 from app.agent.agent import run_agent
 from app.schemas import AgentRequest
 from app.services import UnknownHabitat, predict_payload
-from app.telemetry import analyze_telemetry, telemetry_available
 
 
 app = FastAPI(title="Flame in Freefall API", version="1.0.0")
