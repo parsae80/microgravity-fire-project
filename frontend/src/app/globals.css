@@ -2,14 +2,101 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-base text-ink antialiased;
-  background-image:
-    radial-gradient(1100px 500px at 90% -10%, rgba(255, 122, 61, 0.09), transparent 60%),
-    radial-gradient(900px 400px at -10% 110%, rgba(80, 120, 255, 0.07), transparent 60%);
-  min-height: 100vh;
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-base font-sans text-ink antialiased;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(1100px 500px at 90% -10%, rgb(var(--color-accent) / 0.08), transparent 60%),
+      radial-gradient(900px 400px at -10% 110%, rgb(var(--color-accent-2) / 0.06), transparent 60%);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-accent));
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  input[type='range'] {
+    accent-color: rgb(var(--color-accent));
+  }
 }
 
-input[type='range'] {
-  accent-color: #ff7a3d;
+@layer components {
+  .display-xl {
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 8.5vw, 8rem);
+    line-height: 0.92;
+    letter-spacing: -0.04em;
+    font-weight: 600;
+  }
+
+  .display-lg {
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 5.5vw, 5rem);
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    font-weight: 600;
+  }
+
+  .display-md {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 3.2vw, 2.9rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    font-weight: 600;
+  }
+
+  .eyebrow {
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: rgb(var(--color-muted));
+  }
+
+  .lede {
+    font-size: clamp(1.05rem, 1.35vw, 1.3rem);
+    line-height: 1.6;
+    max-width: 38rem;
+    color: rgb(var(--color-muted));
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-black;
+    transition: transform var(--dur-hover) var(--ease-out);
+  }
+  .btn-primary:hover {
+    transform: scale(1.03);
+  }
+  .btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium text-ink;
+    transition: border-color var(--dur-hover) var(--ease-out);
+  }
+  .btn-ghost:hover {
+    @apply border-accent;
+  }
+
+  .section-shell {
+    @apply mx-auto w-full max-w-[1200px] px-6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
