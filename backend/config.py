@@ -11,8 +11,8 @@ class AppConfig:
     """Centralized application configuration values."""
 
     project_name: str = "Flame in Freefall"
-    api_title: str = "Microgravity Fire AI API"
-    data_file: Path = Path(__file__).resolve().parent / "data" / "mock_telemetry.csv"
+    api_title: str = "Flame in Freefall API"
+    data_file: Path = Path(__file__).resolve().parent.parent / "data" / "mock_telemetry.csv"
     default_material: str = "Nomex"
 
 
