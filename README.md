@@ -1,25 +1,29 @@
 # Flame in Freefall: AI-Powered Fire Safety Insights
 
-Production-ready scaffold for a NASA Space Apps concept that analyzes synthetic microgravity combustion telemetry with a Streamlit dashboard, FastAPI backend, and modular AI analysis pipeline.
+Research dashboard for NASA microgravity combustion investigations, with a Next.js frontend and FastAPI backend.
 
 ## Structure
 
-- `web_app/`: Streamlit UI, visualization components, human validation controls, FastAPI API.
+- `frontend/`: Next.js user interface.
+- `backend/`: FastAPI service and supporting Python modules.
 - `data/mock_telemetry.csv`: Synthetic telemetry for ignition/extinction behavior.
 
 ## Quickstart
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-streamlit run web_app/app.py
-```
-
-API server:
+Run the API from the repository root:
 
 ```bash
-uvicorn web_app.api:app --reload
+uvicorn backend.main:app --reload --port 8000
 ```
+
+Run the frontend in a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`. The frontend uses `http://localhost:8000` for the API by default.
 
 The standalone telemetry AI engine has been removed for now. The dashboard and frontend remain in the repository. The telemetry sample data remains available for future use.

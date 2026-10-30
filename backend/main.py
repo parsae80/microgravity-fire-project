@@ -1,4 +1,4 @@
-"""Flame in Freefall API.  Run from backend/:  uvicorn app.main:app --reload --port 8000"""
+"""Flame in Freefall API. Run from the repository root: uvicorn backend.main:app --reload --port 8000"""
 
 from __future__ import annotations
 
@@ -7,19 +7,19 @@ import json
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.brief import make_brief
-from app.compare import compare_tests
-from app.config import DEFAULT_WEIGHTS, FRONTEND_ORIGINS, HABITATS
-from app.data.loader import load_tests
-from app.envelope import build_envelope
-from app.gravity import gravity_bounds
-from app.models.core import not_trained, predict_target
-from app.models.specs import specs_for
-from app.models.store import load_artifact, model_card
-from app.physics import physics_row
-from app.ranking import all_investigations, rank
-from app.schemas import BriefRequest, PredictRequest
-from app.utils import clean, records
+from backend.brief import make_brief
+from backend.compare import compare_tests
+from backend.config import DEFAULT_WEIGHTS, FRONTEND_ORIGINS, HABITATS
+from backend.data.loader import load_tests
+from backend.envelope import build_envelope
+from backend.gravity import gravity_bounds
+from backend.models.core import not_trained, predict_target
+from backend.models.specs import specs_for
+from backend.models.store import load_artifact, model_card
+from backend.physics import physics_row
+from backend.ranking import all_investigations, rank
+from backend.schemas import BriefRequest, PredictRequest
+from backend.utils import clean, records
 
 
 from io import StringIO
@@ -27,9 +27,9 @@ from io import StringIO
 import pandas as pd
 from fastapi import File, Form, UploadFile
 
-from app.agent.agent import run_agent
-from app.schemas import AgentRequest
-from app.services import UnknownHabitat, predict_payload
+from backend.agent.agent import run_agent
+from backend.schemas import AgentRequest
+from backend.services import UnknownHabitat, predict_payload
 
 
 app = FastAPI(title="Flame in Freefall API", version="1.0.0")

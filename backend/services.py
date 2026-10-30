@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from app.config import HABITATS
-from app.gravity import gravity_bounds
-from app.models.core import not_trained, predict_target
-from app.models.specs import specs_for
-from app.models.store import load_artifact
-from app.physics import physics_row
-from app.utils import clean
+from backend.config import HABITATS
+from backend.gravity import gravity_bounds
+from backend.models.core import not_trained, predict_target
+from backend.models.specs import specs_for
+from backend.models.store import load_artifact
+from backend.physics import physics_row
+from backend.utils import clean
 
 
 class UnknownHabitat(KeyError):
