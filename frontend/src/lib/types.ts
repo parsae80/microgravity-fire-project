@@ -119,5 +119,5 @@ export interface EnvelopePoint {
   flow_cm_s: number | null
   gravity_g: number | null
   source_ref: string
-  outcome: 'burned' | 'extinguished' | 'no sustained flame' |
+  outcome: 'burned' | 'extinguished' | 'no sustained flame' 
 }
