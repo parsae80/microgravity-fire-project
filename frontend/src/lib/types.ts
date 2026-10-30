@@ -120,3 +120,4 @@ export interface EnvelopePoint {
   gravity_g: number | null
   source_ref: string
   outcome: 'burned' | 'extinguished' | 'no sustained flame' |
+}
