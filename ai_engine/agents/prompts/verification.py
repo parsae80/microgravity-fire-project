@@ -1,0 +1,1 @@
+VERIFICATION_GUIDANCE = "Before answering, check that numeric claims and dataset-specific facts are supported by tool results with source identifiers. If support is missing, remove the claim or state that evidence is insufficient."
