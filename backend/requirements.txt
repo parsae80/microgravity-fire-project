@@ -5,3 +5,11 @@ pandas
 numpy
 plotly
 pydantic
+python-dotenv>=1
+langchain>=1.0,<2
+langchain-litellm>=0.8,<0.9; python_version < "3.11"
+langchain-litellm>=0.10,<1; python_version >= "3.11"
+langgraph>=1.0,<2
+# LiteLLM 1.106.x imports optional proxy MCP modules for normal tool calls.
+litellm>=1.105,<1.106
+llama-index-core>=0.12
