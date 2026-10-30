@@ -10,6 +10,14 @@ Research dashboard for NASA microgravity combustion investigations, with a Next.
 
 ## Quickstart
 
+Install the backend's Python dependencies from the repository root:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+```
+
 Run the API from the repository root:
 
 ```bash
