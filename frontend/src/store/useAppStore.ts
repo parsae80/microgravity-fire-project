@@ -1,0 +1,91 @@
+import { create } from 'zustand'
+import type { Habitat, Inputs, ModelFamily, SafetyFunction, ScoreKey, Weights } from '@/lib/types'
+import { psiToKpa } from '@/lib/units'
+
+export type Tab = 'explore' | 'envelope' | 'sandbox' | 'agent' | 'visualizer' | 'models'
+export type GravityView = 'micro' | 'moon' | 'mars' | 'earth'
+export type Audience = 'engineer' | 'student'
+
+const ISS_KPA = psiToKpa(14.7)
+
+// User inputs only (not NASA data). Fuel is chosen from fuels found in the loaded PSI tables.
+export const DEFAULT_INPUTS: Record<ModelFamily, Inputs> = {
+  droplet: { fuel_name: null, x_o2: 0.21, pressure_kpa: ISS_KPA, x_co2: 0, x_he: 0, d0_mm: 3 },
+  flow_duct: {
+    fuel_name: null,
+    x_o2: 0.21,
+    pressure_kpa: ISS_KPA,
+    flow_cm_s: 10,
+    flow_direction: 'opposed',
+    thickness_mm: 1,
+    density_kg_m3: null,
+  },
+  gaseous: { fuel_name: null, x_o2: 0.21, pressure_kpa: ISS_KPA, flow_cm_s: 10 },
+  spacecraft_scale: {
+    fuel_name: null,
+    x_o2: 0.21,
+    pressure_kpa: ISS_KPA,
+    flow_cm_s: 20,
+    thickness_mm: 1,
+    density_kg_m3: null,
+  },
+}
+
+interface AppState {
+  tab: Tab
+  setTab: (tab: Tab) => void
+  habitats: Habitat[]
+  setHabitats: (habitats: Habitat[]) => void
+  habitatKey: string
+  setHabitatKey: (key: string) => void
+  audience: Audience
+  setAudience: (audience: Audience) => void
+  family: ModelFamily
+  setFamily: (family: ModelFamily) => void
+  inputs: Record<ModelFamily, Inputs>
+  setInputs: (family: ModelFamily, patch: Inputs) => void
+  weights: Weights
+  setWeight: (key: ScoreKey, value: number) => void
+  functions: SafetyFunction[]
+  toggleFunction: (f: SafetyFunction) => void
+  gravityView: GravityView
+  setGravityView: (view: GravityView) => void
+  agentTask: string | null
+  setAgentTask: (task: string | null) => void
+}
+
+export const useAppStore = create<AppState>((set) => ({
+  tab: 'explore',
+  setTab: (tab) => set({ tab }),
+
+  habitats: [],
+  setHabitats: (habitats) => set({ habitats }),
+
+  habitatKey: 'moon_base',
+  setHabitatKey: (habitatKey) => set({ habitatKey }),
+
+  audience: 'engineer',
+  setAudience: (audience) => set({ audience }),
+
+  family: 'droplet',
+  setFamily: (family) => set({ family }),
+
+  inputs: DEFAULT_INPUTS,
+  setInputs: (family, patch) =>
+    set((s) => ({ inputs: { ...s.inputs, [family]: { ...s.inputs[family], ...patch } } })),
+
+  weights: { S_atm: 0.2, S_mat: 0.2, S_scale: 0.2, S_data: 0.2, S_func: 0.2 },
+  setWeight: (key, value) => set((s) => ({ weights: { ...s.weights, [key]: value } })),
+
+  functions: ['prevention', 'detection', 'suppression'],
+  toggleFunction: (f) =>
+    set((s) => ({
+      functions: s.functions.includes(f) ? s.functions.filter((x) => x !== f) : [...s.functions, f],
+    })),
+
+  gravityView: 'micro',
+  setGravityView: (gravityView) => set({ gravityView }),
+
+  agentTask: null,
+  setAgentTask: (agentTask) => set({ agentTask }),
+}))

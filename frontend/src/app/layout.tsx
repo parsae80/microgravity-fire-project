@@ -1,0 +1,21 @@
+import type { Metadata } from 'next'
+import { Inter, Space_Grotesk } from 'next/font/google'
+import type { ReactNode } from 'react'
+import '@/styles/tokens.css'
+import './globals.css'
+
+const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' })
+const display = Space_Grotesk({ subsets: ['latin'], variable: '--font-display', display: 'swap' })
+
+export const metadata: Metadata = {
+  title: 'Flame in Freefall',
+  description: 'Fire-safety insights from NASA microgravity combustion investigations',
+}
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+      <body>{children}</body>
+    </html>
+  )
+}
