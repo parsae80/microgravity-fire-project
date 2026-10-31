@@ -1,0 +1,17 @@
+/* Design tokens: RGB channels so Tailwind opacity modifiers (bg-accent/15) work. */
+:root {
+  --color-base: 10 13 22;
+  --color-surface: 15 20 32;
+  --color-panel: 18 24 38;
+  --color-line: 35 43 62;
+  --color-ink: 230 233 240;
+  --color-muted: 138 147 168;
+  --color-accent: 255 122 61;
+  --color-accent-2: 96 165 250;
+  --color-highlight: 255 241 184;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-hover: 180ms;
+  --dur-ui: 300ms;
+}

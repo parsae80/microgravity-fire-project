@@ -1,19 +1,25 @@
 import type { Config } from 'tailwindcss'
 
+const token = (name: string) => `rgb(var(--color-${name}) / <alpha-value>)`
+
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        base: '#0a0d16',
-        panel: '#121826',
-        line: '#232b3e',
-        ink: '#e6e9f0',
-        muted: '#8a93a8',
-        accent: '#ff7a3d',
+        base: token('base'),
+        surface: token('surface'),
+        panel: token('panel'),
+        line: token('line'),
+        ink: token('ink'),
+        muted: token('muted'),
+        accent: token('accent'),
+        'accent-2': token('accent-2'),
+        highlight: token('highlight'),
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'var(--font-sans)', 'system-ui', 'sans-serif'],
       },
     },
   },
