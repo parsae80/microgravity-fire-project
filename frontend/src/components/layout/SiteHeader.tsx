@@ -1,0 +1,65 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useEffect, useState } from 'react'
+
+const LINKS = [
+  { href: '/', label: 'Story' },
+  { href: '/dashboard', label: 'Dashboard' },
+  { href: '/dashboard?tab=agent', label: 'AI brief' },
+]
+
+export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
+  const pathname = usePathname()
+  const [solid, setSolid] = useState(variant === 'app')
+
+  useEffect(() => {
+    if (variant === 'app') return
+    const onScroll = () => setSolid(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [variant])
+
+  return (
+    <>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-panel focus:px-4 focus:py-2"
+      >
+        Skip to content
+      </a>
+      <header
+        className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${
+          solid ? 'border-line/60 bg-base/80 backdrop-blur-md' : 'border-transparent bg-transparent'
+        }`}
+      >
+        <nav aria-label="Primary" className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-6">
+          <Link href="/" className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-accent shadow-[0_0_12px_rgb(var(--color-accent))]" />
+            Flame in Freefall
+          </Link>
+          <ul className="flex items-center gap-1 text-sm">
+            {LINKS.map((l) => {
+              const active = l.href === pathname
+              return (
+                <li key={l.href}>
+                  <Link
+                    href={l.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={`rounded-full px-3 py-1.5 transition-colors duration-200 ${
+                      active ? 'bg-ink/10 text-ink' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {l.label}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      </header>
+    </>
+  )
+}
