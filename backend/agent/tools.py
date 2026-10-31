@@ -11,14 +11,14 @@ import math
 from collections.abc import Callable
 from typing import Any
 
-from app.brief import retrieve
-from app.compare import compare_tests
-from app.config import HABITATS, PSI_TO_KPA
-from app.envelope import build_envelope
-from app.models.store import model_card
-from app.ranking import rank
-from app.services import UnknownHabitat, predict_payload
-from app.utils import clean
+from backend.brief import retrieve
+from backend.compare import compare_tests
+from backend.config import HABITATS, PSI_TO_KPA
+from backend.envelope import build_envelope
+from backend.models.store import model_card
+from backend.ranking import rank
+from backend.services import UnknownHabitat, predict_payload
+from backend.utils import clean
 
 FAMILIES = ["droplet", "flow_duct", "gaseous", "spacecraft_scale"]
 FUNCTIONS = ["prevention", "detection", "suppression"]
