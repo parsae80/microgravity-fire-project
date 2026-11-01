@@ -120,10 +120,13 @@ def compare(test_a: str, test_b: str) -> dict:
     return clean(compare_tests(test_a, test_b))
 
 
-@app.post("/api/brief")
-def brief(req: BriefRequest) -> dict:
-    return clean(make_brief(req.question, req.investigation_id))
-
+@app.post("/api/agent/brief")
+def agent_brief(req: AgentRequest) -> dict:
+    if req.habitat not in HABITATS:
+        raise HTTPException(404, f"Unknown habitat '{req.habitat}'.")
+    history = [t.model_dump() for t in req.history]
+    return clean(run_agent(req.task, req.habitat, req.family, dict(req.inputs or {}),
+                           history=history, style=req.style))
 
 @app.get("/api/model-card")
 def get_model_card() -> list[dict]:
