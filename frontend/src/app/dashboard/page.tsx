@@ -13,13 +13,13 @@ import { useAppStore, type Tab } from '@/store/useAppStore'
 const loading = () => <p className="p-6 text-sm text-muted">Loading…</p>
 const HabitatEnvelope = dynamic(() => import('@/components/HabitatEnvelope'), { ssr: false, loading })
 const FlameScene3D = dynamic(() => import('@/components/FlameScene3D'), { ssr: false, loading })
-const AgentBrief = dynamic(() => import('@/components/AgentBrief'), { ssr: false, loading })
+const TelemetryAnalyzer = dynamic(() => import('@/components/TelemetryAnalyzer'), { ssr: false, loading })
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'explore', label: 'Investigations & ranking' },
   { id: 'envelope', label: 'Fire envelope' },
   { id: 'sandbox', label: 'Prediction sandbox' },
-  { id: 'agent', label: 'AI engineering brief' },
+  { id: 'telemetry', label: 'Telemetry analysis' },
   { id: 'visualizer', label: 'Flame visualizer' },
   { id: 'models', label: 'Model card' },
 ]
@@ -27,16 +27,18 @@ const TAB_IDS = TABS.map((t) => t.id as string)
 const HABITAT_KEYS = ['iss', 'moon_base', 'rover', 'mars_base', 'spacesuit']
 
 export default function DashboardPage() {
-  const { tab, setTab, habitats, setHabitats, habitatKey, setHabitatKey, audience, setAudience } = useAppStore()
+  const { tab, setTab, habitats, setHabitats, habitatKey, setHabitatKey, audience, setAudience, openChat } =
+    useAppStore()
   const [apiError, setApiError] = useState('')
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const t = params.get('tab')
-    if (t && TAB_IDS.includes(t)) setTab(t as Tab)
+    if (t === 'agent') openChat()
+    else if (t && TAB_IDS.includes(t)) setTab(t as Tab)
     const h = params.get('habitat')
     if (h && HABITAT_KEYS.includes(h)) setHabitatKey(h)
-  }, [setTab, setHabitatKey])
+  }, [setTab, setHabitatKey, openChat])
 
   useEffect(() => {
     api
@@ -50,7 +52,7 @@ export default function DashboardPage() {
   return (
     <>
       <SiteHeader variant="app" />
-      <main id="main" className="mx-auto max-w-[1440px] px-6 pb-16 pt-20">
+      <main id="main" className="mx-auto max-w-[1440px] px-6 pb-28 pt-20">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Dashboard</p>
@@ -120,7 +122,7 @@ export default function DashboardPage() {
         {tab === 'explore' && <InvestigationRanker />}
         {tab === 'envelope' && <HabitatEnvelope />}
         {tab === 'sandbox' && <FireSandbox />}
-        {tab === 'agent' && <AgentBrief />}
+        {tab === 'telemetry' && <TelemetryAnalyzer />}
         {tab === 'visualizer' && <FlameScene3D />}
         {tab === 'models' && <ModelCard />}
 
