@@ -119,5 +119,111 @@ export interface EnvelopePoint {
   flow_cm_s: number | null
   gravity_g: number | null
   source_ref: string
-  outcome: 'burned' | 'extinguished' | 'no sustained flame' 
+  outcome: 'burned' | 'extinguished' | 'no sustained flame' | 'no outcome data'
+}
+
+export interface GapCell {
+  x0: number
+  x1: number
+  p0: number
+  p1: number
+  x_center: number
+  p_center: number
+  relevance: number
+  nearest_habitat: string
+}
+
+export interface EnvelopeResponse {
+  points: EnvelopePoint[]
+  burner_points: EnvelopePoint[]
+  habitats: Habitat[]
+  isolines: { p_o2_kpa: number; x: number[]; pressure_kpa: number[] }[]
+  gaps: GapCell[]
+  recommendations: GapCell[]
+  n_microgravity_ambient_tests: number
+}
+
+export interface CompareResponse {
+  status: 'controlled' | 'confounded' | 'replicates' | 'invalid'
+  message: string
+  differing: string[]
+  rows: Record<string, string | number | null>[]
+}
+
+export interface BriefResponse {
+  answer: string
+  mode: 'llm' | 'extractive' | 'none'
+  citations: { n: number; source: string; excerpt: string; score: number }[]
+}
+
+export interface ModelCardEntry {
+  spec: {
+    family: ModelFamily
+    target: string
+    kind: 'classification' | 'regression'
+    label: string
+    units: string | null
+    intended_use: string
+    known_failure_modes: string[]
+  }
+  status: string
+  n_rows: number
+  n_groups?: number
+  groups?: string[]
+  alpha: number | null
+  chosen_variant?: 'raw' | 'physics'
+  metrics?: Partial<Record<'raw' | 'physics', Record<string, number>>>
+  q?: number
+  numeric_features?: string[]
+  categorical_features?: string[]
+}
+
+export interface ProvenanceEntry {
+  source: string
+  column: string
+  issue: string
+  action: string
+  n_rows: number
+  examples: string[]
+}
+
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface AgentRequest {
+  task: string
+  habitat: string
+  family: ModelFamily | null
+  inputs: Inputs | null
+  history?: ChatTurn[]
+  style?: 'brief' | 'chat'
+}
+
+export interface AgentStep {
+  tool: string
+  input: Record<string, unknown>
+  summary: string
+}
+
+export interface AgentResponse {
+  answer: string
+  mode: 'agent' | 'template'
+  model: string | null
+  steps: number
+  trace: AgentStep[]
+  grounding: { ok: boolean; ungrounded: string[] }
+  warnings: string[]
+}
+
+export interface TelemetryResponse {
+  investigation_id: string
+  test_id: string
+  source_ref: string
+  material_name: string
+  events: Record<string, number | null>
+  summary: string
+  relative_severity: { label: string; score: number | null; note: string }
+  figure: { data: unknown[]; layout: Record<string, unknown> } | null
 }
