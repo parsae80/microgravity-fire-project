@@ -3,15 +3,16 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { useAppStore } from '@/store/useAppStore'
 
 const LINKS = [
   { href: '/', label: 'Story' },
   { href: '/dashboard', label: 'Dashboard' },
-  { href: '/dashboard?tab=agent', label: 'AI brief' },
 ]
 
 export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
   const pathname = usePathname()
+  const openChat = useAppStore((s) => s.openChat)
   const [solid, setSolid] = useState(variant === 'app')
 
   useEffect(() => {
@@ -57,6 +58,15 @@ export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
                 </li>
               )
             })}
+            <li>
+              <button
+                type="button"
+                onClick={() => openChat()}
+                className="rounded-full px-3 py-1.5 text-muted transition-colors duration-200 hover:text-ink"
+              >
+                Ask AI
+              </button>
+            </li>
           </ul>
         </nav>
       </header>
