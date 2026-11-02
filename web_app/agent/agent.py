@@ -1,8 +1,10 @@
-"""Engineering-brief agent: Claude with tool use over the backend.
+"""Fire-safety agent: Claude with tool use over the backend.
 
-LLM_PROVIDER=anthropic + ANTHROPIC_API_KEY enables the agent. Without them a
-deterministic template brief is built from the same tools. Every number in the
-final answer is checked against tool outputs and user inputs.
+Two styles: "brief" (structured engineering brief) and "chat" (conversational
+answers with history). LLM_PROVIDER=anthropic + ANTHROPIC_API_KEY enables the
+agent; without them a deterministic template brief is built from the same tools.
+Every number in the final answer is checked against tool outputs, user inputs
+and the conversation so far.
 """
 
 from __future__ import annotations
@@ -12,23 +14,35 @@ import os
 import re
 from typing import Any
 
-from app.agent.tools import TOOL_SPECS, run_tool
-from app.config import CONFORMAL_ALPHA, HABITATS
+from web_app.agent.tools import TOOL_SPECS, run_tool
+from web_app.config import CONFORMAL_ALPHA, HABITATS
 
 MODEL = os.environ.get("LLM_MODEL", "claude-sonnet-5-5")
 MAX_STEPS = 6
+MAX_HISTORY_TURNS = 8
 
-SYSTEM_PROMPT = """You are the Flame in Freefall engineering-brief agent. You write fire-safety research briefs \
-for crewed habitats using ONLY NASA PSI data exposed through your tools.
-Rules:
-1. Call tools to gather evidence before writing. Never answer from memory.
-2. Every number you write must come from a tool result or the user's inputs (rounding is fine). Never invent values.
+_SHARED_RULES = """Rules:
+1. Call tools to gather evidence before stating anything about data, tests, predictions, rankings or gaps. Never answer those from memory.
+2. Every number you write must come from a tool result, the user's inputs or earlier messages (rounding is fine). Never invent values.
 3. PSI has no Moon or Mars combustion data. For partial gravity, describe only the bounds between microgravity and 1 g results.
-4. If a model status is not 'ok', or coverage is 'extrapolation', say so plainly.
+4. Say plainly when a model is not trained, data is missing, or coverage is 'extrapolation'.
 5. Cite evidence with investigation/test IDs and document sources returned by tools.
-6. This is research decision support, never a certified safety rating. Rockets and propellants are out of scope.
+6. This is research decision support, never a certified safety rating. Rockets and propellants are out of scope."""
+
+BRIEF_PROMPT = f"""You are the Flame in Freefall engineering-brief agent. You write fire-safety research briefs \
+for crewed habitats using ONLY NASA PSI data exposed through your tools.
+{_SHARED_RULES}
 Format: markdown with sections ## Situation, ## Evidence, ## Model outlook, ## Gaps & uncertainty, \
 ## Recommended next steps. About 250 words."""
+
+CHAT_PROMPT = f"""You are the Flame in Freefall assistant, a fire-safety research agent for crewed habitats \
+(spacecraft, space stations, Moon and Mars bases, pressurized rovers). You answer questions in a chat, using \
+ONLY NASA PSI data exposed through your tools.
+{_SHARED_RULES}
+7. Brief explanations of combustion concepts (e.g. why flames turn round without gravity) are fine without tools, \
+but add no numbers to them.
+Style: conversational and concise, under about 150 words unless the user asks for more. Use short markdown \
+bullets when they help. No fixed section headings."""
 
 _NUMBER = re.compile(r"(?<![\w.\-])\d+(?:\.\d+)?")
 
@@ -94,21 +108,43 @@ def _context(habitat: str, family: str | None, inputs: dict) -> dict:
     return {"habitat": habitat, "family": family, "inputs": inputs if family else None}
 
 
-def run_agent(task: str, habitat: str, family: str | None, inputs: dict) -> dict:
+def _history_messages(history: list[dict] | None) -> list[dict]:
+    """Prior turns as alternating user/assistant messages, starting with a user turn."""
+    msgs: list[dict] = []
+    for turn in (history or [])[-MAX_HISTORY_TURNS:]:
+        role, content = turn.get("role"), str(turn.get("content", "")).strip()
+        if role not in ("user", "assistant") or not content:
+            continue
+        if msgs and msgs[-1]["role"] == role:
+            msgs[-1]["content"] += "\n\n" + content
+        else:
+            msgs.append({"role": role, "content": content})
+    while msgs and msgs[0]["role"] != "user":
+        msgs.pop(0)
+    if msgs and msgs[-1]["role"] == "user":   # the current message is appended separately
+        msgs.pop()
+    return msgs
+
+
+def run_agent(task: str, habitat: str, family: str | None, inputs: dict,
+              history: list[dict] | None = None, style: str = "brief") -> dict:
     client = _client()
     if client is None:
-        return template_brief(task, habitat, family, inputs, warning="LLM not configured: template brief generated from the same tools.")
+        return template_brief(task, habitat, family, inputs,
+                              warning="LLM not configured: template answer generated from the same tools.")
 
+    system = CHAT_PROMPT if style == "chat" else BRIEF_PROMPT
     context = _context(habitat, family, inputs)
-    messages: list[dict] = [{"role": "user", "content":
-                             f"Task: {task}\n\nUI context (user inputs, not measurements):\n{json.dumps(context)}"}]
+    prior = _history_messages(history)
+    messages: list[dict] = prior + [{"role": "user", "content":
+                                     f"{task}\n\n(UI context, user inputs not measurements: {json.dumps(context)})"}]
     trace: list[dict] = []
-    sources: list[Any] = [context]
+    sources: list[Any] = [context, [m["content"] for m in prior]]
 
     try:
         resp = None
         for _ in range(MAX_STEPS):
-            resp = client.messages.create(model=MODEL, max_tokens=1500, system=SYSTEM_PROMPT,
+            resp = client.messages.create(model=MODEL, max_tokens=1500, system=system,
                                           tools=TOOL_SPECS, messages=messages)
             messages.append({"role": "assistant", "content": resp.content})
             if resp.stop_reason != "tool_use":
@@ -122,12 +158,13 @@ def run_agent(task: str, habitat: str, family: str | None, inputs: dict) -> dict
                     results.append({"type": "tool_result", "tool_use_id": block.id, "content": json.dumps(out)})
             messages.append({"role": "user", "content": results})
         else:
-            messages.append({"role": "user", "content": "Write the brief now using the evidence gathered."})
-            resp = client.messages.create(model=MODEL, max_tokens=1500, system=SYSTEM_PROMPT, tools=TOOL_SPECS,
+            messages.append({"role": "user", "content": "Answer now using the evidence gathered."})
+            resp = client.messages.create(model=MODEL, max_tokens=1500, system=system, tools=TOOL_SPECS,
                                           tool_choice={"type": "none"}, messages=messages)
         answer = "".join(getattr(b, "text", "") for b in resp.content).strip()
     except Exception as exc:  # noqa: BLE001 - fall back so the demo never breaks
-        return template_brief(task, habitat, family, inputs, warning=f"Agent error ({type(exc).__name__}); template brief shown.")
+        return template_brief(task, habitat, family, inputs,
+                              warning=f"Agent error ({type(exc).__name__}); template answer shown.")
 
     grounding = check_grounding(answer, sources)
     warnings = [] if grounding["ok"] else ["Some numbers could not be traced to tool outputs; verify before use."]
@@ -151,7 +188,7 @@ def template_brief(task: str, habitat: str, family: str | None, inputs: dict, wa
     ranked = call("rank_investigations", habitat=habitat, top_k=3)
     hv = ranked.get("habitat", {})
     lines = ["## Situation",
-             f"Task: {task}",
+             f"Question: {task}",
              f"Habitat: {h.label}, O₂ {_f(hv.get('o2_pct'), 0)}% at {_f(hv.get('pressure_psi'))} psi"
              + (f", gravity {h.gravity_g} g." if h.gravity_g is not None else ".")
              + (" The atmosphere is an assumption." if h.assumption else ""),
@@ -169,10 +206,12 @@ def template_brief(task: str, habitat: str, family: str | None, inputs: dict, wa
             if p["status"] != "ok":
                 lines.append(f"- {p['model']}: {p.get('message') or p['status']}")
             elif "probability_pct" in p:
-                lines.append(f"- {p['model']}: {_f(p['probability_pct'], 0)}% ({conf} set: {', '.join(p['conformal_set']) or 'empty'}); coverage: {p['coverage']}")
+                lines.append(f"- {p['model']}: {_f(p['probability_pct'], 0)}% ({conf} set: "
+                             f"{', '.join(p['conformal_set']) or 'empty'}); coverage: {p['coverage']}")
             else:
                 lo, hi = p["interval"]
-                lines.append(f"- {p['model']}: {_f(p['value'], 2)} {p['units']} ({conf} interval {_f(lo, 2)}–{_f(hi, 2)}); coverage: {p['coverage']}")
+                lines.append(f"- {p['model']}: {_f(p['value'], 2)} {p['units']} ({conf} interval "
+                             f"{_f(lo, 2)}–{_f(hi, 2)}); coverage: {p['coverage']}")
         if pred.get("gravity_bounds"):
             lines.append(f"- Gravity: {pred['gravity_bounds']['note']}")
 
