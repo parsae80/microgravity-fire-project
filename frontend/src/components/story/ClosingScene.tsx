@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import OpenChatButton from '@/components/chat/OpenChatButton'
 
 export default function ClosingScene() {
   return (
@@ -21,9 +22,7 @@ export default function ClosingScene() {
           <Link href="/dashboard" className="btn-primary">
             Open the dashboard
           </Link>
-          <Link href="/dashboard?tab=agent" className="btn-ghost">
-            Ask the AI agent
-          </Link>
+          <OpenChatButton className="btn-ghost">Ask the AI agent</OpenChatButton>
         </div>
       </div>
 
