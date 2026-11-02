@@ -20,6 +20,7 @@ type Field = {
   fromDisplay?: (v: number) => number
 }
 
+
 const FUEL: Field = { key: 'fuel_name', label: 'Fuel / material', kind: 'fuel' }
 const O2: Field = {
   key: 'x_o2', label: 'Ambient O₂', kind: 'number', unit: '%', step: 1,
@@ -79,8 +80,8 @@ const WHAT_IFS: { id: string; label: string; requires: string; apply: (i: Inputs
 ]
 
 export default function FireSandbox() {
-  const {
-    family, setFamily, inputs, setInputs, habitats, habitatKey, setHabitatKey, audience, setTab, setAgentTask,
+    const {
+    family, setFamily, inputs, setInputs, habitats, habitatKey, setHabitatKey, audience, openChat,
   } = useAppStore()
   const current = inputs[family]
   const fields = FIELDS[family]
