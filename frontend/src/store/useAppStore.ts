@@ -1,10 +1,18 @@
 import { create } from 'zustand'
-import type { Habitat, Inputs, ModelFamily, SafetyFunction, ScoreKey, Weights } from '@/lib/types'
+import type { AgentResponse, Habitat, Inputs, ModelFamily, SafetyFunction, ScoreKey, Weights } from '@/lib/types'
 import { psiToKpa } from '@/lib/units'
 
-export type Tab = 'explore' | 'envelope' | 'sandbox' | 'agent' | 'visualizer' | 'models'
+export type Tab = 'explore' | 'envelope' | 'sandbox' | 'telemetry' | 'visualizer' | 'models'
 export type GravityView = 'micro' | 'moon' | 'mars' | 'earth'
 export type Audience = 'engineer' | 'student'
+
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant' | 'error'
+  content: string
+  response?: AgentResponse
+  includedInputs?: boolean
+}
 
 const ISS_KPA = psiToKpa(14.7)
 
@@ -50,8 +58,17 @@ interface AppState {
   toggleFunction: (f: SafetyFunction) => void
   gravityView: GravityView
   setGravityView: (view: GravityView) => void
-  agentTask: string | null
-  setAgentTask: (task: string | null) => void
+
+  // Floating chat
+  chatOpen: boolean
+  setChatOpen: (open: boolean) => void
+  /** Opens the chat; if a message is given it is sent automatically with the current sandbox conditions. */
+  openChat: (message?: string) => void
+  pendingChat: string | null
+  setPendingChat: (message: string | null) => void
+  chatMessages: ChatMessage[]
+  addChatMessage: (message: ChatMessage) => void
+  clearChat: () => void
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -86,6 +103,12 @@ export const useAppStore = create<AppState>((set) => ({
   gravityView: 'micro',
   setGravityView: (gravityView) => set({ gravityView }),
 
-  agentTask: null,
-  setAgentTask: (agentTask) => set({ agentTask }),
+  chatOpen: false,
+  setChatOpen: (chatOpen) => set({ chatOpen }),
+  openChat: (message) => set({ chatOpen: true, pendingChat: message ?? null }),
+  pendingChat: null,
+  setPendingChat: (pendingChat) => set({ pendingChat }),
+  chatMessages: [],
+  addChatMessage: (message) => set((s) => ({ chatMessages: [...s.chatMessages, message] })),
+  clearChat: () => set({ chatMessages: [] }),
 }))
