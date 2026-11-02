@@ -11,6 +11,7 @@ import math
 from collections.abc import Callable
 from typing import Any
 
+from backend.brief import retrieve
 from backend.compare import compare_tests
 from backend.config import HABITATS, PSI_TO_KPA
 from backend.envelope import build_envelope
@@ -129,6 +130,13 @@ def tool_compare(test_a: str, test_b: str) -> dict:
     return clean({"status": out["status"], "message": out["message"], "differing": out["differing"]})
 
 
+def tool_search_documents(query: str, k: int = 4) -> dict:
+    hits = retrieve(query, k=max(1, min(k, 8)))
+    if not hits:
+        return {"passages": [], "note": "No matching PSI/NTRS documents loaded."}
+    return _sig({"passages": [{"source": c.source, "excerpt": c.text[:600], "score": s} for c, s in hits]})
+
+
 def tool_model_status() -> dict:
     entries = []
     for e in model_card():
@@ -172,6 +180,11 @@ TOOL_SPECS: list[dict] = [
      "description": "Check whether two tests form a controlled comparison (same hardware, one differing variable).",
      "input_schema": {"type": "object", "properties": {"test_a": {"type": "string"}, "test_b": {"type": "string"}},
                       "required": ["test_a", "test_b"]}},
+    {"name": "search_documents",
+     "description": "Search loaded PSI investigation descriptions and NTRS report text. Returns cited passages.",
+     "input_schema": {"type": "object", "properties": {"query": {"type": "string"},
+                                                        "k": {"type": "integer", "minimum": 1, "maximum": 8}},
+                      "required": ["query"]}},
     {"name": "model_status",
      "description": "Training status, sample size and validation metrics of every model.",
      "input_schema": {"type": "object", "properties": {}}},
@@ -182,6 +195,7 @@ TOOL_IMPL: dict[str, Callable[..., dict]] = {
     "predict_fire": tool_predict,
     "evidence_gaps": tool_evidence_gaps,
     "compare_tests": tool_compare,
+    "search_documents": tool_search_documents,
     "model_status": tool_model_status,
 }
 
