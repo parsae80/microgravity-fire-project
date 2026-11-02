@@ -141,10 +141,9 @@ export default function FireSandbox() {
   }
 
   function askAgent() {
-    setAgentTask(
-      `Assess fire behaviour for the current ${FAMILY_LABELS[family]} conditions in the selected habitat, including suppression options supported by the data.`,
+    openChat(
+      `Assess fire behaviour for my current ${FAMILY_LABELS[family]} conditions in the selected habitat, including suppression options supported by the data.`,
     )
-    setTab('agent')
   }
 
   const keys = new Set(fields.map((f) => f.key))
