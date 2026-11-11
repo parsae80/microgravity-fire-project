@@ -18,19 +18,41 @@ source .venv/bin/activate
 pip install -r backend/requirements.txt
 ```
 
-Run the API from the repository root:
+Install frontend dependencies once:
+
+```bash
+cd frontend
+npm install
+cd ..
+```
+
+The available backend routes are health and scientific-agent endpoints. Dashboard data routes need their missing data/model services restored before those frontend panels can run.
+
+Start both services from the repository root:
+
+```bash
+./dev.sh
+```
+
+Choose one service when needed:
+
+```bash
+./dev.sh frontend
+./dev.sh backend
+```
+
+The script runs the API at `http://localhost:8000` and the frontend at `http://localhost:3000`. Press `Ctrl+C` to stop both when they are running together. The backend uses `.venv/bin/python` when available; otherwise it uses `python3`.
+
+To start the API manually:
 
 ```bash
 uvicorn backend.main:app --reload --port 8000
 ```
 
-The available backend routes are health and scientific-agent endpoints. Dashboard data routes need their missing data/model services restored before those frontend panels can run.
-
-Run the frontend in a second terminal:
+To start the frontend manually:
 
 ```bash
 cd frontend
-npm install
 npm run dev
 ```
 
