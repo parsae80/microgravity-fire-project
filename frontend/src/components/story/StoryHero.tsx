@@ -95,7 +95,7 @@ export default function StoryHero() {
 
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
-      if (flame.current.ignition === 0) return
+      // Keep reading cursor airflow after extinction, so the smoke also responds.
 
       const bounds = hero.getBoundingClientRect()
       if (
@@ -151,6 +151,10 @@ export default function StoryHero() {
       flame.current.windY = -directionY * gust
       flame.current.turbulence = gust
       flame.current.gustAtMs = now
+
+      // The flame stays out until the scroll-return reset. Mouse air currents
+      // can still bend the residual smoke, but cannot trigger new combustion.
+      if (flame.current.ignition === 0) return
 
       // Slow swipes still bend the flame, but cannot blow it out.
       if (speed < STRONG_SWIPE_PX_PER_SEC || influence < MIN_GESTURE_INFLUENCE) {
@@ -209,6 +213,8 @@ export default function StoryHero() {
       if (fullyAlternated && substantialTravel && finalPassIsSubstantial) {
         flame.current.ignition = 0
         flame.current.extinguishedAtMs = now
+        flame.current.extinctionWindX = flame.current.windX
+        flame.current.extinctionWindY = flame.current.windY
         flame.current.strain = 1
         flame.current.turbulence = 1
         resetGesture()
@@ -229,6 +235,8 @@ export default function StoryHero() {
         flame.current.strain = 0
         flame.current.gustAtMs = undefined
         flame.current.extinguishedAtMs = undefined
+        flame.current.extinctionWindX = undefined
+        flame.current.extinctionWindY = undefined
         scrolledAway = false
         resetGesture()
       }
@@ -252,7 +260,7 @@ export default function StoryHero() {
         <FlameStage
           state={flame}
           size={1.4}
-          label="Illustrative flame under Earth gravity, responding to mouse-driven airflow"
+          label="Illustrative Earth-gravity flame responding to mouse airflow; when extinguished, residual smoke rises and disperses"
           className="h-full w-full"
         />
       </div>
