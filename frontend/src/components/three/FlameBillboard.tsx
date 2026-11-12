@@ -8,15 +8,17 @@ import { FLAME_FRAGMENT, FLAME_PLANE_ASPECT, FLAME_VERTEX } from './flameShader'
 
 export interface FlameState {
   b: number
-  /** Hero-only airflow. All optional so existing flame instances work unchanged. */
+  /** Optional hero-only parameters; other flame scenes remain compatible. */
   windX?: number
   windY?: number
   turbulence?: number
+  strain?: number
   ignition?: number
   gustAtMs?: number
+  extinguishedAtMs?: number
 }
 
-/** Shared flame: scroll-driven buoyancy and optional mouse-driven airflow. */
+/** Shared flame: scroll-driven buoyancy, optional mouse-driven airflow. */
 export default function FlameBillboard({
   size,
   buoyancy = 0,
@@ -32,7 +34,7 @@ export default function FlameBillboard({
 }) {
   const material = useRef<THREE.ShaderMaterial>(null)
   const group = useRef<THREE.Group>(null)
-  const motion = useRef({ x: 0, y: 0, turbulence: 0, ignition: 1 })
+  const motion = useRef({ x: 0, y: 0, turbulence: 0, strain: 0, ignition: 1 })
 
   const uniforms = useMemo(
     () => ({
@@ -42,13 +44,14 @@ export default function FlameBillboard({
       uOpacity: { value: opacity },
       uWind: { value: new THREE.Vector2(0, 0) },
       uTurbulence: { value: 0 },
+      uStrain: { value: 0 },
       uIgnition: { value: 1 },
       uMicroInner: { value: new THREE.Color('#a5c8ff') },
       uMicroOuter: { value: new THREE.Color('#1d4ed8') },
       uEarthInner: { value: new THREE.Color('#fff1b8') },
       uEarthOuter: { value: new THREE.Color('#ff5a1f') },
     }),
-    // Uniform objects are created once; their values are updated each frame.
+    // Uniforms are allocated once and updated directly during rendering.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
@@ -60,33 +63,39 @@ export default function FlameBillboard({
     const dt = Math.min(delta, 0.05)
     const live = state?.current
     const b = live ? live.b : buoyancy
+    const now = performance.now()
 
-    // Input is a short-lived gust, not a permanent target. This lets the
-    // flame settle naturally even after the pointer stops generating events.
-    const ageMs = live?.gustAtMs === undefined ? Infinity : performance.now() - live.gustAtMs
-    const freshness = Math.exp(-Math.max(0, ageMs - 40) / 190)
-    const targetX = (live?.windX ?? 0) * freshness
-    const targetY = (live?.windY ?? 0) * freshness
-    const targetTurbulence = (live?.turbulence ?? 0) * freshness
+    const ageMs = live?.gustAtMs === undefined ? Infinity : now - live.gustAtMs
+    const gustFreshness = Math.exp(-Math.max(0, ageMs - 55) / 260)
+    const stressFreshness = Math.exp(-Math.max(0, ageMs - 90) / 850)
+    const extinguishAge = live?.extinguishedAtMs === undefined ? Infinity : now - live.extinguishedAtMs
+
+    const targetX = (live?.windX ?? 0) * gustFreshness
+    const targetY = (live?.windY ?? 0) * gustFreshness
+    const targetTurbulence = (live?.turbulence ?? 0) * gustFreshness
+    // Hold a little turbulence as the flame blows out, then let it fade away.
+    const dyingStress = live?.ignition === 0 ? 0.55 * Math.exp(-Math.max(0, extinguishAge) / 700) : 0
+    const targetStrain = Math.max((live?.strain ?? 0) * stressFreshness, dyingStress)
     const targetIgnition = live?.ignition ?? 1
 
     const smooth = motion.current
-    smooth.x = THREE.MathUtils.damp(smooth.x, targetX, 16, dt)
-    smooth.y = THREE.MathUtils.damp(smooth.y, targetY, 16, dt)
-    smooth.turbulence = THREE.MathUtils.damp(smooth.turbulence, targetTurbulence, 12, dt)
-    smooth.ignition = THREE.MathUtils.damp(smooth.ignition, targetIgnition, targetIgnition === 0 ? 8 : 4.5, dt)
+    smooth.x = THREE.MathUtils.damp(smooth.x, targetX, 10, dt)
+    smooth.y = THREE.MathUtils.damp(smooth.y, targetY, 10, dt)
+    smooth.turbulence = THREE.MathUtils.damp(smooth.turbulence, targetTurbulence, 9, dt)
+    smooth.strain = THREE.MathUtils.damp(smooth.strain, targetStrain, 5, dt)
+    // About 1.5 seconds for a convincing blow-out, and ~1 second to relight.
+    smooth.ignition = THREE.MathUtils.damp(smooth.ignition, targetIgnition, targetIgnition === 0 ? 2.2 : 3.0, dt)
 
-    m.uniforms.uTime.value += delta
+    m.uniforms.uTime.value += dt
     m.uniforms.uBuoyancy.value = b
     m.uniforms.uOpacity.value = opacity
     m.uniforms.uWind.value.set(smooth.x, smooth.y)
     m.uniforms.uTurbulence.value = smooth.turbulence
+    m.uniforms.uStrain.value = smooth.strain
     m.uniforms.uIgnition.value = smooth.ignition
 
-    // Preserve the original scroll-controlled positioning of the flame.
-    if (group.current) {
-      group.current.position.y = (b * (FLAME_PLANE_ASPECT - 1) * size) / 2
-    }
+    // Preserve the original scroll-controlled flame alignment.
+    if (group.current) group.current.position.y = (b * (FLAME_PLANE_ASPECT - 1) * size) / 2
   })
 
   return (

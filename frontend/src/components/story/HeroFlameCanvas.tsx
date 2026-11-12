@@ -18,14 +18,22 @@ export default function HeroFlameCanvas({
   const inView = useInView(wrap)
 
   return (
-    <div ref={wrap} className="h-full w-full">
+    <div ref={wrap} className="h-full w-full bg-transparent">
       <Canvas
         frameloop={inView ? 'always' : 'never'}
         dpr={[1, 1.75]}
         camera={{ position: [0, 0.4, 4], fov: 40 }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, powerPreference: 'high-performance' }}
+        gl={{
+          alpha: true,
+          premultipliedAlpha: false,
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          powerPreference: 'high-performance',
+        }}
+        onCreated={({ gl }) => gl.setClearColor('#0a0d16', 0)}
+        style={{ background: 'transparent' }}
       >
-        <color attach="background" args={['#0a0d16']} />
+        {/* No <color attach="background" />: the page must show through. */}
         <FlameBillboard size={size} state={state} />
         <EffectComposer>
           <Bloom intensity={1.3} luminanceThreshold={0.12} luminanceSmoothing={0.3} mipmapBlur />
