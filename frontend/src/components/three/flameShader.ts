@@ -1,4 +1,4 @@
-/** The flame plane is always this tall relative to its width. */
+/** The flame geometry is static; only shader uniforms change per frame. */
 export const FLAME_PLANE_ASPECT = 2.5
 
 export const FLAME_VERTEX = /* glsl */ `
@@ -9,8 +9,8 @@ export const FLAME_VERTEX = /* glsl */ `
   }
 `
 
-// uBuoyancy 0 = illustrative microgravity sphere, 1 = Earth teardrop.
-// uWind is a transient mouse-airflow disturbance, NOT physical CFD data.
+// uBuoyancy 0 = illustrative microgravity sphere; 1 = Earth teardrop.
+// Wind and turbulence are artistic interactions, not CFD predictions.
 export const FLAME_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uBuoyancy;
@@ -18,6 +18,7 @@ export const FLAME_FRAGMENT = /* glsl */ `
   uniform float uOpacity;
   uniform vec2 uWind;
   uniform float uTurbulence;
+  uniform float uStrain;
   uniform float uIgnition;
   uniform vec3 uMicroInner;
   uniform vec3 uMicroOuter;
@@ -52,26 +53,25 @@ export const FLAME_FRAGMENT = /* glsl */ `
     float b = clamp(uBuoyancy, 0.0, 1.0);
     float life = clamp(uIgnition, 0.0, 1.0);
     float gust = clamp(uTurbulence, 0.0, 1.0);
+    float stress = clamp(uStrain, 0.0, 1.0);
 
     vec2 p = vUv * 2.0 - 1.0;
     p.y *= uAspect;
     p.y += b * (uAspect - 1.0);
 
-    // Shrink towards the flame's base (p.y = 0 at Earth gravity) while
-    // extinguishing, and grow back from the same base when reigniting.
-    float flameScale = mix(0.06, 1.0, smoothstep(0.0, 1.0, life));
+    // Smoothly contract toward the base as the fire dies or relights.
+    float flameScale = mix(0.075, 1.0, pow(life, 0.8));
     p /= flameScale;
 
-    // Apply inverse displacement so the visible flame bends WITH the gust.
-    // Its base is anchored; the upper flame is easier to displace.
-    float upper = smoothstep(-0.2, 2.1, p.y);
-    float bend = upper * (0.10 + 0.48 * upper);
+    float upper = smoothstep(-0.25, 2.0, p.y);
+    float bend = upper * (0.10 + 0.52 * upper);
+    // Inverse sampling makes the visible flame bend WITH the mouse swipe.
     p.x -= uWind.x * bend;
-    p.y -= uWind.y * upper * 0.30;
+    p.y -= uWind.y * upper * 0.28;
 
-    // Strong airflow creates transient ripples and additional noisy edges.
-    float ripple = sin(p.y * 10.0 - uTime * 12.0 + p.x * 3.0);
-    p.x -= gust * upper * 0.075 * ripple;
+    // Oscillations grow as repeated fast swipes disturb the flame.
+    float ripple = sin(p.y * (8.0 + 3.0 * stress) - uTime * (10.0 + 7.0 * stress) + p.x * 3.0);
+    p.x -= upper * (0.06 * gust + 0.11 * stress) * ripple;
 
     float above = max(p.y, 0.0);
     vec2 q = vec2(
@@ -80,14 +80,15 @@ export const FLAME_FRAGMENT = /* glsl */ `
     );
 
     float n = fbm(vec2(q.x * 3.0, q.y * 2.5 - uTime * (0.35 + 2.4 * b)));
-    float r = length(q) + (n - 0.5) * (0.12 + 0.4 * b + gust * upper * 0.20);
+    float r = length(q) + (n - 0.5) * (0.12 + 0.4 * b + upper * (0.15 * gust + 0.25 * stress));
 
     float shell = exp(-pow((r - 0.62) / 0.07, 2.0)) + 0.18 * smoothstep(0.62, 0.0, r);
     float body = smoothstep(0.78, 0.12, r);
     float core = smoothstep(0.35, 0.0, r);
 
-    float flicker = 1.0 - 0.20 * gust * (0.5 + 0.5 * sin(uTime * 19.0 + p.y * 5.0));
-    float visible = smoothstep(0.02, 0.25, life) * life;
+    float flicker = 1.0 - (0.13 * gust + 0.28 * stress)
+      * (0.5 + 0.5 * sin(uTime * (15.0 + 8.0 * stress) + p.y * 5.0));
+    float visible = life * smoothstep(0.005, 0.14, life);
     float intensity = mix(shell, body + 0.6 * core, b) * uOpacity * visible * flicker;
 
     vec3 inner = mix(uMicroInner, uEarthInner, b);

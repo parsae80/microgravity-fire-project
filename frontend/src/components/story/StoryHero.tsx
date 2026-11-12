@@ -7,10 +7,18 @@ import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { gsap, useGSAP } from '@/lib/animation/gsap'
 import FlameStage from './FlameStage'
 
-const STRONG_SWIPE_PX_PER_SEC = 700
-const REVERSAL_WINDOW_MS = 1600
-const MIN_TRAVEL_BETWEEN_TURNS_PX = 38
-const REQUIRED_REVERSALS = 2
+/**
+ * Each counted stroke must be deliberate, not a tiny mouse-direction jitter.
+ * Extinguishing requires at least five substantial, fast alternating passes:
+ * four completed strokes, plus movement in the final reverse direction.
+ */
+const STRONG_SWIPE_PX_PER_SEC = 600
+const MIN_STROKE_TRAVEL_PX = 100
+const REQUIRED_COMPLETED_STROKES = 4
+const MIN_TOTAL_TRAVEL_PX = 480
+const MAX_GAP_BETWEEN_FAST_MOVES_MS = 450
+const MAX_COMBO_DURATION_MS = 4600
+const MIN_GESTURE_INFLUENCE = 0.24
 
 export default function StoryHero() {
   const root = useRef<HTMLElement>(null)
@@ -19,6 +27,7 @@ export default function StoryHero() {
     windX: 0,
     windY: 0,
     turbulence: 0,
+    strain: 0,
     ignition: 1,
   })
   const reduced = usePrefersReducedMotion()
@@ -37,7 +46,7 @@ export default function StoryHero() {
   )
 
   useEffect(() => {
-    // The static CSS fallback intentionally has no airflow animation.
+    // The reduced-motion / non-WebGL fallback is intentionally static.
     if (reduced) return
 
     const hero = root.current
@@ -45,114 +54,181 @@ export default function StoryHero() {
     const flameArea = hero.querySelector<HTMLElement>('.hero-flame')
     if (!flameArea) return
 
-    let lastPointer: { x: number; y: number; at: number } | null = null
-    let strokeDirection: { x: number; y: number } | null = null
-    let lastStrongAt = 0
-    let lastReversalAt = 0
-    let reversalCount = 0
-    let travelSinceTurn = 0
+    type PointerSample = { x: number; y: number; at: number }
+    type Axis = 'x' | 'y'
+
+    let lastPointer: PointerSample | null = null
+    let axis: Axis | null = null
+    let directionSign = 0
+    let strokeTravel = 0
+    let completedStrokes = 0
+    let totalCompletedTravel = 0
+    let lastFastMoveAt = 0
+    let comboStartedAt = 0
     let scrolledAway = false
+
+    const resetSwipeCombo = () => {
+      axis = null
+      directionSign = 0
+      strokeTravel = 0
+      completedStrokes = 0
+      totalCompletedTravel = 0
+      lastFastMoveAt = 0
+      comboStartedAt = 0
+    }
 
     const resetGesture = () => {
       lastPointer = null
-      strokeDirection = null
-      lastStrongAt = 0
-      lastReversalAt = 0
-      reversalCount = 0
-      travelSinceTurn = 0
+      resetSwipeCombo()
+    }
+
+    const influenceAt = (x: number, y: number) => {
+      const bounds = flameArea.getBoundingClientRect()
+      const centerX = bounds.left + bounds.width * 0.5
+      const centerY = bounds.top + bounds.height * 0.45
+      const rx = Math.max(120, Math.min(bounds.width * 0.47, bounds.height * 0.36))
+      const ry = Math.max(150, bounds.height * 0.50)
+      const radius = Math.hypot((x - centerX) / rx, (y - centerY) / ry)
+      const t = Math.max(0, Math.min(1, (1.45 - radius) / 1.2))
+      return t * t * (3 - 2 * t)
     }
 
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
       if (flame.current.ignition === 0) return
 
-      const heroRect = hero.getBoundingClientRect()
+      const bounds = hero.getBoundingClientRect()
       if (
-        event.clientX < heroRect.left || event.clientX > heroRect.right ||
-        event.clientY < heroRect.top || event.clientY > heroRect.bottom
+        event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom
       ) {
         resetGesture()
         return
       }
 
       const now = performance.now()
-      const point = { x: event.clientX, y: event.clientY, at: now }
+      const point: PointerSample = { x: event.clientX, y: event.clientY, at: now }
       const previous = lastPointer
-      lastPointer = point
-      if (!previous) return
+      if (!previous) {
+        lastPointer = point
+        return
+      }
 
       const elapsed = now - previous.at
-      // Ignore jumps after the cursor has stopped or entered the window.
-      if (elapsed < 5 || elapsed > 150) return
+      // Coalesce very high-frequency mouse events into a single usable sample.
+      if (elapsed < 5) return
+      lastPointer = point
+      // No gusts from window-enter jumps or old cursor positions.
+      if (elapsed > 170) {
+        resetSwipeCombo()
+        return
+      }
 
       const dx = point.x - previous.x
       const dy = point.y - previous.y
-      const distance = Math.hypot(dx, dy)
-      if (distance < 1) return
-      const speed = (distance / elapsed) * 1000
+      const travel = Math.hypot(dx, dy)
+      if (travel < 1) return
+      const speed = (travel / elapsed) * 1000
 
-      // The flame sits in the middle of the hero's right-hand WebGL stage.
-      // Elliptical falloff allows gestures near the entire visible flame.
-      const area = flameArea.getBoundingClientRect()
-      const centerX = area.left + area.width * 0.5
-      const centerY = area.top + area.height * 0.45
-      const rx = Math.max(110, Math.min(area.width * 0.45, area.height * 0.34))
-      const ry = Math.max(140, area.height * 0.48)
-      const normalizedDistance = Math.hypot((point.x - centerX) / rx, (point.y - centerY) / ry)
-      const t = Math.max(0, Math.min(1, (1.35 - normalizedDistance) / 1.1))
-      const influence = t * t * (3 - 2 * t)
-      if (influence < 0.02) return
+      // Midpoint sampling makes rapid crossings count, even if the browser
+      // only delivers a few pointermove events during the pass.
+      const influence = Math.max(
+        influenceAt(point.x, point.y),
+        influenceAt(previous.x, previous.y),
+        influenceAt((point.x + previous.x) * 0.5, (point.y + previous.y) * 0.5),
+      )
+      if (influence < 0.025) {
+        if (now - lastFastMoveAt > MAX_GAP_BETWEEN_FAST_MOVES_MS) resetSwipeCombo()
+        return
+      }
 
-      // Screen +y points down, while the shader's +y points up.
-      const direction = { x: dx / distance, y: dy / distance }
-      const gust = Math.min(speed / 1200, 1) * influence
-      flame.current.windX = direction.x * gust
-      flame.current.windY = -direction.y * gust
-      flame.current.turbulence = Math.min(speed / 1100, 1) * influence
+      const directionX = dx / travel
+      const directionY = dy / travel
+      const gust = Math.min(1, speed / 1300) * influence
+
+      // Cursor +Y points down, shader +Y points up.
+      flame.current.windX = directionX * gust
+      flame.current.windY = -directionY * gust
+      flame.current.turbulence = gust
       flame.current.gustAtMs = now
 
-      if (speed < STRONG_SWIPE_PX_PER_SEC || influence < 0.35) return
-      travelSinceTurn += distance
-
-      if (!strokeDirection || now - lastStrongAt > 850) {
-        strokeDirection = direction
-        reversalCount = 0
-        travelSinceTurn = 0
-      } else {
-        const dot = strokeDirection.x * direction.x + strokeDirection.y * direction.y
-        const reversed = dot < -0.65
-        const enoughTravel = travelSinceTurn >= MIN_TRAVEL_BETWEEN_TURNS_PX
-        const separated = now - lastReversalAt > 110
-
-        if (reversed && enoughTravel && separated) {
-          reversalCount = now - lastReversalAt <= REVERSAL_WINDOW_MS ? reversalCount + 1 : 1
-          lastReversalAt = now
-          strokeDirection = direction
-          travelSinceTurn = 0
-
-          if (reversalCount >= REQUIRED_REVERSALS) {
-            flame.current.ignition = 0
-            flame.current.turbulence = 1
-            resetGesture()
-          }
-        }
+      // Slow swipes still bend the flame, but cannot blow it out.
+      if (speed < STRONG_SWIPE_PX_PER_SEC || influence < MIN_GESTURE_INFLUENCE) {
+        if (now - lastFastMoveAt > MAX_GAP_BETWEEN_FAST_MOVES_MS) resetSwipeCombo()
+        return
       }
-      lastStrongAt = now
+
+      const dominantAxis: Axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
+      const component = dominantAxis === 'x' ? dx : dy
+      const componentSpeed = (Math.abs(component) / elapsed) * 1000
+      if (componentSpeed < STRONG_SWIPE_PX_PER_SEC) return
+      const sign = Math.sign(component)
+
+      // A pause or axis change starts a new swipe sequence. This prevents
+      // tiny zigzags from being registered as several legitimate strokes.
+      if (
+        axis !== dominantAxis ||
+        now - lastFastMoveAt > MAX_GAP_BETWEEN_FAST_MOVES_MS ||
+        (comboStartedAt > 0 && now - comboStartedAt > MAX_COMBO_DURATION_MS)
+      ) {
+        resetSwipeCombo()
+        axis = dominantAxis
+        directionSign = sign
+        comboStartedAt = now
+      }
+
+      lastFastMoveAt = now
+      if (sign === directionSign) {
+        strokeTravel += Math.abs(component)
+      } else {
+        // Count the PREVIOUS full stroke only after it had enough travel.
+        if (strokeTravel >= MIN_STROKE_TRAVEL_PX) {
+          completedStrokes += 1
+          totalCompletedTravel += strokeTravel
+        } else {
+          // Reverse before completing a full stroke: do not award progress.
+          completedStrokes = 0
+          totalCompletedTravel = 0
+          comboStartedAt = now
+        }
+        strokeTravel = Math.abs(component)
+        directionSign = sign
+      }
+
+      // Progressively increase visible stress rather than instantly removing
+      // the flame after the first left-right swipe.
+      const currentStrokeProgress = Math.min(1, strokeTravel / MIN_STROKE_TRAVEL_PX)
+      flame.current.strain = Math.min(
+        1,
+        (completedStrokes + currentStrokeProgress) / (REQUIRED_COMPLETED_STROKES + 1),
+      )
+
+      const fullyAlternated = completedStrokes >= REQUIRED_COMPLETED_STROKES
+      const substantialTravel = totalCompletedTravel >= MIN_TOTAL_TRAVEL_PX
+      const finalPassIsSubstantial = strokeTravel >= MIN_STROKE_TRAVEL_PX * 0.75
+      if (fullyAlternated && substantialTravel && finalPassIsSubstantial) {
+        flame.current.ignition = 0
+        flame.current.extinguishedAtMs = now
+        flame.current.strain = 1
+        flame.current.turbulence = 1
+        resetGesture()
+      }
     }
 
     const onScroll = () => {
-      const rect = hero.getBoundingClientRect()
+      const bounds = hero.getBoundingClientRect()
       const viewportHeight = window.innerHeight
 
-      // Require a substantial departure, not a tiny scroll or wheel jitter.
-      if (rect.bottom < viewportHeight * 0.28) scrolledAway = true
-
-      if (scrolledAway && rect.bottom > viewportHeight * 0.82) {
+      // Only a real visit away from the hero can reignite the flame.
+      if (bounds.bottom < viewportHeight * 0.28) scrolledAway = true
+      if (scrolledAway && bounds.bottom > viewportHeight * 0.82) {
         flame.current.ignition = 1
         flame.current.windX = 0
         flame.current.windY = 0
         flame.current.turbulence = 0
+        flame.current.strain = 0
         flame.current.gustAtMs = undefined
+        flame.current.extinguishedAtMs = undefined
         scrolledAway = false
         resetGesture()
       }
@@ -176,7 +252,7 @@ export default function StoryHero() {
         <FlameStage
           state={flame}
           size={1.4}
-          label="Illustrative flame burning under Earth gravity, responsive to mouse-driven airflow"
+          label="Illustrative flame under Earth gravity, responding to mouse-driven airflow"
           className="h-full w-full"
         />
       </div>
