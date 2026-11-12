@@ -35,8 +35,9 @@ export default function HeroFlameCanvas({
       >
         {/* No <color attach="background" />: the page must show through. */}
         <FlameBillboard size={size} state={state} />
+        {/* Preserve a gentle flame glow without blooming the grey smoke to white. */}
         <EffectComposer>
-          <Bloom intensity={1.3} luminanceThreshold={0.12} luminanceSmoothing={0.3} mipmapBlur />
+          <Bloom intensity={0.8} luminanceThreshold={0.48} luminanceSmoothing={0.25} mipmapBlur />
         </EffectComposer>
       </Canvas>
     </div>
