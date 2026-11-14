@@ -28,7 +28,9 @@ class LLMProvider:
         if prefix is None:
             raise ProviderError(f"Unsupported LLM_PROVIDER '{self.config.provider}'.")
         model = self.config.model
-        if "/" in model or model.startswith(prefix + "/"):
+        # Only skip the prefix when it is already present: provider model IDs such as
+        # Groq's "openai/gpt-oss-120b" contain "/" and must still be routed via the prefix.
+        if model.startswith(prefix + "/"):
             return model
         return f"{prefix}/{model}"
 

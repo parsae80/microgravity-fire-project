@@ -19,6 +19,5 @@ def main() -> None:
     args = parser.parse_args()
     asyncio.run(_run(" ".join(args.question)))
 
-
 if __name__ == "__main__":
     main()
