@@ -42,7 +42,7 @@ class ScientificResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: Literal["success", "error"]
-    software_version: str = "0.3.0"
+    software_version: str = "0.3.1"
     result: dict[str, Any] | None = None
     formula: str | None = None
     inputs: dict[str, Any] = Field(default_factory=dict)

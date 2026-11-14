@@ -360,5 +360,52 @@
         "additionalProperties": false
       }
     }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_prediction_models",
+      "description": "DISCOVERY ONLY: list exact registered model IDs, observable, requirements, unimplemented status, and scientific limitations. Call before assess_model_applicability when unsure which model_id exists. This is not inference and does not mean any fire predictor is validated.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "assess_model_applicability",
+      "description": "MANDATORY GATE before any FUTURE prediction. Checks a COMPLETE, source-tagged ExperimentCase against an EXACT registered model_id. Returns research_only or blocked, missing inputs, domain mismatches, excluded physics, confidence and uncertainty caveats. Research_only is available ONLY for mathematical constant-K d2 arithmetic; NEVER an empirical flame prediction or safety approval. Do not fabricate missing measurements or guess model IDs.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "type": "object",
+            "description": "Complete strict ExperimentCase; see schemas/experiment_case.schema.json; no fabricated missing fields or placeholder NASA data."
+          },
+          "model_id": {
+            "type": "string",
+            "enum": [
+              "cool_flame_regime_flag",
+              "droplet_history_predictor",
+              "idealized_constant_K_d2_law",
+              "low_speed_flame_regime",
+              "radiative_extinction_risk",
+              "solid_fuel_spread_tendency",
+              "spacecraft_fire_risk"
+            ],
+            "description": "Exact registered ID; discover using list_prediction_models. Never infer synonyms."
+          }
+        },
+        "required": [
+          "case",
+          "model_id"
+        ],
+        "additionalProperties": false
+      }
+    }
   }
 ]

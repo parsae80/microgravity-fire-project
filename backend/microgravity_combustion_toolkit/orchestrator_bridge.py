@@ -1,4 +1,4 @@
-"""Small, provider-neutral JSON dispatcher for the v0.3.0 scientific toolkit.
+"""Small, provider-neutral JSON dispatcher for the v0.3.1 scientific toolkit.
 
 This adapter runs *locally* only. Uploading these files to an LLM's knowledge
 store does not install Python tools. Register TOOL_DEFINITIONS.json functions
@@ -15,6 +15,12 @@ import sys
 from typing import Any
 
 from pydantic import ValidationError
+
+from scientific_tools.prediction import (
+    assess_model_applicability as assess_prediction_model_applicability,
+    list_models as list_prediction_model_specs,
+    get_validation_record,
+)
 
 from scientific_tools import (
     ExperimentCase,
@@ -51,6 +57,37 @@ def execute_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return {"status": "error", "errors": ["Tool name must be a nonempty string."]}
     if not isinstance(arguments, dict):
         return {"status": "error", "tool": name, "errors": ["Arguments must be a JSON object."]}
+    if name == "list_prediction_models":
+        if arguments:
+            return {"status": "error", "tool": name,
+                    "errors": ["list_prediction_models does not accept arguments."]}
+        return {
+            "status": "success", "tool": name,
+            "models": [{**m.model_dump(mode="json"),
+                         "validation_record": get_validation_record(m.model_id).model_dump(mode="json")}
+                       for m in list_prediction_model_specs()],
+            "warnings": ["The catalog includes unimplemented candidates, not available predictors."],
+            "limitations": ["No candidate is validated for predicting fire behavior or safety."],
+        }
+    if name == "assess_model_applicability":
+        try:
+            extra = set(arguments) - {"case", "model_id"}
+            if extra:
+                raise ValueError(f"Unknown argument(s): {', '.join(sorted(extra))}")
+            if "case" not in arguments or "model_id" not in arguments:
+                raise ValueError("Both case and model_id are required; do not infer missing conditions.")
+            # JSON mode validates nested tuples as JSON arrays without loosening the
+            # source ExperimentCase's strict numeric/physical checks.
+            case = ExperimentCase.model_validate_json(json.dumps(arguments["case"], allow_nan=False))
+            report = assess_prediction_model_applicability(case, arguments["model_id"])
+            return {
+                "status": "success", "tool": name,
+                "applicability": report.model_dump(mode="json"),
+                "warnings": [report.safety_notice],
+                "limitations": list(report.limitations),
+            }
+        except (ValidationError, TypeError, ValueError, KeyError) as exc:
+            return {"status": "error", "tool": name, "errors": [str(exc)]}
     if name == "inspect_experiment_case":
         try:
             extra = set(arguments) - {"case", "target"}
