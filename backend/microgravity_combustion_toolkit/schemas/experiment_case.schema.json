@@ -1,0 +1,692 @@
+{
+  "$defs": {
+    "Atmosphere": {
+      "additionalProperties": false,
+      "properties": {
+        "pressure": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "pressure_reference": {
+          "const": "absolute",
+          "title": "Pressure Reference",
+          "type": "string"
+        },
+        "temperature": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "composition_basis": {
+          "const": "mole_fraction",
+          "title": "Composition Basis",
+          "type": "string"
+        },
+        "composition_location": {
+          "minLength": 1,
+          "title": "Composition Location",
+          "type": "string"
+        },
+        "species_mole_fractions": {
+          "items": {
+            "$ref": "#/$defs/SpeciesFraction"
+          },
+          "minItems": 2,
+          "title": "Species Mole Fractions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pressure",
+        "pressure_reference",
+        "temperature",
+        "composition_basis",
+        "composition_location",
+        "species_mole_fractions"
+      ],
+      "title": "Atmosphere",
+      "type": "object"
+    },
+    "ExperimentRun": {
+      "additionalProperties": false,
+      "properties": {
+        "investigation_id": {
+          "minLength": 1,
+          "title": "Investigation Id",
+          "type": "string"
+        },
+        "run_id": {
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "facility": {
+          "minLength": 1,
+          "title": "Facility",
+          "type": "string"
+        },
+        "apparatus": {
+          "minLength": 1,
+          "title": "Apparatus",
+          "type": "string"
+        },
+        "objective": {
+          "minLength": 1,
+          "title": "Objective",
+          "type": "string"
+        },
+        "sensors": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Sensors",
+          "type": "array"
+        },
+        "experiment_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Experiment Date"
+        }
+      },
+      "required": [
+        "investigation_id",
+        "run_id",
+        "facility",
+        "apparatus",
+        "objective"
+      ],
+      "title": "ExperimentRun",
+      "type": "object"
+    },
+    "Flow": {
+      "additionalProperties": false,
+      "properties": {
+        "speed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "direction": {
+          "enum": [
+            "quiescent",
+            "toward_sample",
+            "away_from_sample",
+            "crossflow",
+            "unknown"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "time_basis": {
+          "enum": [
+            "steady",
+            "transient",
+            "not_reported"
+          ],
+          "title": "Time Basis",
+          "type": "string"
+        },
+        "reference_frame": {
+          "minLength": 1,
+          "title": "Reference Frame",
+          "type": "string"
+        }
+      },
+      "required": [
+        "speed",
+        "direction",
+        "time_basis",
+        "reference_frame"
+      ],
+      "title": "Flow",
+      "type": "object"
+    },
+    "Fuel": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "phase": {
+          "enum": [
+            "liquid",
+            "solid",
+            "gas"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "chemical_identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chemical Identifier"
+        },
+        "material_class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Material Class"
+        }
+      },
+      "required": [
+        "name",
+        "phase"
+      ],
+      "title": "Fuel",
+      "type": "object"
+    },
+    "Geometry": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "single_droplet",
+            "solid_sample",
+            "gas_burner"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "shape": {
+          "minLength": 1,
+          "title": "Shape",
+          "type": "string"
+        },
+        "characteristic_length": {
+          "$ref": "#/$defs/Quantity"
+        },
+        "initial_diameter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "support": {
+          "enum": [
+            "free",
+            "tethered",
+            "mounted",
+            "not_reported"
+          ],
+          "title": "Support",
+          "type": "string"
+        },
+        "boundary_description": {
+          "minLength": 1,
+          "title": "Boundary Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "shape",
+        "characteristic_length",
+        "support",
+        "boundary_description"
+      ],
+      "title": "Geometry",
+      "type": "object"
+    },
+    "GravityEnvironment": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_acceleration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "measurement_basis": {
+          "enum": [
+            "effective_residual",
+            "surface_acceleration",
+            "not_reported"
+          ],
+          "title": "Measurement Basis",
+          "type": "string"
+        },
+        "jitter_characterization": {
+          "enum": [
+            "measured",
+            "not_measured",
+            "not_reported"
+          ],
+          "title": "Jitter Characterization",
+          "type": "string"
+        },
+        "jitter_rms": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "effective_acceleration",
+        "measurement_basis",
+        "jitter_characterization"
+      ],
+      "title": "GravityEnvironment",
+      "type": "object"
+    },
+    "Measurement": {
+      "additionalProperties": false,
+      "description": "Measured quantity OR qualitative state; neither implies another state.\n\nFor a numerical observation provide ``quantity``; for flame/cool-flame/\ndroplet-presence use ``state``. Both need explicit uncertainty reporting.",
+      "properties": {
+        "measurement_id": {
+          "minLength": 1,
+          "title": "Measurement Id",
+          "type": "string"
+        },
+        "variable": {
+          "minLength": 1,
+          "title": "Variable",
+          "type": "string"
+        },
+        "source_id": {
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "acquisition_method": {
+          "minLength": 1,
+          "title": "Acquisition Method",
+          "type": "string"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "quantity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "state": {
+          "anyOf": [
+            {
+              "enum": [
+                "present",
+                "absent",
+                "unknown",
+                "not_observed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/Uncertainty"
+        },
+        "sensor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sensor"
+        }
+      },
+      "required": [
+        "measurement_id",
+        "variable",
+        "source_id",
+        "acquisition_method",
+        "uncertainty"
+      ],
+      "title": "Measurement",
+      "type": "object"
+    },
+    "Quantity": {
+      "additionalProperties": false,
+      "properties": {
+        "dimension": {
+          "enum": [
+            "pressure",
+            "temperature",
+            "length",
+            "speed",
+            "acceleration",
+            "time",
+            "d2_rate"
+          ],
+          "title": "Dimension",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dimension",
+        "value",
+        "unit"
+      ],
+      "title": "Quantity",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "external",
+            "synthetic"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "doi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Doi"
+        },
+        "dataset_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dataset Version"
+        },
+        "license_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "License Id"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        },
+        "extraction_method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Extraction Method"
+        }
+      },
+      "required": [
+        "source_id",
+        "kind",
+        "title"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "SpeciesFraction": {
+      "additionalProperties": false,
+      "description": "One gas constituent, immutable and with an explicit mole basis.",
+      "properties": {
+        "species": {
+          "minLength": 1,
+          "title": "Species",
+          "type": "string"
+        },
+        "mole_fraction": {
+          "title": "Mole Fraction",
+          "type": "number"
+        }
+      },
+      "required": [
+        "species",
+        "mole_fraction"
+      ],
+      "title": "SpeciesFraction",
+      "type": "object"
+    },
+    "Uncertainty": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "absolute",
+            "relative",
+            "not_reported"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "magnitude": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Magnitude"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "confidence_level": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence Level"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Uncertainty",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "case_id": {
+      "minLength": 1,
+      "title": "Case Id",
+      "type": "string"
+    },
+    "origin": {
+      "enum": [
+        "synthetic",
+        "experimental"
+      ],
+      "title": "Origin",
+      "type": "string"
+    },
+    "run": {
+      "$ref": "#/$defs/ExperimentRun"
+    },
+    "fuel": {
+      "$ref": "#/$defs/Fuel"
+    },
+    "geometry": {
+      "$ref": "#/$defs/Geometry"
+    },
+    "atmosphere": {
+      "$ref": "#/$defs/Atmosphere"
+    },
+    "flow": {
+      "$ref": "#/$defs/Flow"
+    },
+    "gravity": {
+      "$ref": "#/$defs/GravityEnvironment"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/Source"
+      },
+      "minItems": 1,
+      "title": "Sources",
+      "type": "array"
+    },
+    "measurements": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Measurement"
+      },
+      "title": "Measurements",
+      "type": "array"
+    },
+    "notes": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "case_id",
+    "origin",
+    "run",
+    "fuel",
+    "geometry",
+    "atmosphere",
+    "flow",
+    "gravity",
+    "sources"
+  ],
+  "title": "ExperimentCase",
+  "type": "object"
+}

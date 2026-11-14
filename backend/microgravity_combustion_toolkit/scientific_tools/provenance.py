@@ -1,0 +1,98 @@
+"""Source-linked evidence and observation labels for experimental investigations."""
+from __future__ import annotations
+
+import re
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from .quantities import FiniteReal, Quantity, require_dimension
+
+
+class Source(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    source_id: str = Field(min_length=1)
+    kind: Literal["external", "synthetic"]
+    title: str = Field(min_length=1)
+    url: HttpUrl | None = None
+    doi: str | None = None
+    dataset_version: str | None = None
+    license_id: str | None = None
+    sha256: str | None = None
+    extraction_method: str | None = None
+
+    @model_validator(mode="after")
+    def validate_source(self) -> "Source":
+        if self.kind == "external" and not (self.url or self.doi):
+            raise ValueError("External source needs a source URL or DOI.")
+        if self.sha256 is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", self.sha256):
+            raise ValueError("sha256 must be a 64-character hex digest.")
+        return self
+
+
+class Uncertainty(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    kind: Literal["absolute", "relative", "not_reported"]
+    magnitude: FiniteReal | None = None
+    unit: str | None = None
+    confidence_level: FiniteReal | None = None
+
+    @model_validator(mode="after")
+    def validate_uncertainty(self) -> "Uncertainty":
+        if self.kind == "not_reported":
+            if self.magnitude is not None or self.unit is not None:
+                raise ValueError("not_reported cannot provide a magnitude or unit.")
+        elif self.magnitude is None or self.unit is None:
+            raise ValueError("Reported uncertainty requires magnitude and unit.")
+        if self.magnitude is not None and self.magnitude < 0:
+            raise ValueError("Uncertainty cannot be negative.")
+        if self.kind == "relative" and self.unit != "fraction":
+            raise ValueError("Relative uncertainty uses the 'fraction' unit.")
+        if self.confidence_level is not None and not 0 < self.confidence_level <= 1:
+            raise ValueError("confidence_level must be in (0,1].")
+        return self
+
+
+State = Literal["present", "absent", "unknown", "not_observed"]
+
+
+class Measurement(BaseModel):
+    """Measured quantity OR qualitative state; neither implies another state.
+
+    For a numerical observation provide ``quantity``; for flame/cool-flame/
+    droplet-presence use ``state``. Both need explicit uncertainty reporting.
+    """
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    measurement_id: str = Field(min_length=1)
+    variable: str = Field(min_length=1)
+    source_id: str = Field(min_length=1)
+    acquisition_method: str = Field(min_length=1)
+    time: Quantity | None = None
+    quantity: Quantity | None = None
+    state: State | None = None
+    uncertainty: Uncertainty
+    sensor: str | None = None
+
+    @model_validator(mode="after")
+    def validate_measurement(self) -> "Measurement":
+        if (self.quantity is None) == (self.state is None):
+            raise ValueError("Provide exactly one of quantity and state.")
+        if self.time is not None:
+            require_dimension(self.time, "time", "measurement.time")
+        qualitative = {"visible_flame_state", "cool_flame_evidence", "droplet_presence"}
+        if self.variable in qualitative and self.state is None:
+            raise ValueError(f"{self.variable} must use a state label, not a numeric surrogate.")
+        if self.quantity is not None and self.uncertainty.kind == "absolute":
+            if self.uncertainty.unit != self.quantity.unit:
+                raise ValueError("Absolute measurement uncertainty unit must match quantity unit.")
+        return self
+
+
+class ExperimentRun(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    investigation_id: str = Field(min_length=1)
+    run_id: str = Field(min_length=1)
+    facility: str = Field(min_length=1)
+    apparatus: str = Field(min_length=1)
+    objective: str = Field(min_length=1)
+    sensors: tuple[str, ...] = ()
+    experiment_date: str | None = None  # no inferred dates

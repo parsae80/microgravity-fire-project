@@ -1,0 +1,364 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "convert_pressure",
+      "description": "Use ONLY when converting numerical pressure units. Supports psi, kPa, atm, Pa, bar. Does not turn gauge pressure into absolute pressure or predict combustion.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "description": "Nonnegative pressure magnitude."
+          },
+          "from_unit": {
+            "type": "string",
+            "enum": [
+              "psi",
+              "kPa",
+              "atm",
+              "Pa",
+              "bar"
+            ],
+            "description": "Pressure input unit; parser tolerates capitalization."
+          },
+          "to_unit": {
+            "type": "string",
+            "enum": [
+              "psi",
+              "kPa",
+              "atm",
+              "Pa",
+              "bar"
+            ],
+            "description": "Requested output unit."
+          }
+        },
+        "required": [
+          "value",
+          "from_unit",
+          "to_unit"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "normalize_oxygen",
+      "description": "Use when converting explicitly labelled gas-phase O2 mole percent or mole fraction to a normalized 0–1 mole fraction. Never use for oxygen mass percent.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "description": "Oxygen mole percent 0–100 or mole fraction 0–1, according to unit."
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "percent",
+              "fraction"
+            ],
+            "description": "Mole percentage or fraction, not mass percent."
+          }
+        },
+        "required": [
+          "value",
+          "unit"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "calculate_partial_o2",
+      "description": "Use only for ideal-gas BULK oxygen partial pressure from a known O2 mole fraction and absolute total pressure kPa. Not local flame oxygen or fire hazard.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "oxygen_fraction": {
+            "type": "number",
+            "description": "O2 gas mole fraction in [0,1]; 21% means 0.21 here."
+          },
+          "total_pressure_kpa": {
+            "type": "number",
+            "description": "Total absolute pressure in kPa (never gauge pressure)."
+          },
+          "oxygen_location": {
+            "type": "string",
+            "description": "Optional contextual label such as ambient or burner-fed; cannot infer location. Default unspecified."
+          }
+        },
+        "required": [
+          "oxygen_fraction",
+          "total_pressure_kpa"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "classify_gravity",
+      "description": "Use only to label effective/residual acceleration in units of standard Earth gravity g0. The default microgravity cut-off 1e-3 g0 is an operational convention, NOT a physical flame-transition limit or fire prediction.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "gravity_g": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Effective/residual acceleration magnitude in multiples of g0; null if unknown."
+          },
+          "microgravity_max_g": {
+            "type": "number",
+            "description": "Optional project classification upper bound, default 0.001 g0, must be >0 and <0.95."
+          }
+        },
+        "required": [
+          "gravity_g"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "compare_atmospheres",
+      "description": "Use to calculate DIFFERENCES in two bulk atmospheres: O2 mole fraction, total absolute pressure, and bulk O2 partial pressure. Does not rank fire hazards.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "atmosphere_a": {
+            "type": "object",
+            "description": "One bulk atmosphere, oxygen is mole fraction 0–1 and pressure is absolute kPa.",
+            "properties": {
+              "oxygen_fraction": {
+                "type": "number",
+                "description": "Bulk O2 mole fraction, 0–1, not percent."
+              },
+              "total_pressure_kpa": {
+                "type": "number",
+                "description": "Absolute total pressure in kPa."
+              }
+            },
+            "required": [
+              "oxygen_fraction",
+              "total_pressure_kpa"
+            ],
+            "additionalProperties": false
+          },
+          "atmosphere_b": {
+            "type": "object",
+            "description": "One bulk atmosphere, oxygen is mole fraction 0–1 and pressure is absolute kPa.",
+            "properties": {
+              "oxygen_fraction": {
+                "type": "number",
+                "description": "Bulk O2 mole fraction, 0–1, not percent."
+              },
+              "total_pressure_kpa": {
+                "type": "number",
+                "description": "Absolute total pressure in kPa."
+              }
+            },
+            "required": [
+              "oxygen_fraction",
+              "total_pressure_kpa"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "atmosphere_a",
+          "atmosphere_b"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "calculate_d2_burning_time",
+      "description": "Use only for IDEALIZED constant-K spherical single-liquid-droplet time to a caller-specified diameter. K must be explicitly supplied/justified. This does NOT give measured flame extinction, cool-flame duration or fire risk.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "d0_mm": {
+            "type": "number",
+            "description": "Initial isolated droplet diameter in mm; >0."
+          },
+          "k_mm2_s": {
+            "type": "number",
+            "description": "Known positive condition-specific d2 rate coefficient K, in mm²/s; never guess."
+          },
+          "endpoint_diameter_mm": {
+            "type": "number",
+            "description": "Optional requested final diameter in mm. Default 0 denotes ideal mathematical endpoint, NOT flame extinction."
+          }
+        },
+        "required": [
+          "d0_mm",
+          "k_mm2_s"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "calculate_d2_diameter",
+      "description": "Use only for IDEALIZED constant-K spherical single-liquid-droplet diameter as a function of time. K must be supplied from applicable evidence. NOT flame radius or extinction.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "d0_mm": {
+            "type": "number",
+            "description": "Positive initial droplet diameter in mm."
+          },
+          "k_mm2_s": {
+            "type": "number",
+            "description": "Known positive condition-specific d2 rate K in mm²/s; never guess."
+          },
+          "elapsed_time_s": {
+            "type": "number",
+            "description": "Nonnegative elapsed time in seconds."
+          }
+        },
+        "required": [
+          "d0_mm",
+          "k_mm2_s",
+          "elapsed_time_s"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "validate_conditions",
+      "description": "Use for syntactic/range/completeness checks of experimentally supplied conditions, NOT safety or physical flame feasibility. With no inputs, result can indicate a non-conflicting EMPTY input; require_oxygen/require_pressure make those mandatory.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "oxygen_fraction": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Optional gas O2 mole fraction [0,1]. Requires oxygen_location when supplied."
+          },
+          "oxygen_location": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional context label (bulk/ambient/burner etc.) when oxygen_fraction is supplied."
+          },
+          "total_pressure": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Optional nonnegative ABSOLUTE pressure in pressure_unit."
+          },
+          "pressure_unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "psi",
+              "kPa",
+              "atm",
+              "Pa",
+              "bar",
+              null
+            ],
+            "description": "Pressure unit if total_pressure supplied."
+          },
+          "gravity_g": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Optional effective/residual acceleration in multiples of g0."
+          },
+          "fuel_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional nonempty descriptive fuel name."
+          },
+          "require_oxygen": {
+            "type": "boolean",
+            "description": "Set true to require oxygen_fraction; default false."
+          },
+          "require_pressure": {
+            "type": "boolean",
+            "description": "Set true to require total_pressure; default false."
+          },
+          "ambient_temperature_k": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Optional positive absolute temperature in Kelvin."
+          },
+          "flow_velocity_m_s": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Optional nonnegative flow speed in m/s; not a signed vector."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "inspect_experiment_case",
+      "description": "Use when the user supplies a COMPLETE experiment-case JSON object and asks for strict schema validation, SI-normalized setup, or whether a named model target is applicable. Every example shipped with toolkit is SYNTHETIC. Prediction availability is false in v0.3.0.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "type": "object",
+            "description": "Complete case following schemas/experiment_case.schema.json. Requires case_id, origin, run, fuel, geometry, atmosphere, flow, gravity, sources; do not invent unknown fields."
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "droplet_d2_baseline",
+              "droplet_prediction",
+              "solid_flame_spread",
+              "gas_diffusion_flame",
+              "smoke_detection",
+              "suppressant_effectiveness",
+              "spacecraft_fire_risk"
+            ],
+            "description": "Optional model applicability target; only droplet_d2_baseline may permit idealized arithmetic; no fire prediction available."
+          }
+        },
+        "required": [
+          "case"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+]
