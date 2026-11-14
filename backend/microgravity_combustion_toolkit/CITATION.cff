@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this toolkit, cite this release and the original NASA data sources separately."
+title: "Microgravity Combustion Toolkit"
+type: software
+authors:
+  - name: "Microgravity Combustion Toolkit contributors"
+version: 0.3.0
+date-released: 2026-11-14
+license: MIT
+abstract: "Scientific input validation and source-traceable experiment cases; not a validated fire predictor."

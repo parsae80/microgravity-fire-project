@@ -1,0 +1,166 @@
+{
+  "case_id": "SYNTHETIC-PARTIAL-GRAVITY-003",
+  "origin": "synthetic",
+  "run": {
+    "investigation_id": "SYNTHETIC-NOT-NASA",
+    "run_id": "SYN-003",
+    "facility": "Synthetic test fixture",
+    "apparatus": "Idealized droplet setup",
+    "objective": "Ensure partial gravity is not misclassified as validated microgravity.",
+    "sensors": [
+      "synthetic diameter annotation"
+    ],
+    "experiment_date": null
+  },
+  "fuel": {
+    "name": "Example liquid fuel (not calibrated)",
+    "phase": "liquid",
+    "chemical_identifier": null,
+    "material_class": null
+  },
+  "geometry": {
+    "kind": "single_droplet",
+    "shape": "sphere",
+    "characteristic_length": {
+      "dimension": "length",
+      "value": 1.0,
+      "unit": "mm"
+    },
+    "initial_diameter": {
+      "dimension": "length",
+      "value": 1.0,
+      "unit": "mm"
+    },
+    "support": "free",
+    "boundary_description": "Isolated droplet idealization"
+  },
+  "atmosphere": {
+    "pressure": {
+      "dimension": "pressure",
+      "value": 101.325,
+      "unit": "kPa"
+    },
+    "pressure_reference": "absolute",
+    "temperature": {
+      "dimension": "temperature",
+      "value": 298.15,
+      "unit": "K"
+    },
+    "composition_basis": "mole_fraction",
+    "composition_location": "bulk synthetic chamber",
+    "species_mole_fractions": [
+      {
+        "species": "O2",
+        "mole_fraction": 0.21
+      },
+      {
+        "species": "N2",
+        "mole_fraction": 0.79
+      }
+    ]
+  },
+  "flow": {
+    "speed": {
+      "dimension": "speed",
+      "value": 0.0,
+      "unit": "m/s"
+    },
+    "direction": "quiescent",
+    "time_basis": "steady",
+    "reference_frame": "sample-relative"
+  },
+  "gravity": {
+    "effective_acceleration": {
+      "dimension": "acceleration",
+      "value": 0.165,
+      "unit": "g0"
+    },
+    "measurement_basis": "surface_acceleration",
+    "jitter_characterization": "not_measured",
+    "jitter_rms": null
+  },
+  "sources": [
+    {
+      "source_id": "synthetic-fixture",
+      "kind": "synthetic",
+      "title": "Synthetic package test fixture; not NASA data",
+      "url": null,
+      "doi": null,
+      "dataset_version": null,
+      "license_id": null,
+      "sha256": null,
+      "extraction_method": null
+    }
+  ],
+  "measurements": [
+    {
+      "measurement_id": "K-ILLUSTRATION",
+      "variable": "d2_coefficient",
+      "source_id": "synthetic-fixture",
+      "acquisition_method": "Hypothetical coefficient chosen only for unit tests",
+      "time": null,
+      "quantity": {
+        "dimension": "d2_rate",
+        "value": 0.5,
+        "unit": "mm2/s"
+      },
+      "state": null,
+      "uncertainty": {
+        "kind": "not_reported",
+        "magnitude": null,
+        "unit": null,
+        "confidence_level": null
+      },
+      "sensor": null
+    },
+    {
+      "measurement_id": "HOT-UNKNOWN",
+      "variable": "visible_flame_state",
+      "source_id": "synthetic-fixture",
+      "acquisition_method": "Annotation placeholder",
+      "time": null,
+      "quantity": null,
+      "state": "not_observed",
+      "uncertainty": {
+        "kind": "not_reported",
+        "magnitude": null,
+        "unit": null,
+        "confidence_level": null
+      },
+      "sensor": null
+    },
+    {
+      "measurement_id": "COOL-UNKNOWN",
+      "variable": "cool_flame_evidence",
+      "source_id": "synthetic-fixture",
+      "acquisition_method": "Annotation placeholder",
+      "time": null,
+      "quantity": null,
+      "state": "unknown",
+      "uncertainty": {
+        "kind": "not_reported",
+        "magnitude": null,
+        "unit": null,
+        "confidence_level": null
+      },
+      "sensor": null
+    },
+    {
+      "measurement_id": "DROP-EXISTS",
+      "variable": "droplet_presence",
+      "source_id": "synthetic-fixture",
+      "acquisition_method": "Annotation placeholder",
+      "time": null,
+      "quantity": null,
+      "state": "present",
+      "uncertainty": {
+        "kind": "not_reported",
+        "magnitude": null,
+        "unit": null,
+        "confidence_level": null
+      },
+      "sensor": null
+    }
+  ],
+  "notes": "All values illustrative. They are not measured NASA combustion results."
+}
