@@ -40,4 +40,4 @@ def test_bad_user_inputs_are_still_safely_serialized():
 def test_version_on_legacy_tools():
     result = calculate_d2_diameter(1,0.5,1)
     assert result.status == "success"
-    assert result.to_dict()["software_version"] == "0.3.0"
+    assert result.to_dict()["software_version"] == "0.3.1"

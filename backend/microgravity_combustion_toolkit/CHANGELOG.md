@@ -1,3 +1,11 @@
+## 0.3.1 — Prediction Phase 1: gatekeeping only
+
+- Added `scientific_tools/prediction/` with immutable registered model specifications, explicit **unvalidated** evidence records, a strict domain/applicability assessment, and future output schemas.
+- Added two LLM-callable functions: `list_prediction_models` and `assess_model_applicability` through the allow-listed dispatcher; did **not** add any prediction execution capability.
+- Added example request/response, generated JSON schemas, gatekeeper tests, and a dedicated `prediction/README.md`.
+- Preserved the original nine orchestrator tools and prior `scientific_tools.applicability` API.
+- No NASA data imported, no held-out model validation, and no fire/safety prediction approved.
+
 # Changelog
 
 ## [0.3.0] — 2026-11-14

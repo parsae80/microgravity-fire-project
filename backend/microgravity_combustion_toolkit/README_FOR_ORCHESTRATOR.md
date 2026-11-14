@@ -1,6 +1,6 @@
-# LLM Orchestrator — Start Here (v0.3.0)
+# LLM Orchestrator — Start Here (v0.3.1)
 
-**Purpose:** Help an LLM select and call the correct **microgravity-combustion scientific utility**. These Python tools perform unit conversion, ideal-gas arithmetic, idealized droplet calculations, input checks and experiment-case screening. **They do not predict whether a fire starts, spreads, persists or is extinguished.**
+**Purpose:** Help an LLM select and call the correct **microgravity-combustion scientific utility**. These Python tools perform unit conversion, ideal-gas arithmetic, idealized droplet calculations, input checks and experiment-case screening. **They do not predict whether a fire starts, spreads, persists or is extinguished.** Phase 1 adds a model applicability gate and read-only model catalog; neither performs prediction.
 
 ## Choose the tool by the user's actual question
 
@@ -14,7 +14,11 @@
 | “How long until an isolated droplet reaches this diameter in a constant-K model?” | `calculate_d2_burning_time` | `d0_mm`, `k_mm2_s`, optional `endpoint_diameter_mm` | Measured flame-extinction time |
 | “What's its idealized diameter after 2 seconds?” | `calculate_d2_diameter` | `d0_mm`, `k_mm2_s`, `elapsed_time_s` | Cool-flame or flame-front predictions |
 | “Are these inputs valid and complete?” | `validate_conditions` | Named conditions plus optional `require_oxygen` / `require_pressure` flags | Certification that combustion is possible |
-| “Check this complete experiment or whether a model applies.” | `inspect_experiment_case` | `case` object, optional `target` | Generating observations or predicting hazards |
+| “Check this complete experiment using the ORIGINAL model-target screen.” | `inspect_experiment_case` | `case` object, optional legacy `target` | Generating observations or predicting hazards |
+| “What prediction models are registered or planned?” | `list_prediction_models` | No arguments (`{}`) | Assuming a listed model is implemented, validated or safe |
+| “Can this specific prediction model be used for this case?” | `assess_model_applicability` | Complete `case` and exact registered `model_id` | Predicting or approving any fire-safety decision |
+
+**Mandatory prediction routing:** For a question about a future prediction, call `list_prediction_models` if the exact ID is unknown, then call `assess_model_applicability(case, model_id)` if a complete verified case exists. Inspect `applicability.decision`, **not** just the outer `status`. `blocked` means stop. `research_only` is possible only for idealized constant-K d² arithmetic and still means `prediction_available=false`. If the case is incomplete, do not fill gaps with guessed values. The new `model_id` IDs are DIFFERENT from legacy `inspect_experiment_case` `target` labels.
 
 **Decision rule:** Only call a tool if it answers the requested calculation/validation. If a user asks about NASA results, fire suppression, ignition, material flammability, human safety, or actual prediction, use **retrieved, cited research** from a separate evidence system, or say this toolkit cannot answer it. **Do not substitute oxygen partial pressure or droplet d² outputs for a fire-risk score.**
 
@@ -48,11 +52,11 @@ Expected mathematical result: approximately **21.278 kPa** (not a local flame me
 
 **User:** “Will a 1 mm fuel droplet extinguish in 2 seconds?” **Do not claim to know.** You can call `calculate_d2_diameter` **only if** a justified `k_mm2_s` is supplied, and clearly label the result an idealized droplet diameter, not extinction.
 
-**User:** “Can you predict ignition or the safest oxygen concentration?” **No tool available in v0.3.0**. Answer with limitations and, if available, cite independent NASA evidence rather than manufacturing a number.
+**User:** “Can you predict ignition or the safest oxygen concentration?” **No validated predictor available in v0.3.1**. Answer with limitations and, if available, cite independent NASA evidence rather than manufacturing a number.
 
 ## How to make the functions callable
 
-1. **For tool/function calling:** register the nine **Chat Completions-style function definitions** in [`TOOL_DEFINITIONS.json`](TOOL_DEFINITIONS.json) with your LLM provider (adapt the outer JSON shape if your provider uses a different tool schema); implement each tool call by dispatching its `name` and `arguments` through [`orchestrator_bridge.py`](orchestrator_bridge.py). Registration does **not** run the function by itself.
+1. **For tool/function calling:** register the eleven **Chat Completions-style function definitions** in [`TOOL_DEFINITIONS.json`](TOOL_DEFINITIONS.json) with your LLM provider (adapt the outer JSON shape if your provider uses a different tool schema); implement each tool call by dispatching its `name` and `arguments` through [`orchestrator_bridge.py`](orchestrator_bridge.py). Registration does **not** run the function by itself.
 2. **Install the Python runtime:** `python -m pip install -e .` from the project directory. Requires Python >=3.10 and Pydantic 2.x.
 3. **Call locally:** `execute_tool("normalize_oxygen", {"value": 21, "unit": "percent"})`, importing `execute_tool` from `orchestrator_bridge`.
 4. **Interpret the result:** `status="success"` means only that the **named calculation** completed. Read `model_scope`, `assumptions`, `limitations`, `warnings`, and `errors` before summarizing. Handle `status="error"` rather than guessing missing values.
@@ -65,8 +69,22 @@ echo '{"name":"normalize_oxygen","arguments":{"value":21,"unit":"percent"}}' | p
 
 Experiment-case example: [`examples/case_single_droplet.json`](examples/case_single_droplet.json), **synthetic**. Pass its entire JSON object as `case` to `inspect_experiment_case`; optionally set `target="droplet_d2_baseline"`. The output reports `illustrative_only`, **not** predictive availability. The canonical case structure is in [`schemas/experiment_case.schema.json`](schemas/experiment_case.schema.json).
 
-## Where prediction will go (not implemented)
+## New Phase 1 prediction-gate example
 
-`scientific_tools/prediction/` is reserved for independently validated future models, with separate measured-data provenance, uncertainties, applicability gates and held-out experimental benchmarks. See [`PREDICTION_ARCHITECTURE.md`](PREDICTION_ARCHITECTURE.md). The current toolkit has **no real prediction tool**, NASA PSI importer, investigation-search engine, or AI research summarizer. Those must be built and registered separately.
+```json
+{"name":"list_prediction_models","arguments":{}}
+```
+
+```json
+{"name":"assess_model_applicability","arguments":{"case":{ "...": "complete schema-compliant ExperimentCase" },"model_id":"idealized_constant_K_d2_law"}}
+```
+
+The second snippet is illustrative; replace the `case` placeholder with the **entire** record from `examples/case_single_droplet.json` (synthetic), or use the runnable `examples/prediction_gate_request.json`.
+
+**Required interpretation:** `status="success"` means the GATE ran. It does not mean the model was approved. Read `applicability.decision`, `missing_inputs`, `out_of_domain`, `reasoning`, `domain_of_validity`, `unmodeled_physics`, `confidence_statement`, and `safety_notice`. All real predictors remain blocked/unimplemented. The only possible `research_only` result permits separately performed idealized d² arithmetic; it is NOT a model prediction or fire certification.
+
+Read **[`scientific_tools/prediction/README.md`](scientific_tools/prediction/README.md)** for an exact decision guide, Python examples, directory explanations, and response field meanings. Schemas are in `schemas/prediction_*.schema.json`; model validation records currently list zero held-out runs.
+
+The toolkit still has **no empirically validated predictor**, NASA PSI importer, investigation-search engine, or AI research summarizer. See [`PREDICTION_ARCHITECTURE.md`](PREDICTION_ARCHITECTURE.md) for the future prediction phase.
 
 **For upload choices**, read [`UPLOAD_GUIDE.md`](UPLOAD_GUIDE.md). For more detail on current scientific scope read [`README.md`](README.md).
