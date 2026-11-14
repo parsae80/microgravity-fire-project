@@ -1,7 +1,6 @@
 import type {
   AgentRequest,
   AgentResponse,
-  BriefResponse,
   CompareResponse,
   EnvelopeResponse,
   Habitat,
@@ -67,14 +66,8 @@ export const api = {
   compare: (a: string, b: string) =>
     request<CompareResponse>(`/api/compare${qs({ test_a: a, test_b: b })}`),
 
-  brief: (question: string, investigationId?: string) =>
-    request<BriefResponse>('/api/brief', {
-      method: 'POST',
-      body: JSON.stringify({ question, investigation_id: investigationId ?? null }),
-    }),
-
   agent: (body: AgentRequest) =>
-    request<AgentResponse>('/api/agent/brief', { method: 'POST', body: JSON.stringify(body) }),
+    request<AgentResponse>('/api/agent', { method: 'POST', body: JSON.stringify(body) }),
 
   telemetry: async (file: File, meta: { investigation_id: string; test_id: string; source_ref: string }) => {
     const form = new FormData()

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
 import { CONCEPTS } from '@/lib/glossary'
-import type { BriefResponse, CompareResponse, RankedInvestigation, SafetyFunction, ScoreKey } from '@/lib/types'
+import type { AgentResponse, CompareResponse, RankedInvestigation, SafetyFunction, ScoreKey } from '@/lib/types'
 import { kpaToPsi, pct, rangeText } from '@/lib/units'
 import { useAppStore } from '@/store/useAppStore'
 import { Card, Notice, Pill, ScoreBar } from './ui'
@@ -34,7 +34,7 @@ export default function InvestigationRanker() {
   const [view, setView] = useState<ViewTab>('all')
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [briefs, setBriefs] = useState<Record<string, BriefResponse | 'loading'>>({})
+  const [briefs, setBriefs] = useState<Record<string, AgentResponse | string | 'loading'>>({})
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -62,10 +62,10 @@ export default function InvestigationRanker() {
   async function loadBrief(id: string) {
     setBriefs((b) => ({ ...b, [id]: 'loading' }))
     try {
-      const res = await api.brief(`Summarize the objectives, test conditions and findings of ${id}.`, id)
+      const res = await api.agent({ question: `Summarize the objectives, test conditions and findings of ${id}.` })
       setBriefs((b) => ({ ...b, [id]: res }))
     } catch (e) {
-      setBriefs((b) => ({ ...b, [id]: { answer: (e as Error).message, mode: 'none', citations: [] } }))
+      setBriefs((b) => ({ ...b, [id]: (e as Error).message }))
     }
   }
 
@@ -232,22 +232,26 @@ export default function InvestigationRanker() {
   )
 }
 
-function BriefView({ brief }: { brief?: BriefResponse | 'loading' }) {
+function BriefView({ brief }: { brief?: AgentResponse | string | 'loading' }) {
   if (!brief) return null
   if (brief === 'loading') return <p className="mt-4 text-sm text-muted">Retrieving evidence…</p>
+  if (typeof brief === 'string') {
+    return <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">{brief}</p>
+  }
 
+  const sources = brief.evidence.filter((e) => !e.is_mock)
   return (
     <div className="mt-4 rounded-xl border border-line bg-base/60 p-4 text-sm">
       <div className="mb-2 flex items-center gap-2">
         <span className="font-semibold">Evidence brief</span>
-        <Pill tone={brief.mode === 'llm' ? 'accent' : 'default'}>{brief.mode}</Pill>
+        <Pill tone={brief.verification.passed ? 'accent' : 'default'}>{brief.verification.status}</Pill>
       </div>
       <p className="whitespace-pre-line">{brief.answer}</p>
-      {brief.citations.length > 0 && (
+      {sources.length > 0 && (
         <ol className="mt-3 space-y-1 text-xs text-muted">
-          {brief.citations.map((c) => (
-            <li key={c.n}>
-              [{c.n}] {c.source}
+          {sources.map((e, i) => (
+            <li key={`${e.source_id}-${i}`}>
+              [{i + 1}] {e.source_title}
             </li>
           ))}
         </ol>

@@ -150,12 +150,6 @@ export interface CompareResponse {
   rows: Record<string, string | number | null>[]
 }
 
-export interface BriefResponse {
-  answer: string
-  mode: 'llm' | 'extractive' | 'none'
-  citations: { n: number; source: string; excerpt: string; score: number }[]
-}
-
 export interface ModelCardEntry {
   spec: {
     family: ModelFamily
@@ -192,29 +186,49 @@ export interface ChatTurn {
   content: string
 }
 
+// Mirrors ai_engine/schemas/agent.py and ai_engine/schemas/evidence.py (POST /api/agent).
 export interface AgentRequest {
-  task: string
-  habitat: string
-  family: ModelFamily | null
-  inputs: Inputs | null
+  question: string
+  conversation_id?: string | null
   history?: ChatTurn[]
-  style?: 'brief' | 'chat'
+  metadata_filters?: Record<string, unknown> | null
 }
 
-export interface AgentStep {
+export interface EvidenceRecord {
+  text: string
+  source_id: string
+  source_title: string
+  section: string | null
+  score: number | null
+  provenance: Record<string, string>
+  is_mock: boolean
+}
+
+export interface VerificationResult {
+  passed: boolean
+  status: string
+  checked_claims: number
+  unsupported_claims: string[]
+  notes: string[]
+}
+
+export interface ToolEvent {
   tool: string
+  status: string
   input: Record<string, unknown>
-  summary: string
+  output: Record<string, unknown>
+  error: string | null
 }
 
 export interface AgentResponse {
+  conversation_id: string
   answer: string
-  mode: 'agent' | 'template'
-  model: string | null
-  steps: number
-  trace: AgentStep[]
-  grounding: { ok: boolean; ungrounded: string[] }
-  warnings: string[]
+  intent: string
+  evidence: EvidenceRecord[]
+  verification: VerificationResult
+  tool_events: ToolEvent[]
+  errors: string[]
+  metadata: Record<string, unknown>
 }
 
 export interface TelemetryResponse {

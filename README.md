@@ -26,7 +26,9 @@ npm install
 cd ..
 ```
 
-The available backend routes are health and scientific-agent endpoints. Dashboard data routes need their missing data/model services restored before those frontend panels can run.
+The backend serves the dashboard data routes (`/api/habitats`, `/api/investigations`, `/api/tests`, `/api/rank`, `/api/predict`, `/api/envelope`, `/api/compare`, `/api/model-card`, `/api/provenance`, `/api/telemetry`, `/api/figures`), the health check (`/api/health`), and the scientific-agent endpoints (`/api/agent`, `/api/agent/stream`). The frontend's chat and investigation briefs call `POST /api/agent`.
+
+No curated PSI test data is loaded yet: `/api/health` reports `dashboard_data: "no_data"`, `/api/tests` returns an empty list, `/api/envelope` and `/api/provenance` return `no_data`, and `/api/telemetry` returns `not_configured`. Panels that depend on test data stay empty until those CSVs are added.
 
 Start both services from the repository root:
 

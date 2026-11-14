@@ -22,6 +22,8 @@ const SUGGESTIONS = [
 
 const MAX_HISTORY = 6
 const MAX_TURN_CHARS = 4000
+// Backend AgentRequest.question is limited to 4000 characters.
+const MAX_QUESTION_CHARS = 4000
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 function ChatIcon() {
@@ -54,35 +56,55 @@ function SendIcon() {
   )
 }
 
+const VERIFICATION_LABELS: Record<string, string> = {
+  source_presence_checked: 'Sources checked',
+  insufficient_evidence: 'Insufficient evidence',
+  unsupported: 'Unverified draft withheld',
+  not_verified: 'Not verified',
+}
+
 function AssistantBubble({ message }: { message: ChatMessage }) {
   const r = message.response
+  const calls = r ? r.tool_events.filter((e) => e.status !== 'requested') : []
+  const sources = r ? r.evidence.filter((e) => !e.is_mock) : []
+  const model = r && typeof r.metadata.model === 'string' ? r.metadata.model : null
   return (
     <div className="max-w-[92%] rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3">
       <MiniMarkdown text={message.content} />
       {r && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className={`rounded-full px-2 py-0.5 ${r.mode === 'agent' ? 'bg-accent/15 text-accent' : 'bg-ink/5 text-muted'}`}>
-            {r.mode === 'agent' ? 'AI agent' : 'Template (no LLM key)'}
-          </span>
+          {model && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-accent">{model}</span>}
           <span
             className={`rounded-full px-2 py-0.5 ${
-              r.grounding.ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
+              r.verification.passed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
             }`}
           >
-            {r.grounding.ok ? 'Numbers traced to NASA data' : `Unverified: ${r.grounding.ungrounded.join(', ')}`}
+            {VERIFICATION_LABELS[r.verification.status] ?? r.verification.status}
           </span>
         </div>
       )}
-      {r && r.warnings.length > 0 && <p className="mt-2 text-[11px] text-amber-300">{r.warnings.join(' ')}</p>}
-      {r && r.trace.length > 0 && (
+      {r && (r.verification.notes.length > 0 || r.errors.length > 0) && (
+        <p className="mt-2 text-[11px] text-amber-300">{[...r.verification.notes, ...r.errors].join(' ')}</p>
+      )}
+      {sources.length > 0 && (
+        <ol className="mt-2 space-y-1 text-[11px] text-muted">
+          {sources.map((e, i) => (
+            <li key={`${e.source_id}-${i}`}>
+              [{i + 1}] {e.source_title}
+              {e.section ? ` · ${e.section}` : ''}
+            </li>
+          ))}
+        </ol>
+      )}
+      {calls.length > 0 && (
         <details className="mt-2 text-[11px] text-muted">
           <summary className="cursor-pointer select-none">
-            How I answered ({r.steps} tool call{r.steps === 1 ? '' : 's'})
+            How I answered ({calls.length} tool call{calls.length === 1 ? '' : 's'})
           </summary>
           <ol className="mt-2 space-y-1">
-            {r.trace.map((s, i) => (
+            {calls.map((e, i) => (
               <li key={i}>
-                <span className="font-mono text-accent">{s.tool}</span> → {s.summary}
+                <span className="font-mono text-accent">{e.tool}</span> → {e.error ?? e.status}
               </li>
             ))}
           </ol>
@@ -142,14 +164,11 @@ export default function ChatWidget() {
       setSending(true)
 
       try {
-        const res = await api.agent({
-          task: content,
-          habitat: habitatKey,
-          family: withInputs ? family : null,
-          inputs: withInputs ? inputs[family] : null,
-          history,
-          style: 'chat',
-        })
+        // /api/agent takes only a question, so habitat and sandbox conditions travel as context text.
+        const context = [`Habitat: ${habitatLabel} (${habitatKey})`]
+        if (withInputs) context.push(`Sandbox conditions (${FAMILY_LABELS[family]}): ${JSON.stringify(inputs[family])}`)
+        const question = `${content}\n\nContext:\n${context.join('\n')}`.slice(0, MAX_QUESTION_CHARS)
+        const res = await api.agent({ question, history })
         addChatMessage({ id: newId(), role: 'assistant', content: res.answer, response: res })
       } catch (e) {
         addChatMessage({ id: newId(), role: 'error', content: (e as Error).message })
@@ -157,7 +176,7 @@ export default function ChatWidget() {
         setSending(false)
       }
     },
-    [sending, addChatMessage, habitatKey, family, inputs],
+    [sending, addChatMessage, habitatKey, habitatLabel, family, inputs],
   )
 
   // Messages queued by other parts of the app (e.g. the sandbox's "Ask the AI agent" button).

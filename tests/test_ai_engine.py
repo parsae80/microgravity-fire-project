@@ -18,6 +18,9 @@ def test_provider_maps_configured_model_to_litellm_provider() -> None:
     assert LLMProvider(LLMConfig(provider="ollama", model="qwen3.5:4b")).litellm_model == "ollama_chat/qwen3.5:4b"
     assert LLMProvider(LLMConfig(provider="openai", model="gpt-example", api_key="key")).litellm_model == "openai/gpt-example"
     assert LLMProvider(LLMConfig(provider="qwen", model="qwen-plus", api_key="key")).litellm_model == "dashscope/qwen-plus"
+    # Provider model IDs that contain "/" must still get the provider prefix.
+    assert LLMProvider(LLMConfig(provider="groq", model="openai/gpt-oss-120b", api_key="key")).litellm_model == "groq/openai/gpt-oss-120b"
+    assert LLMProvider(LLMConfig(provider="groq", model="groq/openai/gpt-oss-120b", api_key="key")).litellm_model == "groq/openai/gpt-oss-120b"
 
 
 def test_ollama_validation_reports_missing_model(monkeypatch: pytest.MonkeyPatch) -> None:
