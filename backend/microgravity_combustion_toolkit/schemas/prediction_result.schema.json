@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "PredictionPoint": {
+      "additionalProperties": false,
+      "description": "Output data point reserved for a future model; no computation is performed here.",
+      "properties": {
+        "independent_value": {
+          "title": "Independent Value",
+          "type": "number"
+        },
+        "independent_unit": {
+          "minLength": 1,
+          "title": "Independent Unit",
+          "type": "string"
+        },
+        "dependent_value": {
+          "title": "Dependent Value",
+          "type": "number"
+        },
+        "dependent_unit": {
+          "minLength": 1,
+          "title": "Dependent Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "independent_value",
+        "independent_unit",
+        "dependent_value",
+        "dependent_unit"
+      ],
+      "title": "PredictionPoint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Future output schema that cannot label a result empirically validated.\n\nA future validation milestone must explicitly change this contract after\nindependent run-level benchmarks. No model in phase 1 returns predictions.",
+  "properties": {
+    "case_id": {
+      "minLength": 1,
+      "title": "Case Id",
+      "type": "string"
+    },
+    "case_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Case Sha256",
+      "type": "string"
+    },
+    "model_id": {
+      "minLength": 1,
+      "title": "Model Id",
+      "type": "string"
+    },
+    "model_version": {
+      "minLength": 1,
+      "title": "Model Version",
+      "type": "string"
+    },
+    "target_observable": {
+      "minLength": 1,
+      "title": "Target Observable",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "not_computed",
+        "illustrative",
+        "unsupported"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "points": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PredictionPoint"
+      },
+      "title": "Points",
+      "type": "array"
+    },
+    "assumptions": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "scientific_justification": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Scientific Justification",
+      "type": "array"
+    },
+    "evidence_source_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Source Ids",
+      "type": "array"
+    },
+    "validation_status": {
+      "const": "not_validated_for_prediction",
+      "default": "not_validated_for_prediction",
+      "title": "Validation Status",
+      "type": "string"
+    },
+    "uncertainty_method": {
+      "const": "not_estimated",
+      "default": "not_estimated",
+      "title": "Uncertainty Method",
+      "type": "string"
+    },
+    "limitations": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "safety_notice": {
+      "const": "Do not use for safety-critical decisions.",
+      "default": "Do not use for safety-critical decisions.",
+      "title": "Safety Notice",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case_id",
+    "case_sha256",
+    "model_id",
+    "model_version",
+    "target_observable",
+    "status"
+  ],
+  "title": "PredictionResult",
+  "type": "object"
+}
