@@ -1,0 +1,172 @@
+{
+  "name": "assess_model_applicability",
+  "arguments": {
+    "case": {
+      "case_id": "SYNTHETIC-DROPLET-001",
+      "origin": "synthetic",
+      "run": {
+        "investigation_id": "SYNTHETIC-NOT-NASA",
+        "run_id": "SYN-001",
+        "facility": "Synthetic test fixture",
+        "apparatus": "Idealized droplet setup",
+        "objective": "Demonstrate the experiment-case schema; no experimental claim.",
+        "sensors": [
+          "synthetic diameter annotation"
+        ],
+        "experiment_date": null
+      },
+      "fuel": {
+        "name": "Example liquid fuel (not calibrated)",
+        "phase": "liquid",
+        "chemical_identifier": null,
+        "material_class": null
+      },
+      "geometry": {
+        "kind": "single_droplet",
+        "shape": "sphere",
+        "characteristic_length": {
+          "dimension": "length",
+          "value": 1.0,
+          "unit": "mm"
+        },
+        "initial_diameter": {
+          "dimension": "length",
+          "value": 1.0,
+          "unit": "mm"
+        },
+        "support": "free",
+        "boundary_description": "Isolated droplet idealization"
+      },
+      "atmosphere": {
+        "pressure": {
+          "dimension": "pressure",
+          "value": 101.325,
+          "unit": "kPa"
+        },
+        "pressure_reference": "absolute",
+        "temperature": {
+          "dimension": "temperature",
+          "value": 298.15,
+          "unit": "K"
+        },
+        "composition_basis": "mole_fraction",
+        "composition_location": "bulk synthetic chamber",
+        "species_mole_fractions": [
+          {
+            "species": "O2",
+            "mole_fraction": 0.21
+          },
+          {
+            "species": "N2",
+            "mole_fraction": 0.79
+          }
+        ]
+      },
+      "flow": {
+        "speed": {
+          "dimension": "speed",
+          "value": 0.0,
+          "unit": "m/s"
+        },
+        "direction": "quiescent",
+        "time_basis": "steady",
+        "reference_frame": "sample-relative"
+      },
+      "gravity": {
+        "effective_acceleration": {
+          "dimension": "acceleration",
+          "value": 1e-06,
+          "unit": "g0"
+        },
+        "measurement_basis": "effective_residual",
+        "jitter_characterization": "not_measured",
+        "jitter_rms": null
+      },
+      "sources": [
+        {
+          "source_id": "synthetic-fixture",
+          "kind": "synthetic",
+          "title": "Synthetic package test fixture; not NASA data",
+          "url": null,
+          "doi": null,
+          "dataset_version": null,
+          "license_id": null,
+          "sha256": null,
+          "extraction_method": null
+        }
+      ],
+      "measurements": [
+        {
+          "measurement_id": "K-ILLUSTRATION",
+          "variable": "d2_coefficient",
+          "source_id": "synthetic-fixture",
+          "acquisition_method": "Hypothetical coefficient chosen only for unit tests",
+          "time": null,
+          "quantity": {
+            "dimension": "d2_rate",
+            "value": 0.5,
+            "unit": "mm2/s"
+          },
+          "state": null,
+          "uncertainty": {
+            "kind": "not_reported",
+            "magnitude": null,
+            "unit": null,
+            "confidence_level": null
+          },
+          "sensor": null
+        },
+        {
+          "measurement_id": "HOT-UNKNOWN",
+          "variable": "visible_flame_state",
+          "source_id": "synthetic-fixture",
+          "acquisition_method": "Annotation placeholder",
+          "time": null,
+          "quantity": null,
+          "state": "not_observed",
+          "uncertainty": {
+            "kind": "not_reported",
+            "magnitude": null,
+            "unit": null,
+            "confidence_level": null
+          },
+          "sensor": null
+        },
+        {
+          "measurement_id": "COOL-UNKNOWN",
+          "variable": "cool_flame_evidence",
+          "source_id": "synthetic-fixture",
+          "acquisition_method": "Annotation placeholder",
+          "time": null,
+          "quantity": null,
+          "state": "unknown",
+          "uncertainty": {
+            "kind": "not_reported",
+            "magnitude": null,
+            "unit": null,
+            "confidence_level": null
+          },
+          "sensor": null
+        },
+        {
+          "measurement_id": "DROP-EXISTS",
+          "variable": "droplet_presence",
+          "source_id": "synthetic-fixture",
+          "acquisition_method": "Annotation placeholder",
+          "time": null,
+          "quantity": null,
+          "state": "present",
+          "uncertainty": {
+            "kind": "not_reported",
+            "magnitude": null,
+            "unit": null,
+            "confidence_level": null
+          },
+          "sensor": null
+        }
+      ],
+      "notes": "All values illustrative. They are not measured NASA combustion results."
+    },
+    "model_id": "idealized_constant_K_d2_law"
+  }
+}
