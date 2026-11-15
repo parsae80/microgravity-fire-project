@@ -1,83 +1,35 @@
-# Prediction tools
+# Prediction folder — quick use
 
-This folder handles **model eligibility, transport calculations, and evidence checks**. It does **not** predict ignition, extinction, flame spread, or spacecraft fire risk.
+This folder contains a **model gate**, numerical transport diagnostics and experimental-evidence matching. There is **no validated fire, extinction, flame-spread or cool-flame predictor**.
 
-## Choose the right tool
-
-| Question | LLM tool | What it returns |
+| Need | Orchestrator tool | Output |
 |---|---|---|
-| What models are registered? | `list_prediction_models` | Exact IDs and implementation status |
-| Can the constant-K d² baseline be used for this full experiment? | `assess_model_applicability` | `research_only` or `blocked` |
-| What are Gr, Re, and Ri? | `calculate_transport_screening` | Dimensionless values; no flame-regime threshold |
-| Were cool flames reported under matching conditions? | `flag_possible_cool_flame_regime` | Matching reviewed observations, or insufficient evidence |
-| Can this measured K be transferred to another case? | `assess_coefficient_transfer` | Exact-match check or registered, reviewed transfer window |
-| Is an evidence catalog loaded? | `get_prediction_evidence_status` | Dataset IDs and record counts |
+| Registered model IDs | `list_prediction_models` | Available and planned models |
+| Full-case model eligibility | `assess_model_applicability` | `research_only`, `defer_to_tool` or `blocked` |
+| Gr/Re/Ri numbers | `calculate_transport_screening` | Numerical diagnostics, **not** a physical regime screen |
+| Reported cool flames | `flag_possible_cool_flame_regime` | Reviewed matching observations, or insufficient evidence |
+| Coefficient transfer | `assess_coefficient_transfer` | Exact conditions or reviewed transfer-window assessment |
+| Evidence loading | `get_prediction_evidence_status` | Loaded dataset IDs/record counts |
 
-Use `orchestrator_bridge.execute_tool(name, arguments)`. The four new tools use one common response: `status`, `result`, `missing_inputs`, `invalid_inputs`, `out_of_domain`, `evidence_ids`, `scientific_basis`, `assumptions`, `limitations`, `validation_status`, and `suggested_next_action`.
+**Route correctly:** Call `assess_model_applicability` only for an exact model ID and a complete `ExperimentCase`. `research_only` permits idealized constant-K arithmetic only. `defer_to_tool` means call the requested diagnostic/evidence tool **directly**; its own inputs still must pass. `blocked` means stop and explain why. The legacy `scientific_tools.assess_model_applicability(case, target)` and `inspect_experiment_case(target=...)` are deprecated; they remain strict-zero-flow compatibility wrappers.
 
-**Statuses:** `success`, `partial`, `insufficient_inputs`, `insufficient_evidence`, `unsupported`, `invalid_input`. `success` only means the operation ran. It is **not** scientific validation.
+**Flow policy:** Exact zero measured sample-relative, steady flow is the default for constant-K. An **explicit** `allow_near_quiescent_flow=true` permits the gate to consider **0 < U <= 0.01 m/s**, but only with matching source-coefficient flow and direction. It always returns the low-flow uncertainty warning. This cutoff is a project rule, **not** an experimentally validated flame boundary. Unknown flow is never treated as zero. Weak flow affects oxygen and heat transport; consult FLEX for droplets and BASS/SoFIE for solid-fuel context.
 
-## Examples
-
-```python
-from orchestrator_bridge import execute_tool
-
-result = execute_tool("calculate_transport_screening", {"inputs": {
-    "characteristic_length_m": 0.001,
-    "acceleration_m_s2": 0.0001,
-    "temperature_difference_K": 120,
-    "thermal_expansion_per_K": 0.003,
-    "kinematic_viscosity_m2_s": 1.8e-5,
-    "flow_speed_m_s": 0.0,
-    "property_source_id": "SYNTHETIC-EXAMPLE",
-    "characteristic_length_basis": "initial droplet diameter",
-    "temperature_difference_basis": "illustrative gas-to-ambient contrast",
-    "acceleration_basis": "effective residual sample-frame value",
-    "flow_reference_frame": "sample-relative"
-}})
-print(result["status"], result["result"])
-# Gr and Re calculated; Ri is null when flow is zero.
-```
-
-For cool-flame queries, send `{"query": { ... }}` with the fields in `schemas/prediction_cool_flame_conditions.schema.json`. For transfer, use `{"query": {"source": {...}, "target": {...}, "coefficient_m2_s": ..., "coefficient_source_id": "...", "source_run_id": "..."}}` following `schemas/prediction_coefficient_transfer_query.schema.json`. Unknown measurements must stay unknown, not zero.
-
-## Load research evidence
-
-Evidence is provided by the **application**, not the LLM. The uploaded tool arguments cannot contain evidence records or transfer windows.
+**Example (complete case from file):**
 
 ```python
-from scientific_tools.prediction import load_evidence_bundle
+import json
+from pathlib import Path
 from orchestrator_bridge import execute_tool
 
-bundle = load_evidence_bundle("data/curated_evidence.json")
-result = execute_tool("get_prediction_evidence_status", {}, evidence_bundle=bundle)
+case = json.loads(Path("examples/case_single_droplet.json").read_text())
+response = execute_tool("assess_model_applicability", {
+    "case": case, "model_id": "idealized_constant_K_d2_law"
+})
+print(response["applicability"]["decision"])
+print(response["warnings"])
 ```
 
-For the JSON CLI dispatcher, the operator can alternatively set `MGC_EVIDENCE_BUNDLE` to this local file path. The LLM cannot set that environment variable through a tool argument.
+Transport tool's historical name contains “screening”, but it calculates **Gr, Re and Ri only** (Ri undefined at zero Re); it does not classify safety or regimes. Tool inputs and outputs are defined in `TOOL_DEFINITIONS.json` and `schemas/prediction_*.schema.json`. Use `orchestrator_bridge.execute_tool`, not arbitrary LLM code execution.
 
-`data/curated_evidence.json` is a **path you create** after mapping and reviewing your dataset. It is not included. See `schemas/prediction_evidence_bundle.schema.json`. Preserve experiment/run IDs, sources, condition measurements and label methods. Never call unreviewed or synthetic records NASA observations. A transfer window also requires disjoint calibration/held-out runs, declared numerical ranges for every tracked condition, error results and a reviewer reference. The library checks their structure, **not the authenticity** of those claims.
-
-Developers can map an existing `ExperimentCase` using `adapters.py`; missing measurements stay `None`. The old v0.3.2 constant-K gate still requires matching coefficient reference conditions, including the gas-composition measurement location.
-
-## Gatekeeper rule
-
-`assess_model_applicability(case, model_id)` has three decisions:
-
-- `research_only`: constant-K arithmetic can be considered, **not a validated flame prediction**.
-- `defer_to_tool`: the requested nonpredictive diagnostic/evidence tool has its **own input checks**. Call that tool; this decision is not an approval to predict.
-- `blocked`: do not run that model. Explain the missing conditions or unsupported physics.
-
-Do not replace a failed cool-flame query with a different calculation and call it a cool-flame answer. If no relevant tool can answer, say so.
-
-## Files and checks
-
-`applicability.py` and `registry.py` manage model eligibility. `dimensionless.py`, `cool_flame.py`, and `coefficient_transfer.py` are independent engines. `outcomes.py` defines their common response. `datasets.py` loads locally reviewed JSON. `adapters.py` maps the existing experiment schema.
-
-Run from the repository root:
-
-```bash
-python -m pip install -e ".[dev]"
-python -m pytest -q
-```
-
-All example physics values are illustrative. Software tests are not experimental validation. **Do not use these tools for safety-critical decisions.**
+**Evidence:** No real NASA evidence bundle is included. The backend defaults to zero observations/windows. Only your application can load reviewed `EvidenceBundle` records; the LLM must not supply evidence or invent validation. All included examples are synthetic. Display scientific limitations and safety notices. **Do not use for safety-critical decisions.**

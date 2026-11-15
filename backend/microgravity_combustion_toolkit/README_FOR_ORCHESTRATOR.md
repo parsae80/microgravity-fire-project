@@ -1,37 +1,43 @@
-# LLM tool guide — v0.4.0
+# LLM orchestrator — tool routing (v0.4.1)
 
-The toolkit provides **15 callable functions**. Register `TOOL_DEFINITIONS.json` and execute selected calls through `orchestrator_bridge.execute_tool`. Uploading the README alone does not install the Python tools.
+Register `TOOL_DEFINITIONS.json`; run calls through `orchestrator_bridge.execute_tool(name, arguments)`. This README is instructions, not executable code. **No real NASA evidence bundle ships with this project.** The backend defaults to an empty bundle; call `get_prediction_evidence_status` to check whether your operator has loaded reviewed evidence.
 
-## Choose tools by task
+## Which tool should I call?
 
-| User needs | Function | Important limit |
+| Request | Call | Important rule |
 |---|---|---|
-| Pressure conversion | `convert_pressure` | No gauge-to-absolute inference |
-| Oxygen mole percent/fraction | `normalize_oxygen` | Not oxygen mass percent |
-| Bulk oxygen partial pressure | `calculate_partial_o2` | Absolute pressure; not flame-local oxygen |
-| Operational gravity label | `classify_gravity` | Not a flame transition threshold |
-| Compare atmospheric setup | `compare_atmospheres` | Not a flammability ranking |
-| Idealized droplet endpoint time | `calculate_d2_burning_time` | Requires a supplied K; not flame extinction |
-| Idealized droplet diameter | `calculate_d2_diameter` | Not hot/cool flame history |
-| Check basic inputs | `validate_conditions` | Not a physical prediction |
-| Validate complete experiment case | `inspect_experiment_case` | Uses legacy `target` labels |
-| Discover registered models | `list_prediction_models` | Unimplemented models are also listed |
-| Check full-case constant-K eligibility | `assess_model_applicability` | Read `applicability.decision` |
-| Calculate Gr/Re/Ri | `calculate_transport_screening` | Needs supplied gas properties; no regime cutoff |
-| Find documented cool-flame observations | `flag_possible_cool_flame_regime` | Exact condition matching; needs reviewed evidence |
-| Check measured K transfer | `assess_coefficient_transfer` | Only exact match or reviewed transfer windows |
-| See loaded evidence availability | `get_prediction_evidence_status` | Catalog counts are not model validation |
+| Validate or summarize a complete experiment | `inspect_experiment_case(case)` | **Do not pass `target` for new integrations**; legacy target is deprecated. |
+| Find available model IDs | `list_prediction_models()` | Lists planned and disabled models too. |
+| Can the idealized constant-K d² baseline apply? | `assess_model_applicability(case, model_id="idealized_constant_K_d2_law")` | **Canonical gate.** Requires a complete case and matching measured K conditions; read `applicability.decision`. |
+| Calculate Gr, Re, Ri | `calculate_transport_screening(inputs)` | Call **directly** with properties. Despite the API name, this is **not** a flame-regime or safety screen. |
+| Find reported cool flames | `flag_possible_cool_flame_regime(query)` | Call directly; needs reviewed observations. No observations ≠ observed absence. |
+| Check K between two sets of conditions | `assess_coefficient_transfer(query)` | Call directly; transfer between different conditions requires reviewed validation windows. |
+| Check bundle state | `get_prediction_evidence_status()` | Shipped default is unconfigured, with 0 records. |
 
-## Routing rules
+Other calculations (`convert_pressure`, `normalize_oxygen`, `calculate_partial_o2`, `classify_gravity`, `compare_atmospheres`, `calculate_d2_burning_time`, `calculate_d2_diameter`, `validate_conditions`) are **mathematical/input utilities**; they do not determine flame extinction or spacecraft safety. For the two d² arithmetic utilities, first check full-case applicability when relating results to an experiment.
 
-1. Select a tool that **answers the same question** the user asked. Never turn oxygen partial pressure or a d² endpoint into a fire-risk score.
-2. Use supplied values and explicit units; do not guess missing measurements, fuel chemistry, temperature contrasts, gas properties or empirical K.
-3. Read the new tool's `status`. `insufficient_inputs` means get the missing measurements; `insufficient_evidence` means seek curated records; `unsupported` means this model does not cover the case. Use another tool only if it still answers the original question.
-4. For `assess_model_applicability`, outer `status="success"` means the gate ran. Read `applicability.decision`: `research_only`, `defer_to_tool`, or `blocked`. `defer_to_tool` sends you to the independent nonpredictive checker; **it is not a fire-prediction approval**.
-5. Display the source IDs, assumptions, scientific basis, uncertainty/evidence limitations and safety notice. Report observed cool-flame evidence separately from predictions.
+## How to interpret gate results
 
-## Data and execution
+- `research_only`: the constant-K **arithmetic baseline** passed project checks. Not a validated flame prediction. Report assumptions, warnings, and exclusions.
+- `defer_to_tool`: the requested tool (Gr/Re/Ri, cool-flame matching, K-transfer assessment) has its **own input/evidence checks**. Call it directly and read **its own** `status`. Not a prediction approval.
+- `blocked`: do not run the requested model. Explain missing or incompatible conditions; do not substitute an unrelated calculation.
 
-Evidence bundles are loaded **server-side** with `scientific_tools.prediction.load_evidence_bundle`, then passed as `evidence_bundle=` to `execute_tool`. The LLM cannot supply or edit validation windows in tool arguments. With no bundle, cool-flame matching and cross-condition transfer normally return `insufficient_evidence`.
+The outer `status="success"` only says the gate ran. Read **`applicability.decision`** and **`applicability.warnings`**, not just the outer status. For diagnostic/evidence tools, `insufficient_inputs` means ask for data; `insufficient_evidence` means no supported evidence available. Never invent missing measurements.
 
-Exact fields and units are documented in `TOOL_DEFINITIONS.json`, `schemas/prediction_*.schema.json`, and `scientific_tools/prediction/README.md`. All example data supplied with the project are synthetic. No validated spacecraft fire prediction is included.
+## Flow policy for constant-K d²
+
+Default is **exactly zero** measured sample-relative, steady flow. To review **nonzero flow up to 0.01 m/s (1 cm/s)**, the user or calling application must **explicitly opt in**:
+
+```python
+# "case" must be a complete, already provided ExperimentCase JSON object.
+result = execute_tool("assess_model_applicability", {
+    "case": case,
+    "model_id": "idealized_constant_K_d2_law",
+    "allow_near_quiescent_flow": True
+})
+```
+`case` must match `schemas/experiment_case.schema.json`. At nonzero flow, K's measured flow speed **and direction** must also match the case; a zero-flow K cannot be silently reused. The 1 cm/s cap is a **project convention**, not a validated fluid-dynamics threshold. Surface the returned warning in the dashboard: **“Flow is low but non-zero. Constant-K assumption has additional uncertainty. This is for research insight only.”** Flow can change oxygen supply and heat transfer in microgravity; NASA FLEX (droplets) and BASS/SoFIE (solids) are research pointers, not matched evidence.
+
+## Evidence and limits
+
+The current distributed ZIP contains **no real NASA evidence bundle**. The host, **not the LLM**, may load a curated bundle with `load_evidence_bundle(path)` and pass it into `execute_tool(..., evidence_bundle=bundle)`. Confirm loading via `get_prediction_evidence_status`. All included examples are synthetic. Do not claim validation from a source ID, passed unit tests, or a nonempty bundle. Display assumptions, limitations, provenance, and the safety notice. **Do not use for safety-critical decisions.**

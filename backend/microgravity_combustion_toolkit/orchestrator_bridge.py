@@ -1,4 +1,4 @@
-"""Small, provider-neutral JSON dispatcher for the v0.4.0 research toolkit.
+"""Small, provider-neutral JSON dispatcher for the v0.4.1 research toolkit.
 
 This adapter runs *locally* only. Uploading these files to an LLM's knowledge
 store does not install Python tools. Register TOOL_DEFINITIONS.json functions
@@ -114,7 +114,7 @@ def execute_tool(
         }
     if name == "assess_model_applicability":
         try:
-            extra = set(arguments) - {"case", "model_id"}
+            extra = set(arguments) - {"case", "model_id", "allow_near_quiescent_flow"}
             if extra:
                 raise ValueError(f"Unknown argument(s): {', '.join(sorted(extra))}")
             if "case" not in arguments or "model_id" not in arguments:
@@ -122,11 +122,16 @@ def execute_tool(
             # JSON mode validates nested tuples as JSON arrays without loosening the
             # source ExperimentCase's strict numeric/physical checks.
             case = ExperimentCase.model_validate_json(json.dumps(arguments["case"], allow_nan=False))
-            report = assess_prediction_model_applicability(case, arguments["model_id"])
+            opt_in = arguments.get("allow_near_quiescent_flow", False)
+            if type(opt_in) is not bool:
+                raise ValueError("allow_near_quiescent_flow must be a boolean.")
+            report = assess_prediction_model_applicability(
+                case, arguments["model_id"], allow_near_quiescent_flow=opt_in
+            )
             return {
                 "status": "success", "tool": name,
                 "applicability": report.model_dump(mode="json"),
-                "warnings": [report.safety_notice],
+                "warnings": [*report.warnings, report.safety_notice],
                 "limitations": list(report.limitations),
             }
         except (ValidationError, TypeError, ValueError, KeyError) as exc:
@@ -148,8 +153,11 @@ def execute_tool(
                 "status": "success", "case_id": case.case_id, "origin": case.origin,
                 "si_summary": case.si_summary(),
                 "applicability": report.model_dump(mode="json") if report else None,
-                "warnings": (["Synthetic illustration, not measured NASA data."]
-                             if case.origin == "synthetic" else []),
+                "warnings": (
+                    (["Synthetic illustration, not measured NASA data."] if case.origin == "synthetic" else [])
+                    + (["Legacy target is deprecated; use assess_model_applicability(case, model_id) "
+                        "for model eligibility and optional low-flow policy."] if arguments.get("target") is not None else [])
+                ),
                 "limitations": ["Case validation and applicability do not predict ignition, spread, or extinction."],
             }
         except (ValidationError, TypeError, ValueError, KeyError) as exc:

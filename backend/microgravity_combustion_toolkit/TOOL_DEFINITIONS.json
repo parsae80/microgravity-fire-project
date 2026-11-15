@@ -332,7 +332,7 @@
     "type": "function",
     "function": {
       "name": "inspect_experiment_case",
-      "description": "Use when the user supplies a COMPLETE experiment-case JSON object and asks for strict schema validation, SI-normalized setup, or whether a named model target is applicable. Every example shipped with toolkit is SYNTHETIC. Prediction availability is false in v0.3.0.",
+      "description": "Validate a COMPLETE ExperimentCase and show SI summary. The optional legacy target parameter is DEPRECATED and only retained for existing clients: do not use it for new applicability decisions. Use assess_model_applicability with model_id instead. No fire predictions are available.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -351,7 +351,7 @@
               "suppressant_effectiveness",
               "spacecraft_fire_risk"
             ],
-            "description": "Optional model applicability target; only droplet_d2_baseline may permit idealized arithmetic; no fire prediction available."
+            "description": "DEPRECATED compatibility field; do not select for new LLM calls. Use assess_model_applicability(case, model_id); legacy uses strict zero-flow only."
           }
         },
         "required": [
@@ -378,7 +378,7 @@
     "type": "function",
     "function": {
       "name": "assess_model_applicability",
-      "description": "Check an exact registered model against a COMPLETE ExperimentCase. For the constant-K d² baseline, research_only permits separate idealized arithmetic only when K and all source conditions match. For runnable nonpredictive diagnostic/evidence tools, defer_to_tool means run that tool's independent input/evidence checks (NOT permission for flame prediction). blocked prohibits that model. A successful tool envelope means the assessment ran, not that it passed.",
+      "description": "CANONICAL full-case model gate. Use for constant-K d² baseline eligibility or checking a registered model's state, not to compute transport diagnostics. Read applicability.decision: research_only permits only idealized arithmetic; defer_to_tool means call the named independent diagnostic/evidence tool; blocked forbids this model. Default requires exactly zero sample-relative steady flow. Optional allow_near_quiescent_flow=true permits <=0.01 m/s (1 cm/s) ONLY with matching source-coefficient flow and mandatory warnings. This is a project convention, not a validated threshold. No safety prediction or experimental validation is implied.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -399,7 +399,11 @@
               "spacecraft_fire_risk",
               "transport_dimensionless_diagnostics"
             ],
-            "description": "Exact registered ID; discover using list_prediction_models. Never infer synonyms."
+            "description": "Exact registered model ID. Use list_prediction_models; no aliases. For Gr/Re/Ri and evidence tools, call those independent tools directly when full ExperimentCase is unavailable."
+          },
+          "allow_near_quiescent_flow": {
+            "type": "boolean",
+            "description": "Optional explicit opt-in, default false. True screens measured steady sample-relative flows >0 up to 0.01 m/s; reference coefficient speed/direction must exactly match (numeric rounding only). Includes research-only warning. Never set automatically or infer missing flow."
           }
         },
         "required": [
@@ -414,7 +418,7 @@
     "type": "function",
     "function": {
       "name": "calculate_transport_screening",
-      "description": "Compute magnitude-based Gr, Re, Ri from explicitly supplied SI properties and conditions. No NASA data required; no flame-regime label or critical threshold. At U=0 Ri is undefined; missing U returns partial Gr. Use for transport diagnostics, NOT extinguisher or safety predictions.",
+      "description": "Numerical Grashof/Reynolds/Richardson DIAGNOSTICS only (historical API name 'screening'). Call directly for dimensionless numbers from supplied SI physical properties, even without a complete ExperimentCase. Does NOT assess model eligibility, determine flame regime, establish safety, or provide validated Gr/Ri cutoffs. At zero Re, Ri is undefined; when flow is unknown, partial result may contain only Gr.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1063,7 +1067,7 @@
     "type": "function",
     "function": {
       "name": "get_prediction_evidence_status",
-      "description": "Check which curated prediction-evidence bundle is loaded in the server (bundle ID, dataset IDs, observation/window counts). Empty is normal. Does not certify validation. No arguments.",
+      "description": "Report which reviewed prediction-evidence bundle the application has loaded. The distributed package contains NO real NASA evidence bundle and defaults to EMPTY_BUNDLE (unconfigured; zero records). An operator may load one later. Record counts do not prove predictive validation. No arguments.",
       "parameters": {
         "type": "object",
         "properties": {},

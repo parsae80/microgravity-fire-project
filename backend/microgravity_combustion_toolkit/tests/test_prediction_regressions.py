@@ -179,7 +179,7 @@ def test_nonzero_residual_flow_is_still_blocked():
     condition(case)["flow_direction"] = "crossflow"
     report = check(case)
     assert report.decision == "blocked"
-    assert "Reynolds" in problem_text(report)
+    assert "strict-zero default" in problem_text(report)
 
 
 def test_missing_oxygen_is_schema_error_not_keyerror():
