@@ -36,3 +36,18 @@ const nameless = d.parseUserData('time_s,x_o2,pressure_kpa\n0,0.2,100\n1,0.2,100
 assert.equal(d.plotRecords(nameless, d.inferMapping(nameless, 'ACME-CFI-G')).records[0].rows.length, 2)
 assert.throws(() => d.parseUserData('a,a\n1,2', 'synthetic.csv'), /unique/)
 console.log('Data Lab tests passed (synthetic fixtures; no NASA measurements).')
+
+// Spreadsheet conversion checks use locally defined fixtures, never NASA data.
+const workbookGrid = [
+  ['Experiment workbook title'],
+  ['Notes'],
+  ['test_id', 'time_s', 'pressure_kpa'],
+  ['A', 0, 101.325],
+  ['A', 1, 100],
+]
+assert.equal(d.suggestHeaderRow(workbookGrid), 3)
+const sheet = d.parseSpreadsheetGrid(workbookGrid, 'fixture.xlsx / Sheet 1', 3)
+assert.equal(sheet.rows.length, 2)
+assert.equal(sheet.rows[0].pressure_kpa, 101.325)
+assert.throws(() => d.parseSpreadsheetGrid(workbookGrid, 'fixture.xlsx', 1), /header row/)
+console.log('Spreadsheet grid conversion tests passed (synthetic fixtures).')

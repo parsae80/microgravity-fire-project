@@ -38,6 +38,7 @@ function readDelimited(text: string, delimiter: string): string[][] {
 function asCell(raw: unknown): Cell {
   if (raw == null) return null
   if (typeof raw === 'boolean' || typeof raw === 'number') return raw
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw.toISOString()
   if (typeof raw === 'string') return raw.trim() === '' ? null : raw.trim()
   // Nested objects are not telemetry fields; preserve as explicit JSON text instead.
   return JSON.stringify(raw)
@@ -168,4 +169,41 @@ export function detectStepChanges(rows: DataRow[], timeColumn: string, channel: 
     if (Math.abs(delta)>=threshold) events.push({index:sorted[i].i,before,after,delta,time:sorted[i].t})
   }
   return events
+}
+
+/** A worksheet is user-uploaded. It is never a NASA-hosted or verified experiment table. */
+export function suggestHeaderRow(grid: unknown[][]): number {
+  let best = 1, bestScore = -Infinity
+  for (let i = 0; i < Math.min(grid.length - 1, 30); i++) {
+    const cells = (grid[i] ?? []).map((value) => value == null ? '' : String(value).trim())
+    const populated = cells.filter(Boolean)
+    if (populated.length < 2 || new Set(populated).size !== populated.length) continue
+    const textCount = populated.filter((cell) => Number.isNaN(Number(cell))).length
+    if (textCount < 2) continue
+    const subsequent = grid.slice(i + 1, i + 4)
+    const numericEvidence = subsequent.reduce((score, row) => score + (row ?? []).filter((cell) => typeof cell === 'number' && Number.isFinite(cell) || typeof cell === 'string' && cell.trim() !== '' && Number.isFinite(Number(cell))).length, 0)
+    const score = populated.length * 2 + textCount + numericEvidence - (i * 0.12)
+    if (score > bestScore) { bestScore = score; best = i + 1 }
+  }
+  return best
+}
+
+/** Convert a selected spreadsheet sheet to the same local tabular contract as CSV.
+ * Header row is 1-based; users can correct it when a NASA workbook contains introductory rows.
+ */
+export function parseSpreadsheetGrid(grid: unknown[][], filename: string, headerRow = 1): ParsedData {
+  if (!Number.isInteger(headerRow) || headerRow < 1 || headerRow > grid.length) throw new Error('Choose a valid header row number.')
+  const rawHeaders = grid[headerRow - 1] ?? []
+  const headerCells = rawHeaders.map((value) => value == null ? '' : String(value).trim())
+  // XLSX readers may pad each row to the workbook's widest row. Ignore trailing empty headers.
+  const lastNamedColumn = headerCells.findLastIndex((name) => name.length > 0)
+  const columns = headerCells.slice(0, lastNamedColumn + 1)
+  if (columns.length < 2 || columns.some((value) => value === '') || new Set(columns).size !== columns.length) {
+    throw new Error('The selected header row needs unique, non-empty column names. Choose another header row.')
+  }
+  const rawRows = grid.slice(headerRow).filter((row) => Array.isArray(row) && row.some((value) => value != null && String(value).trim() !== ''))
+  if (rawRows.length > MAX_ROWS) throw new Error(`Worksheet exceeds ${MAX_ROWS.toLocaleString()} rows. Split it first.`)
+  if (!rawRows.length) throw new Error('No data rows were found below the selected header.')
+  const rows = rawRows.map((row) => Object.fromEntries(columns.map((column, index) => [column, asCell(row[index] ?? null)])) as DataRow)
+  return { columns, rows, filename }
 }
