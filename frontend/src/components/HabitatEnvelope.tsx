@@ -117,7 +117,7 @@ export default function HabitatEnvelope() {
     const target = fam ?? family
     setFamily(target)
     setInputs(target, { x_o2, pressure_kpa })
-    setTab('sandbox')
+    setTab('scenario')
   }
 
   return (

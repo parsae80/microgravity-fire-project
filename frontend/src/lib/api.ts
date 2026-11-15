@@ -16,7 +16,8 @@ import type {
   Weights,
 } from './types'
 
-const BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:8000'
+// Same-origin by default: Next.js proxies /api to the FastAPI service.
+const BASE = process.env.NEXT_PUBLIC_API_BASE || ''
 
 async function parseError(res: Response): Promise<never> {
   let detail = `Request failed (${res.status})`
