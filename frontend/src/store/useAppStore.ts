@@ -58,6 +58,7 @@ interface AppState {
   setWeight: (key: ScoreKey, value: number) => void
   functions: SafetyFunction[]
   toggleFunction: (f: SafetyFunction) => void
+  setFunctions: (functions: SafetyFunction[]) => void
   gravityView: GravityView
   setGravityView: (view: GravityView) => void
 
@@ -99,6 +100,7 @@ export const useAppStore = create<AppState>((set) => ({
   setWeight: (key, value) => set((s) => ({ weights: { ...s.weights, [key]: value } })),
 
   functions: ['prevention', 'detection', 'suppression'],
+  setFunctions: (functions) => set({ functions }),
   toggleFunction: (f) =>
     set((s) => ({
       functions: s.functions.includes(f) ? s.functions.filter((x) => x !== f) : [...s.functions, f],

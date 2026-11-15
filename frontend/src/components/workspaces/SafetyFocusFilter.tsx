@@ -3,29 +3,25 @@
 import type { SafetyFunction } from '@/lib/types'
 import { useAppStore } from '@/store/useAppStore'
 
-const DETAILS: Record<SafetyFunction, string> = {
-  prevention: 'Ignition and material selection',
-  detection: 'Smoke, aerosols and sensors',
-  suppression: 'Extinction and inert dilution',
-}
 const ALL: SafetyFunction[] = ['prevention', 'detection', 'suppression']
+const TEXT: Record<SafetyFunction, string> = {
+  prevention: 'Prevention — ignition and materials',
+  detection: 'Detection — smoke and sensors',
+  suppression: 'Suppression — extinguishment and dilution',
+}
 
-/** One shared safety-function filter for both evidence and mission ranking. */
+/** A single predictable filter, shared by search and mission ranking. */
 export default function SafetyFocusFilter() {
-  const { functions, toggleFunction } = useAppStore()
-  return (
-    <fieldset className="mb-5 rounded-2xl border border-line bg-surface/60 p-4">
-      <legend className="px-2 text-xs font-semibold uppercase tracking-widest text-muted">Fire-safety priorities · applies to both workspaces</legend>
-      <div className="flex flex-wrap gap-2">
-        {ALL.map((item) => (
-          <label key={item} title={DETAILS[item]} className={`cursor-pointer rounded-lg border px-3 py-2 text-sm ${functions.includes(item) ? 'border-accent/60 bg-accent/10 text-ink' : 'border-line text-muted'}`}>
-            <input type="checkbox" className="mr-2 accent-orange-500" checked={functions.includes(item)} onChange={() => toggleFunction(item)} />
-            <span className="capitalize">{item}</span>
-            <span className="ml-2 hidden text-xs text-muted lg:inline">{DETAILS[item]}</span>
-          </label>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-muted">Selecting zero priorities hides all matches rather than silently showing every investigation.</p>
-    </fieldset>
-  )
+  const functions = useAppStore((state) => state.functions)
+  const setFunctions = useAppStore((state) => state.setFunctions)
+  const selected = functions.length === ALL.length ? 'all' : functions.length === 1 ? functions[0] : 'all'
+  return <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3">
+    <label htmlFor="fire-safety-focus" className="text-sm font-semibold text-white">Fire-safety focus</label>
+    <select id="fire-safety-focus" className="lab-input max-w-[355px]" value={selected}
+      onChange={(event) => setFunctions(event.target.value === 'all' ? ALL : [event.target.value as SafetyFunction])}>
+      <option value="all">All three safety goals</option>
+      {ALL.map((key) => <option value={key} key={key}>{TEXT[key]}</option>)}
+    </select>
+    <p className="text-xs text-slate-300">Filters both investigation search and ranking.</p>
+  </div>
 }

@@ -1,90 +1,89 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import type { RankedInvestigation, ScoreKey } from '@/lib/types'
 import { api } from '@/lib/api'
+import type { RankedInvestigation, ScoreKey } from '@/lib/types'
 import { useAppStore } from '@/store/useAppStore'
-import { Card, Notice, Pill } from '@/components/ui'
+import { Card, Notice } from '@/components/ui'
 
 const FACTORS: { key: ScoreKey; title: string; description: string }[] = [
-  { key: 'S_atm', title: 'Atmosphere', description: 'How closely recorded ambient oxygen and pressure align with the selected habitat; missing data lower confidence.' },
-  { key: 'S_mat', title: 'Material', description: 'How relevant the experimental fuel or material is to habitable spacecraft systems.' },
-  { key: 'S_scale', title: 'Scale', description: 'How closely the experimental apparatus reflects the mission-scale physical setting.' },
-  { key: 'S_data', title: 'Data quality', description: 'Availability and completeness of test records suitable for scientific analysis.' },
-  { key: 'S_func', title: 'Safety function', description: 'Alignment with the shared Prevention / Detection / Suppression selection.' },
+  { key: 'S_atm', title: 'Atmosphere', description: 'Match between measured ambient oxygen/pressure and selected habitat. Unmeasured conditions score zero.' },
+  { key: 'S_mat', title: 'Material', description: 'How representative the tested fuel/material is for a habitable crew environment.' },
+  { key: 'S_scale', title: 'Experiment scale', description: 'Similarity of experimental apparatus to the mission environment.' },
+  { key: 'S_data', title: 'Available data', description: 'Completeness of sourced tests, not model accuracy or certified safety.' },
+  { key: 'S_func', title: 'Safety goal', description: 'Alignment with the selected prevention, detection or suppression goal.' },
 ]
 
 export default function MissionRanking() {
-  const { habitatKey, habitats, weights, setWeight, functions, setTab, setEvidenceQuery } = useAppStore()
+  const { habitatKey, setHabitatKey, habitats, weights, functions, setTab, setEvidenceQuery } = useAppStore()
   const [rows, setRows] = useState<RankedInvestigation[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [showMethod, setShowMethod] = useState(false)
+  const [explain, setExplain] = useState(false)
 
   useEffect(() => {
     let active = true
     setLoading(true)
-    const task = setTimeout(() => api.rank(habitatKey, weights, functions)
-      .then((result) => { if (active) { setRows(result); setError('') } })
-      .catch((err) => { if (active) setError((err as Error).message) })
-      .finally(() => { if (active) setLoading(false) }), 180)
-    return () => { active = false; clearTimeout(task) }
+    api.rank(habitatKey, weights, functions).then((value) => { if (active) { setRows(value); setError('') } })
+      .catch((reason) => { if (active) setError((reason as Error).message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
   }, [habitatKey, weights, functions])
 
-  const shown = useMemo(() => rows.filter((r) => functions.some((f) => r.safety_functions.includes(f))), [rows, functions])
-  const habitat = habitats.find((h) => h.key === habitatKey)
-  const total = Object.values(weights).reduce((sum, n) => sum + n, 0)
-
-  return (
-    <div className="grid gap-5 xl:grid-cols-[315px_minmax(0,1fr)]">
-      <aside className="space-y-4">
-        <Card title="Mission context">
-          <h2 className="font-display text-lg font-semibold">{habitat?.label ?? habitatKey.replace('_', ' ')}</h2>
-          <p className="mt-2 text-sm text-muted">The habitat selector above controls the ranking. Safety-domain chips also control the results here and in Evidence Explorer.</p>
-          {habitat?.assumption && <p className="mt-2 text-xs text-amber-300">Assumed atmosphere — not a direct Mars measurement.</p>}
-          <p className="mt-2 text-xs text-muted">No direct PSI partial-gravity data for Moon or Mars. Relevance is prioritization, not a safety certification.</p>
-        </Card>
-        <Card title="Five-factor relevance weighting">
-          <p className="mb-3 text-xs leading-relaxed text-muted">Adjust weights to reflect mission priorities. The backend provides each factor and final score; the displayed contributions use its returned weights. Scales are intended to be 0–1.</p>
-          <div className="space-y-4">{FACTORS.map((factor) => <label key={factor.key} className="block">
-            <span className="flex items-center justify-between text-sm"><span title={factor.description}>{factor.title} <span className="cursor-help text-muted" aria-label={factor.description}>ⓘ</span></span><span className="tabular-nums text-muted">{weights[factor.key].toFixed(2)}</span></span>
-            <input aria-label={`${factor.title} weight`} className="mt-1 w-full" type="range" min="0" max="1" step="0.05" value={weights[factor.key]} onChange={(e) => setWeight(factor.key, Number(e.target.value))} />
-          </label>)}</div>
-          <p className="mt-3 text-xs text-muted">Sum of chosen weights: {total.toFixed(2)}. Relative contribution shown using normalized weights where sum is nonzero.</p>
-          <button type="button" className="mt-3 text-xs font-semibold text-accent hover:underline" aria-expanded={showMethod} onClick={() => setShowMethod(!showMethod)}>{showMethod ? 'Hide' : 'Show'} ranking formula and assumptions</button>
-          {showMethod && <div className="mt-3 rounded-lg border border-line bg-base p-3 text-xs leading-relaxed">
-            <p className="font-semibold">Weighted relevance (interpretation)</p>
-            <code className="mt-1 block whitespace-normal text-accent">sum(wᵢ × Sᵢ) / sum(wᵢ)</code>
-            <p className="mt-2 text-muted">The numeric score displayed on each card is returned by the backend. The calculation above is an explanatory contribution model, not an independently verified implementation of the backend formula. A mismatch is flagged rather than hidden. A zero sum yields no weighted estimate.</p>
-          </div>}
-        </Card>
-      </aside>
-      <div className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-display text-xl font-semibold">Ranked investigations</h2><p className="text-xs text-muted">Research priorities for {habitat?.label ?? 'selected habitat'} · {shown.length} entries</p></div><Pill tone="warn">Relevance ≠ certified risk</Pill></div>
-        {loading && <p role="status" className="text-sm text-muted">Updating rankings…</p>}
-        {error && <Notice tone="error">{error}</Notice>}
-        {!loading && !error && !shown.length && <Notice tone="info">No matching rankings available. Check the selected safety functions and whether PSI evidence has been loaded.</Notice>}
-        {shown.map((item, index) => {
-          const returnedSum = FACTORS.reduce((s, f) => s + (Number(item.weights?.[f.key]) || 0), 0)
-          const calculation = returnedSum > 0 ? FACTORS.reduce((s, f) => s + (Number(item.breakdown?.[f.key]) || 0) * (Number(item.weights?.[f.key]) || 0), 0) / returnedSum : null
-          const mismatch = calculation != null && Number.isFinite(item.score) && Math.abs(calculation - item.score) > 0.025
-          return <Card key={item.investigation_id}>
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><span className="text-xs text-muted">#{index+1}</span><h3 className="font-display text-lg font-semibold">{item.investigation_id}</h3></div><p className="text-sm text-muted">{item.hardware} · {item.family.replace('_',' ')}</p></div><div className="text-right"><p className="text-3xl font-semibold tabular-nums">{Number.isFinite(item.score) ? item.score.toFixed(2) : '—'}</p><p className="text-xs text-muted">Backend relevance</p></div></div>
-            <div className="mt-3 flex flex-wrap gap-1.5">{item.safety_functions.map((fn) => <Pill key={fn} tone="accent">{fn}</Pill>)}</div>
-            <div className="mt-4 space-y-2">{FACTORS.map((factor) => {
-              const component = Number(item.breakdown?.[factor.key]) || 0
-              const w = Number(item.weights?.[factor.key]) || 0
-              const contribution = returnedSum > 0 ? component * w / returnedSum : 0
-              return <div key={factor.key} className="grid grid-cols-[90px_1fr_105px] items-center gap-3 text-xs" title={factor.description}><span className="text-muted">{factor.title}</span><div className="h-2 rounded-full bg-white/5"><div className="h-2 rounded-full bg-accent" style={{width: `${Math.min(100,Math.max(0,component*100))}%`}} /></div><span className="text-right tabular-nums text-muted">{component.toFixed(2)} × {w.toFixed(2)}<span className="sr-only"> yields contribution {contribution.toFixed(3)}</span></span></div>
-            })}</div>
-            {item.n_tests === 0 && <p className="mt-3 text-xs text-amber-200">No experimental tests loaded: this score reflects only available metadata and is not measured fire behavior.</p>}
-            <p className="mt-3 text-xs text-muted">Weighted estimate: {calculation == null ? 'not defined (zero weights)' : calculation.toFixed(3)} · {item.n_tests} tests recorded</p>
-            {mismatch && <p className="mt-2 text-xs text-amber-300">Backend total differs from the weighted estimate. Check the backend&apos;s score normalization and flags.</p>}
-            {!!item.flags.length && <div className="mt-3 flex flex-wrap gap-1">{item.flags.map((f) => <Pill key={f} tone="warn">{f}</Pill>)}</div>}
-            <button type="button" className="mt-4 text-sm text-accent hover:underline" onClick={() => { setEvidenceQuery(item.investigation_id); setTab('evidence') }}>Inspect underlying evidence →</button>
-          </Card>
-        })}
-      </div>
+  const habitat = habitats.find((value) => value.key === habitatKey)
+  const shown = useMemo(() => rows.filter((row) => row.safety_functions.some((goal) => functions.includes(goal))), [rows, functions])
+  return <div className="space-y-5">
+    <header>
+      <h2 className="font-display text-2xl font-semibold text-white">Which investigations matter for this mission?</h2>
+      <p className="mt-1 text-sm text-slate-300">Prioritize research by habitat and fire-safety goal. These are relevance scores, not fire-risk ratings.</p>
+    </header>
+    <div className="flex flex-wrap items-end gap-4 rounded-xl border border-line bg-panel p-4">
+      <label className="w-full max-w-sm text-sm font-semibold text-slate-100">Mission environment
+        <select className="lab-input mt-2" value={habitatKey} onChange={(event) => setHabitatKey(event.target.value)}>
+          {habitats.length ? habitats.map((item) => <option key={item.key} value={item.key}>{item.label}{item.assumption ? ' (assumed atmosphere)' : ''}</option>) : <option value={habitatKey}>{habitatKey.replace('_', ' ')} (loading)</option>}
+        </select>
+      </label>
+      <div className="max-w-xl text-xs leading-relaxed text-slate-300">{habitat?.assumption ? 'This habitat atmosphere is an assumption. ' : ''}No directly measured Moon or Mars partial-gravity combustion evidence is available in PSI.</div>
     </div>
-  )
+    {error && <Notice tone="error">Mission ranking is unavailable: {error}</Notice>}
+    {loading && <p role="status" className="text-sm text-slate-300">Loading mission relevance…</p>}
+    {!loading && !error && !shown.length && <Notice tone="info">No investigations match this safety goal, or rankings are not available.</Notice>}
+    {!loading && !error && shown.length > 0 && <p className="text-sm text-slate-300">{shown.length} matching investigation(s) · equal weights across five documented factors.</p>}
+    <div className="grid gap-3 lg:grid-cols-2">
+      {shown.map((item, index) => {
+        const measured = item.n_tests > 0
+        return <Card key={item.investigation_id}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0"><span className="text-xs font-semibold text-orange-300">Priority {index + 1}</span>
+              <h3 className="mt-1 font-display text-lg font-semibold text-white">{item.investigation_id}</h3>
+              <p className="text-xs text-slate-300">{item.hardware} · {item.family.replace('_', ' ')}</p>
+            </div>
+            <div className="text-right"><p className="text-2xl font-bold tabular-nums text-white">{Number.isFinite(item.score) ? item.score.toFixed(2) : '—'}</p><p className="text-xs text-slate-300">Relevance (0–1)</p></div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">{item.safety_functions.map((goal) => <span key={goal} className="rounded-full bg-orange-500/15 px-2 py-1 text-xs capitalize text-orange-200">{goal}</span>)}</div>
+          <p className={`mt-3 text-xs leading-relaxed ${measured ? 'text-emerald-200' : 'text-amber-200'}`}>{measured ? `${item.n_tests} measured tests loaded` : 'Catalog-based relevance only — no measured tests loaded'}</p>
+          <details className="mt-4 border-t border-line pt-3 text-sm">
+            <summary className="cursor-pointer font-semibold text-orange-300">Why this score?</summary>
+            <p className="mt-2 text-xs text-slate-300">The score combines five factors using equal importance. Values originate from the backend; zero availability is not proof of physical safety.</p>
+            <dl className="mt-3 space-y-2">{FACTORS.map((factor) => {
+              const score = item.breakdown?.[factor.key]
+              return <div key={factor.key} className="flex items-center justify-between gap-2 text-xs" title={factor.description}>
+                <dt className="text-slate-200">{factor.title}</dt><dd className="tabular-nums text-slate-100">{typeof score === 'number' && Number.isFinite(score) ? score.toFixed(2) : 'Unavailable'}</dd>
+              </div>
+            })}</dl>
+            {item.flags.length > 0 && <p className="mt-3 text-xs text-amber-200">Limitations: {item.flags.join(' · ')}</p>}
+          </details>
+          <button type="button" className="mt-4 text-sm font-semibold text-orange-300 hover:underline" onClick={() => { setEvidenceQuery(item.investigation_id); setTab('evidence') }}>View investigation evidence →</button>
+        </Card>
+      })}
+    </div>
+    <div className="rounded-xl border border-line bg-panel p-4">
+      <button type="button" onClick={() => setExplain(!explain)} aria-expanded={explain} className="text-sm font-semibold text-orange-300 hover:underline">{explain ? 'Hide' : 'How does'} the ranking work{explain ? '' : '?'}</button>
+      {explain && <div className="mt-3 space-y-2 text-sm leading-relaxed text-slate-200">
+        <p>The backend combines five normalized factors: atmosphere, material, scale, available data, and safety goal. In this simplified view each factor has weight 0.20.</p>
+        <p className="font-mono text-xs text-orange-200">score = 0.2 × (atmosphere + material + scale + data + safety goal)</p>
+        <p>This is a research relevance heuristic, not a validated prediction of fire risk. The detailed methodology is in Methods &amp; sources.</p>
+      </div>}
+    </div>
+  </div>
 }
