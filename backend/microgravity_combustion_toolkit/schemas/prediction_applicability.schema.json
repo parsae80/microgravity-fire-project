@@ -50,6 +50,24 @@
       "title": "Baseline Arithmetic Eligible",
       "type": "boolean"
     },
+    "flow_policy": {
+      "default": "not_applicable",
+      "enum": [
+        "strict_zero",
+        "opt_in_near_quiescent",
+        "not_applicable"
+      ],
+      "title": "Flow Policy",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
     "implementation_status": {
       "enum": [
         "math_only",

@@ -4,6 +4,8 @@
 
 **Python execution environment:** install the **complete** project, including `scientific_tools/`, `orchestrator_bridge.py`, and `pyproject.toml`. Use the tool definitions for function-calling and map each call to `execute_tool(name, arguments)`.
 
+**Legacy API:** `inspect_experiment_case(case)` validates; its `target` argument is deprecated. New model checks use `assess_model_applicability(case, model_id)`.
+
 **Experimental data:** after you normalize and review your real dataset, save it as an evidence bundle following `schemas/prediction_evidence_bundle.schema.json`. The application loads it with `load_evidence_bundle(path)` and passes `evidence_bundle=bundle` to tool calls. Do not allow the LLM to choose a filesystem path or upload invented evidence as a function argument.
 
 **Install and test:**

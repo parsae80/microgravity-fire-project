@@ -31,13 +31,16 @@ class ModelSpecification(BaseModel):
 
 _REGISTRY = (
     ModelSpecification(
-        model_id="idealized_constant_K_d2_law", model_version="0.2.0",
+        model_id="idealized_constant_K_d2_law", model_version="0.4.1",
         display_name="Constant-K d² mathematical baseline",
         target_observable="idealized_droplet_diameter_vs_time",
         model_kind="mathematical_baseline", implementation_status="math_only",
         domain_description=(
-            "Isolated spherical liquid droplet, reported quiescent steady gas, "
-            "reported effective residual acceleration no greater than 1e-3 g0 "
+            "Isolated spherical liquid droplet, steady sample-relative gas with exactly "
+            "zero flow by default; optional explicit opt-in for <=0.01 m/s (1 cm/s) "
+            "with warning and a coefficient measured at matching nonzero flow. "
+            "The cap is a project convention, NOT a validated flow threshold. "
+            "Reported effective residual acceleration no greater than 1e-3 g0 "
             "(size-blind project screening convention only), plus a positive hot-flame "
             "d² coefficient with separately documented and matching fuel identity, "
             "initial diameter, support, pressure, temperature, complete gas mixture, "
@@ -46,7 +49,8 @@ _REGISTRY = (
         ),
         required_inputs=(
             "complete ExperimentCase", "geometry.initial_diameter",
-            "flow.speed and flow.direction and flow.time_basis",
+            "flow.speed and flow.direction and flow.time_basis (strict zero default; "
+            "explicit opt-in to <=0.01 m/s requires matched reference flow)",
             "gravity.effective_acceleration and gravity.measurement_basis",
             "positive measured d2_coefficient with d2_rate units, valid source_id and "
             "matching coefficient_conditions",
@@ -57,7 +61,7 @@ _REGISTRY = (
             "transient droplet heating", "variable burning/evaporation coefficient",
             "support-fiber heat conduction", "multicomponent fuel behavior",
             "soot formation and soot-dependent radiation", "g-jitter and size-dependent buoyancy",
-            "forced convection", "radiative extinction", "complex chemistry",
+            "unmodeled flow-dependent convection at nonzero speed", "radiative extinction", "complex chemistry",
             "cool-flame persistence", "flame extinction and droplet disappearance distinction",
         ),
         references=("NASA NP-2015-10-034-JSC (background; not a model validation dataset)",),
@@ -91,10 +95,10 @@ _REGISTRY = (
     ),
     ModelSpecification(
         model_id="transport_dimensionless_diagnostics", model_version="0.4.0",
-        display_name="Grashof/Reynolds/Richardson magnitude diagnostics",
+        display_name="Grashof/Reynolds/Richardson calculations (diagnostic only)",
         target_observable="dimensionless_transport_numbers",
         model_kind="research_diagnostic", implementation_status="diagnostic_only",
-        domain_description="SI supplied geometry, acceleration, flow and sourced gas properties; Ri requires finite nonzero Re.",
+        domain_description="Numerical Gr/Re/Ri calculations with supplied SI geometry, acceleration, flow and gas properties; Ri requires nonzero Re. Not an eligibility or flame-regime screening decision.",
         required_inputs=("TransportInputs with property source", "characteristic length and temperature-contrast definitions"),
         excluded_or_unresolved_physics=("unsteady gas flow", "g-jitter", "vector buoyancy and flame structure", "validated Gr/Ri thresholds"),
     ),

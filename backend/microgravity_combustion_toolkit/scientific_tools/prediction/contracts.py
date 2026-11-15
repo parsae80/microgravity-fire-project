@@ -25,6 +25,8 @@ class ApplicabilityAssessment(BaseModel):
     decision: Literal["research_only", "defer_to_tool", "blocked"]
     prediction_available: Literal[False] = False
     baseline_arithmetic_eligible: bool = False
+    flow_policy: Literal["strict_zero", "opt_in_near_quiescent", "not_applicable"] = "not_applicable"
+    warnings: tuple[str, ...] = ()
     implementation_status: Literal["math_only", "diagnostic_only", "evidence_only", "not_implemented", "validated"]
     validation_status: Literal["not_validated_for_prediction"] = "not_validated_for_prediction"
     domain_of_validity: str = Field(min_length=1)

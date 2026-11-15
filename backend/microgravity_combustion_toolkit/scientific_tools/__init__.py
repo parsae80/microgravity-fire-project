@@ -15,7 +15,7 @@ from .provenance import Source, Uncertainty, Measurement, ExperimentRun
 from .cases import ExperimentCase, Atmosphere, SpeciesFraction, Fuel, Geometry, Flow, GravityEnvironment
 from .applicability import assess_model_applicability, ApplicabilityReport
 
-__version__ = "0.3.0"
+__version__ = "0.4.1"
 
 __all__ = [
     "convert_pressure", "normalize_oxygen", "calculate_partial_o2",

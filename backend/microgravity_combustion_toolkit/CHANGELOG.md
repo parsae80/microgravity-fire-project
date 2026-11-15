@@ -25,6 +25,14 @@
 
 # Changelog
 
+## 0.4.1 — Flow opt-in and gate consolidation
+
+- Constant-K gate defaults to exact zero flow; explicit opt-in up to 0.01 m/s with mandatory uncertainty warning and matching coefficient flow/direction.
+- Legacy target-based gate delegates to the canonical model-ID gate and is deprecated.
+- Clarified Gr/Re/Ri as numerical diagnostics and documented empty-by-default NASA evidence bundle.
+- Updated orchestrator schemas, tool descriptions and regression tests.
+
+
 ## [0.3.0] — 2026-11-14
 - Adds strict, immutable experiment-case, quantities, provenance and applicability modules.
 - Adds three **synthetic** case fixtures and machine-readable JSON Schema.
