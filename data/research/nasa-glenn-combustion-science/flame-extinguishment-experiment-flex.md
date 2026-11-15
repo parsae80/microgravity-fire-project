@@ -1,5 +1,6 @@
 ---
-title: "Flame Extinguishment Experiment Flex"
+title: "Flame Extinguishment Experiment (FLEX)"
+url: https://www.nasa.gov/wp-content/uploads/2025/07/flame-extinguishment-experiment-flex.pdf?emrc=f75994
 document_id: "nasa-glenn-flame-extinguishment-experiment-flex"
 source: "Local PDF: flame-extinguishment-experiment-flex.pdf"
 publisher: NASA Glenn Research Center

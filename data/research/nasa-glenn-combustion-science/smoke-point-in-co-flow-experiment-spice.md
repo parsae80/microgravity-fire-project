@@ -1,5 +1,6 @@
 ---
-title: "Smoke Point In Co Flow Experiment Spice"
+title: "Smoke Point in Co-flow Experiment (SPICE)"
+url: https://www.nasa.gov/wp-content/uploads/2025/07/smoke-point-in-co-flow-experiment-spice.pdf?emrc=f30479
 document_id: "nasa-glenn-smoke-point-in-co-flow-experiment-spice"
 source: "Local PDF: smoke-point-in-co-flow-experiment-spice.pdf"
 publisher: NASA Glenn Research Center

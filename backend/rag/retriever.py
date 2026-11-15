@@ -50,6 +50,7 @@ class LocalCorpusRetriever:
             text=hit["text"], source_id=hit["source_id"], source_title=hit["title"], section=hit.get("section"),
             score=hit.get("score"),
             provenance={"source_ref": str(hit["source_ref"]),
+                        **({"url": str(hit["url"])} if hit.get("url") else {}),
                         **{str(k): str(v) for k, v in hit.get("metadata", {}).items()}},
             is_mock=False,
         ) for hit in hits]

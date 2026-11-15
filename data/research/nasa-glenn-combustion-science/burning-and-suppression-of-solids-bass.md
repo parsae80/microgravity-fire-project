@@ -1,5 +1,6 @@
 ---
-title: "Burning And Suppression Of Solids Bass"
+title: "Burning and Suppression of Solids (BASS)"
+url: https://www.nasa.gov/wp-content/uploads/2025/07/burning-and-suppression-of-solids-bass.pdf?emrc=3a5c2c
 document_id: "nasa-glenn-burning-and-suppression-of-solids-bass"
 source: "Local PDF: burning-and-suppression-of-solids-bass.pdf"
 publisher: NASA Glenn Research Center

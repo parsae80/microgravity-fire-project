@@ -66,7 +66,7 @@ const VERIFICATION_LABELS: Record<string, string> = {
 function AssistantBubble({ message }: { message: ChatMessage }) {
   const r = message.response
   const calls = r ? r.tool_events.filter((e) => e.status !== 'requested') : []
-  const sources = r ? [...new Set(r.evidence.filter((e) => !e.is_mock).map((e) => e.source_id))] : []
+  const sources = r ? [...new Set(r.evidence.filter((e) => !e.is_mock).map((e) => e.provenance.url ?? e.source_id))] : []
   const model = r && typeof r.metadata.model === 'string' ? r.metadata.model : null
   return (
     <div className="max-w-[92%] rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3">
@@ -88,9 +88,15 @@ function AssistantBubble({ message }: { message: ChatMessage }) {
       )}
       {sources.length > 0 && (
         <ol className="mt-2 space-y-1 text-[11px] text-muted">
-          {sources.map((file) => (
-            <li key={file} className="font-mono">
-              {file}
+          {sources.map((ref) => (
+            <li key={ref} className="break-all">
+              {ref.startsWith('http') ? (
+                <a href={ref} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                  {ref}
+                </a>
+              ) : (
+                <span className="font-mono">{ref}</span>
+              )}
             </li>
           ))}
         </ol>

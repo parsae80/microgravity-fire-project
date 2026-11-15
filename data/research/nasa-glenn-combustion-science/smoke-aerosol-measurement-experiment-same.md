@@ -1,5 +1,6 @@
 ---
-title: "Smoke Aerosol Measurement Experiment Same"
+title: "Smoke Aerosol Measurement Experiment (SAME)"
+url: https://www.nasa.gov/wp-content/uploads/2025/07/smoke-aerosol-measurement-experiment-same.pdf?emrc=b828be
 document_id: "nasa-glenn-smoke-aerosol-measurement-experiment-same"
 source: "Local PDF: smoke-aerosol-measurement-experiment-same.pdf"
 publisher: NASA Glenn Research Center

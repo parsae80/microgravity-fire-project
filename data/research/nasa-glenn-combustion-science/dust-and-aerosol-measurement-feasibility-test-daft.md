@@ -1,5 +1,6 @@
 ---
-title: "Dust And Aerosol Measurement Feasibility Test Daft"
+title: "Dust and Aerosol Measurement Feasibility Test (DAFT)"
+url: https://www.nasa.gov/wp-content/uploads/2025/07/dust-and-aerosol-measurement-feasibility-test-daft.pdf?emrc=583171
 document_id: "nasa-glenn-dust-and-aerosol-measurement-feasibility-test-daft"
 source: "Local PDF: dust-and-aerosol-measurement-feasibility-test-daft.pdf"
 publisher: NASA Glenn Research Center

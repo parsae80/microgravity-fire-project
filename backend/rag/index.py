@@ -180,7 +180,7 @@ def build_index(manifest: Path = DEFAULT_MANIFEST, target: Path = DEFAULT_INDEX,
     if temp.exists(): temp.unlink()
     conn=sqlite3.connect(temp)
     try:
-        conn.execute('CREATE TABLE passages (id TEXT PRIMARY KEY, document_id TEXT NOT NULL, title TEXT NOT NULL, source_ref TEXT NOT NULL, source_file TEXT NOT NULL, section TEXT, page INTEGER, text TEXT NOT NULL, metadata TEXT NOT NULL)')
+        conn.execute('CREATE TABLE passages (id TEXT PRIMARY KEY, document_id TEXT NOT NULL, title TEXT NOT NULL, source_ref TEXT NOT NULL, source_file TEXT NOT NULL, url TEXT, section TEXT, page INTEGER, text TEXT NOT NULL, metadata TEXT NOT NULL)')
         conn.execute('CREATE TABLE files (path TEXT PRIMARY KEY)')
         conn.execute('CREATE TABLE figures (figure_id TEXT PRIMARY KEY, document_id TEXT NOT NULL, source_ref TEXT NOT NULL, page INTEGER, image_path TEXT NOT NULL, original_caption TEXT NOT NULL, metadata TEXT NOT NULL)')
         n=0; seen_ids=set()
@@ -197,11 +197,12 @@ def build_index(manifest: Path = DEFAULT_MANIFEST, target: Path = DEFAULT_INDEX,
                     seen_ids.add(doc_id)
                     title=entry.get('title') or front.get('title') or doc_id
                     source_ref=entry.get('source_ref') or front.get('source') or rel
-                    doc_meta={k:v for k,v in front.items() if k not in ('title','document_id','source')}
+                    url=entry.get('url') or front.get('url')
+                    doc_meta={k:v for k,v in front.items() if k not in ('title','document_id','source','url')}
                     doc_meta.update(entry.get('metadata',{}))
                 meta={**doc_meta,**section_meta,'document_id':doc_id}
-                conn.execute('INSERT INTO passages VALUES (?,?,?,?,?,?,?,?,?)',
-                             (f'{doc_id}:{idx}',doc_id,title,source_ref,source_file(src),section,page,text,json.dumps(meta)))
+                conn.execute('INSERT INTO passages VALUES (?,?,?,?,?,?,?,?,?,?)',
+                             (f'{doc_id}:{idx}',doc_id,title,source_ref,source_file(src),url,section,page,text,json.dumps(meta)))
                 idx+=1; n+=1
         f=0
         for fig in docs.get('figures',[]):
