@@ -1,13 +1,11 @@
-"""FastAPI entry point for the scientific dashboard and the team-owned AI agent.
+"""Application entry point for the dashboard and the team-owned AI agent.
 
-Run from the project root::
+Start from the repository root::
 
     uvicorn backend.main:app --reload --port 8000
 
-Ownership boundary
-------------------
-This module publishes the two existing AI routes but does not implement the
-agent. The AI engine and ``backend.agent`` adapter are teammate-owned.
+This file contains no agent implementation.  The existing agent request/response
+schemas and endpoints remain under the ownership of the AI developer.
 """
 from __future__ import annotations
 
@@ -18,6 +16,8 @@ from collections.abc import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.routing import APIRoute, APIRouter
+from starlette.routing import BaseRoute
 
 from ai_engine.schemas.agent import AgentRequest, AgentResponse
 from backend.agent.agent import get_orchestrator
@@ -25,7 +25,7 @@ from backend.dashboard_api import router as dashboard_router
 from backend.data.loader import load_tests
 
 
-app = FastAPI(title="Flame in Freefall API", version="1.1.1")
+app = FastAPI(title="Flame in Freefall API", version="1.1.2")
 
 origins = [
     origin.strip()
@@ -41,22 +41,43 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register dashboard routes on FastAPI's real routing object rather than
-# app.include_router(). Some isolated agent tests substitute a lightweight
-# FastAPI test double whose include_router() records an `_IncludedRouter`
-# placeholder in app.routes. That placeholder has no `.path`, so route-list
-# inspection fails. Registering on the real router bypasses that method.
-#
-# A minimal test double can still expose its agent endpoints. Only a native
-# FastAPI APIRouter can safely mount dashboard routes; do not call the fake
-# app.include_router() method that produces non-route placeholders.
-_dashboard_router = getattr(app, "router", None)
-if (
-    _dashboard_router is not None
-    and type(_dashboard_router).__module__ == "fastapi.routing"
-    and type(_dashboard_router).__name__ == "APIRouter"
-):
-    _dashboard_router.include_router(dashboard_router)
+
+def _register_dashboard_routes() -> None:
+    """Register already-defined /api routes without a second include_router call.
+
+    APIRouter(prefix='/api') creates actual APIRoute objects with their full
+    paths.  Keeping these route objects also retains their metadata and
+    OpenAPI information. This avoids third-party/test doubles that implement
+    include_router() by inserting an `_IncludedRouter` non-route sentinel.
+
+    Do not silently register fake route objects or mutate the team-owned
+    /api/agent endpoints.
+    """
+    native_router = getattr(app, "router", None)
+    if not isinstance(native_router, APIRouter):
+        # An isolated fake FastAPI app may expose only @get/@post decorators.
+        # There is no real router on which to register dashboard endpoints.
+        return
+
+    if not isinstance(dashboard_router, APIRouter):
+        raise TypeError("Dashboard router must be a FastAPI APIRouter")
+
+    if not all(isinstance(route, BaseRoute) for route in dashboard_router.routes):
+        raise TypeError("Dashboard router contains a non-route object")
+
+    existing = {
+        (route.path, frozenset(getattr(route, "methods", ()) or ()))
+        for route in native_router.routes
+        if isinstance(route, BaseRoute)
+    }
+    for route in dashboard_router.routes:
+        identity = (route.path, frozenset(getattr(route, "methods", ()) or ()))
+        if identity not in existing:
+            native_router.routes.append(route)
+            existing.add(identity)
+
+
+_register_dashboard_routes()
 
 
 @app.get("/api/health")
@@ -83,7 +104,6 @@ async def agent_invoke(request: AgentRequest) -> AgentResponse:
 @app.post("/api/agent/stream")
 async def agent_stream(request: AgentRequest) -> StreamingResponse:
     """Stream events from the existing orchestrator without changing its API."""
-
     async def events() -> AsyncIterator[str]:
         async for event in get_orchestrator().astream(request):
             yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
