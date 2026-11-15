@@ -1,0 +1,192 @@
+{
+  "additionalProperties": false,
+  "description": "Gate result: bounded arithmetic, tool-specific assessment, or a refusal.",
+  "properties": {
+    "case_id": {
+      "minLength": 1,
+      "title": "Case Id",
+      "type": "string"
+    },
+    "case_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Case Sha256",
+      "type": "string"
+    },
+    "case_origin": {
+      "enum": [
+        "synthetic",
+        "experimental"
+      ],
+      "title": "Case Origin",
+      "type": "string"
+    },
+    "model_id": {
+      "minLength": 1,
+      "title": "Model Id",
+      "type": "string"
+    },
+    "model_version": {
+      "minLength": 1,
+      "title": "Model Version",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "research_only",
+        "defer_to_tool",
+        "blocked"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "prediction_available": {
+      "const": false,
+      "default": false,
+      "title": "Prediction Available",
+      "type": "boolean"
+    },
+    "baseline_arithmetic_eligible": {
+      "default": false,
+      "title": "Baseline Arithmetic Eligible",
+      "type": "boolean"
+    },
+    "flow_policy": {
+      "default": "not_applicable",
+      "enum": [
+        "strict_zero",
+        "opt_in_near_quiescent",
+        "not_applicable"
+      ],
+      "title": "Flow Policy",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "implementation_status": {
+      "enum": [
+        "math_only",
+        "diagnostic_only",
+        "evidence_only",
+        "not_implemented",
+        "validated"
+      ],
+      "title": "Implementation Status",
+      "type": "string"
+    },
+    "validation_status": {
+      "const": "not_validated_for_prediction",
+      "default": "not_validated_for_prediction",
+      "title": "Validation Status",
+      "type": "string"
+    },
+    "domain_of_validity": {
+      "minLength": 1,
+      "title": "Domain Of Validity",
+      "type": "string"
+    },
+    "validation_evidence_status": {
+      "const": "no_independent_validation",
+      "default": "no_independent_validation",
+      "title": "Validation Evidence Status",
+      "type": "string"
+    },
+    "validation_dataset_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Validation Dataset Ids",
+      "type": "array"
+    },
+    "independent_holdout_by_run": {
+      "const": false,
+      "default": false,
+      "title": "Independent Holdout By Run",
+      "type": "boolean"
+    },
+    "missing_inputs": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Missing Inputs",
+      "type": "array"
+    },
+    "out_of_domain": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Out Of Domain",
+      "type": "array"
+    },
+    "reasoning": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Reasoning",
+      "type": "array"
+    },
+    "unmodeled_physics": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unmodeled Physics",
+      "type": "array"
+    },
+    "evidence_source_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Source Ids",
+      "type": "array"
+    },
+    "confidence_statement": {
+      "minLength": 1,
+      "title": "Confidence Statement",
+      "type": "string"
+    },
+    "uncertainty_statement": {
+      "minLength": 1,
+      "title": "Uncertainty Statement",
+      "type": "string"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "safety_notice": {
+      "const": "Do not use for safety-critical decisions.",
+      "default": "Do not use for safety-critical decisions.",
+      "title": "Safety Notice",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case_id",
+    "case_sha256",
+    "case_origin",
+    "model_id",
+    "model_version",
+    "decision",
+    "implementation_status",
+    "domain_of_validity",
+    "unmodeled_physics",
+    "confidence_statement",
+    "uncertainty_statement",
+    "limitations"
+  ],
+  "title": "ApplicabilityAssessment",
+  "type": "object"
+}

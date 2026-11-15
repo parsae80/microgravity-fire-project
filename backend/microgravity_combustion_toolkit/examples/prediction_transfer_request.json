@@ -1,0 +1,56 @@
+{
+  "name": "assess_coefficient_transfer",
+  "arguments": {
+    "query": {
+      "source": {
+        "fuel_identifier": "synthetic-fuel",
+        "fuel_phase": "liquid",
+        "geometry_kind": "single_droplet",
+        "fuel_composition_type": "single_component",
+        "gas_composition_location": "bulk chamber",
+        "flow_reference_frame": "sample-relative",
+        "initial_diameter_m": 0.001,
+        "pressure_pa": 101325.0,
+        "pressure_reference": "absolute",
+        "temperature_k": 300.0,
+        "gas_mole_fractions": {
+          "O2": 0.21,
+          "N2": 0.79
+        },
+        "support": "free",
+        "flow_speed_m_s": 0.0,
+        "flow_direction": "quiescent",
+        "gravity_m_s2": 0.0001,
+        "gravity_basis": "effective_residual",
+        "burning_regime": "hot_flame",
+        "fit_excludes_initial_transient": true
+      },
+      "target": {
+        "fuel_identifier": "synthetic-fuel",
+        "fuel_phase": "liquid",
+        "geometry_kind": "single_droplet",
+        "fuel_composition_type": "single_component",
+        "gas_composition_location": "bulk chamber",
+        "flow_reference_frame": "sample-relative",
+        "initial_diameter_m": 0.001,
+        "pressure_pa": 101325.0,
+        "pressure_reference": "absolute",
+        "temperature_k": 300.0,
+        "gas_mole_fractions": {
+          "O2": 0.21,
+          "N2": 0.79
+        },
+        "support": "free",
+        "flow_speed_m_s": 0.0,
+        "flow_direction": "quiescent",
+        "gravity_m_s2": 0.0001,
+        "gravity_basis": "effective_residual",
+        "burning_regime": "hot_flame",
+        "fit_excludes_initial_transient": true
+      },
+      "coefficient_m2_s": 4e-07,
+      "coefficient_source_id": "K-SYNTH",
+      "source_run_id": "FIT-RUN"
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "enum": [
+        "success",
+        "partial",
+        "insufficient_inputs",
+        "insufficient_evidence",
+        "unsupported",
+        "invalid_input"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "tool": {
+      "minLength": 1,
+      "title": "Tool",
+      "type": "string"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Result"
+    },
+    "missing_inputs": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Missing Inputs",
+      "type": "array"
+    },
+    "invalid_inputs": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Invalid Inputs",
+      "type": "array"
+    },
+    "out_of_domain": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Out Of Domain",
+      "type": "array"
+    },
+    "evidence_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "scientific_basis": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Scientific Basis",
+      "type": "array"
+    },
+    "assumptions": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "limitations": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "validation_status": {
+      "default": "not_validated_for_prediction",
+      "enum": [
+        "not_applicable",
+        "not_validated_for_prediction",
+        "evidence_matching_only",
+        "reviewed_transfer_window_reported"
+      ],
+      "title": "Validation Status",
+      "type": "string"
+    },
+    "suggested_next_action": {
+      "default": "none",
+      "enum": [
+        "none",
+        "supply_inputs",
+        "load_evidence",
+        "choose_supported_model",
+        "inspect_evidence",
+        "review_conditions"
+      ],
+      "title": "Suggested Next Action",
+      "type": "string"
+    },
+    "safety_notice": {
+      "const": "Do not use for safety-critical decisions.",
+      "default": "Do not use for safety-critical decisions.",
+      "title": "Safety Notice",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "tool"
+  ],
+  "title": "ToolOutcome",
+  "type": "object"
+}
