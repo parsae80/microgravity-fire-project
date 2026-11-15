@@ -1,18 +1,32 @@
 import type { ReactNode } from 'react'
 
-function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith('**') && part.endsWith('**') ? (
-      <strong key={i} className="text-ink">
-        {part.slice(2, -2)}
-      </strong>
+const URL_PATTERN = /(https?:\/\/[^\s\])]+)/g
+
+function withLinks(text: string, key: string): ReactNode[] {
+  return text.split(URL_PATTERN).map((part, i) =>
+    i % 2 === 1 ? (
+      <a key={`${key}-${i}`} href={part} target="_blank" rel="noopener noreferrer" className="break-all text-accent underline underline-offset-2">
+        {part}
+      </a>
     ) : (
-      <span key={i}>{part}</span>
+      <span key={`${key}-${i}`}>{part}</span>
     ),
   )
 }
 
-/** Minimal markdown (headings, bullets, bold) rendered as React elements: no HTML injection. */
+function inline(text: string): ReactNode[] {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**') ? (
+      <strong key={i} className="text-ink">
+        {withLinks(part.slice(2, -2), String(i))}
+      </strong>
+    ) : (
+      <span key={i}>{withLinks(part, String(i))}</span>
+    ),
+  )
+}
+
+/** Minimal markdown (headings, bullets, bold, bare http(s) links) rendered as React elements: no HTML injection. */
 export function MiniMarkdown({ text }: { text: string }) {
   const out: ReactNode[] = []
   let list: ReactNode[] = []

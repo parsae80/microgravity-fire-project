@@ -1,5 +1,6 @@
 ---
 title: Flammability Limits At Reduced-g Experiment (FLARE)
+url: https://www.nasa.gov/glenn/glenn-expertise-space-exploration/physical-sciences-program/combustion-science/flammability-limits-at-reduced-g-experiment-flare/
 source: NASA Glenn Research Center, Combustion Science, FLARE page
 publisher: NASA Glenn Research Center
 investigation_id: FLARE

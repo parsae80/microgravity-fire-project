@@ -36,6 +36,17 @@ def _parse_json(content: Any) -> Any:
     return content
 
 
+def _cite_urls(answer: str, evidence: list[EvidenceRecord]) -> str:
+    """Replace each cited source file name with the `url:` written in that file, if it has one.
+
+    The model cites short file names, which it copies reliably; readers see the source URL.
+    """
+    urls = {e.source_id: e.provenance["url"] for e in evidence if e.provenance.get("url")}
+    for source_id, url in sorted(urls.items(), key=lambda item: -len(item[0])):
+        answer = answer.replace(source_id, url)
+    return answer
+
+
 class AgentOrchestrator:
     """Single research agent with deterministic routing and typed tool outputs."""
 
@@ -191,6 +202,8 @@ class AgentOrchestrator:
                     passed=True, status="source_presence_checked", checked_claims=0,
                     notes=["Source presence checked; this does not guarantee scientific correctness."],
                 )
+        # Runs after verification, which checks the file names the model cited.
+        answer = _cite_urls(answer, evidence)
         return AgentResponse(conversation_id=conversation_id, answer=answer, intent=intent, evidence=evidence,
                              verification=verification, tool_events=events, errors=errors,
                              metadata={"provider": self.config.provider, "model": self.config.model,

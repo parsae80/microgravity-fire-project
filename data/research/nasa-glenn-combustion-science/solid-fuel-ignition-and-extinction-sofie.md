@@ -1,5 +1,6 @@
 ---
 title: Solid Fuel Ignition and Extinction (SoFIE)
+url: https://www.nasa.gov/glenn/glenn-expertise-space-exploration/physical-sciences-program/combustion-science/solid-fuel-ignition-and-extinction-sofie/
 source: NASA Glenn Research Center, Combustion Science, SoFIE page
 publisher: NASA Glenn Research Center
 investigation_id: SoFIE

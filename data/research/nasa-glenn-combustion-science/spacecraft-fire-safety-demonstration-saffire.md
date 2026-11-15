@@ -1,5 +1,6 @@
 ---
-title: "Spacecraft Fire Safety Demonstration Saffire"
+title: "Spacecraft Fire Safety Demonstration (Saffire)"
+url: https://www.nasa.gov/wp-content/uploads/2025/07/spacecraft-fire-safety-demonstration-saffire.pdf?emrc=48d415
 document_id: "nasa-glenn-spacecraft-fire-safety-demonstration-saffire"
 source: "Local PDF: spacecraft-fire-safety-demonstration-saffire.pdf"
 publisher: NASA Glenn Research Center

@@ -1,5 +1,6 @@
 ---
-title: "Structure Liftoff In Combustion Experiment Slice"
+title: "Structure & Liftoff in Combustion Experiment (SLICE)"
+url: https://www.nasa.gov/wp-content/uploads/2025/07/structure-liftoff-in-combustion-experiment-slice.pdf?emrc=da32af
 document_id: "nasa-glenn-structure-liftoff-in-combustion-experiment-slice"
 source: "Local PDF: structure-liftoff-in-combustion-experiment-slice.pdf"
 publisher: NASA Glenn Research Center
