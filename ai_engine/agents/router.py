@@ -12,8 +12,8 @@ class Route:
 TOOL_GROUPS = {
     "general_science": ("search_documents", "verify_evidence"),
     "document_retrieval": ("search_documents", "verify_evidence"),
-    "measurement_query": ("query_experimental_data", "search_investigations", "verify_evidence"),
-    "comparison": ("compare_experiments", "search_investigations", "verify_evidence"),
+    "measurement_query": ("query_experimental_data", "search_investigations", "search_documents", "verify_evidence"),
+    "comparison": ("compare_experiments", "search_investigations", "search_documents", "verify_evidence"),
     "scientific_analysis": ("run_scientific_analysis", "query_experimental_data", "search_documents", "verify_evidence"),
 }
 

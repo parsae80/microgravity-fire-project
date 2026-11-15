@@ -174,13 +174,14 @@ class AgentOrchestrator:
             tool_text = json.dumps([e.output for e in events], ensure_ascii=False)
             numeric_claims = [n for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", answer)
                               if n not in tool_text]
-            source_ids = [item.source_id for item in evidence if not item.is_mock]
-            missing_citations = [source_id for source_id in source_ids if source_id not in answer]
-            if numeric_claims or missing_citations:
+            # Simple file-level citation: the answer must name at least one retrieved source file.
+            source_ids = {item.source_id for item in evidence if not item.is_mock}
+            cited = [source_id for source_id in source_ids if source_id in answer]
+            if numeric_claims or not cited:
                 verification = VerificationResult(
                     passed=False, status="unsupported", checked_claims=1,
                     unsupported_claims=["numeric claims not present in tool output" if numeric_claims else
-                                        "dataset-specific claims missing source identifiers"],
+                                        "answer does not cite a retrieved source file"],
                     notes=["The draft was withheld because deterministic grounding checks failed."],
                 )
                 answer = ("I found source material, but could not verify the draft against its tool evidence. "

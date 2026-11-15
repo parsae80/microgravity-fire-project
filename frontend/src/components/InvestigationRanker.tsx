@@ -239,7 +239,7 @@ function BriefView({ brief }: { brief?: AgentResponse | string | 'loading' }) {
     return <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">{brief}</p>
   }
 
-  const sources = brief.evidence.filter((e) => !e.is_mock)
+  const sources = [...new Set(brief.evidence.filter((e) => !e.is_mock).map((e) => e.source_id))]
   return (
     <div className="mt-4 rounded-xl border border-line bg-base/60 p-4 text-sm">
       <div className="mb-2 flex items-center gap-2">
@@ -249,9 +249,9 @@ function BriefView({ brief }: { brief?: AgentResponse | string | 'loading' }) {
       <p className="whitespace-pre-line">{brief.answer}</p>
       {sources.length > 0 && (
         <ol className="mt-3 space-y-1 text-xs text-muted">
-          {sources.map((e, i) => (
-            <li key={`${e.source_id}-${i}`}>
-              [{i + 1}] {e.source_title}
+          {sources.map((file) => (
+            <li key={file} className="font-mono">
+              {file}
             </li>
           ))}
         </ol>
