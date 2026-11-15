@@ -1,15 +1,21 @@
-streamlit
-fastapi
-uvicorn
-pandas
-numpy
-plotly
-pydantic
-python-dotenv>=1
+# Scientific dashboard (Python 3.10+)
+fastapi>=0.110,<1
+uvicorn>=0.27,<1
+pydantic>=2,<3
+numpy>=1.26,<3
+pandas>=2.0,<3
+scikit-learn>=1.4,<2
+joblib>=1.3,<2
+python-dotenv>=1,<2
+# Scientific document indexing (only needed when ingesting PDF files)
+pymupdf>=1.24,<2
+# Existing single AI engine
 langchain>=1.0,<2
-langchain-litellm>=0.8,<0.9; python_version < "3.11"
+langchain-litellm>=0.8,<1; python_version < "3.11"
 langchain-litellm>=0.10,<1; python_version >= "3.11"
 langgraph>=1.0,<2
-# LiteLLM 1.106.x imports optional proxy MCP modules for normal tool calls.
 litellm>=1.105,<1.106
-llama-index-core>=0.12
+llama-index-core>=0.12,<1
+# Test dependencies (optional, install with -r for hackathon convenience)
+pytest>=8,<10
+httpx>=0.27,<1
