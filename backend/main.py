@@ -15,7 +15,7 @@ import json
 import os
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, FastAPI
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
@@ -41,15 +41,22 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# A normal FastAPI app has a real APIRouter at app.router. Some of the team's
-# isolated agent tests replace FastAPI with a minimal fake whose include_router
-# method appends an _IncludedRouter sentinel to app.routes. That sentinel has
-# no .path attribute, causing route-inspection tests to crash. Only register
-# dashboard routes through the genuine FastAPI router; the mocked tests remain
-# free to inspect the agent route list. This does not disable the dashboard
-# when running uvicorn (FastAPI always supplies its actual APIRouter).
-if isinstance(getattr(app, "router", None), APIRouter):
-    app.include_router(dashboard_router)
+# Register dashboard routes on FastAPI's real routing object rather than
+# app.include_router(). Some isolated agent tests substitute a lightweight
+# FastAPI test double whose include_router() records an `_IncludedRouter`
+# placeholder in app.routes. That placeholder has no `.path`, so route-list
+# inspection fails. Registering on the real router bypasses that method.
+#
+# A minimal test double can still expose its agent endpoints. Only a native
+# FastAPI APIRouter can safely mount dashboard routes; do not call the fake
+# app.include_router() method that produces non-route placeholders.
+_dashboard_router = getattr(app, "router", None)
+if (
+    _dashboard_router is not None
+    and type(_dashboard_router).__module__ == "fastapi.routing"
+    and type(_dashboard_router).__name__ == "APIRouter"
+):
+    _dashboard_router.include_router(dashboard_router)
 
 
 @app.get("/api/health")
