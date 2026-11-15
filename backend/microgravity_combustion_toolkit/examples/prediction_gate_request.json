@@ -18,8 +18,9 @@
       "fuel": {
         "name": "Example liquid fuel (not calibrated)",
         "phase": "liquid",
-        "chemical_identifier": null,
-        "material_class": null
+        "chemical_identifier": "SYNTHETIC-FUEL-ID-NOT-REAL",
+        "material_class": null,
+        "composition_type": "single_component"
       },
       "geometry": {
         "kind": "single_droplet",
@@ -114,7 +115,55 @@
             "unit": null,
             "confidence_level": null
           },
-          "sensor": null
+          "sensor": null,
+          "coefficient_conditions": {
+            "fuel_name": "Example liquid fuel (not calibrated)",
+            "chemical_identifier": "SYNTHETIC-FUEL-ID-NOT-REAL",
+            "fuel_composition_type": "single_component",
+            "initial_diameter": {
+              "dimension": "length",
+              "value": 1.0,
+              "unit": "mm"
+            },
+            "support": "free",
+            "pressure": {
+              "dimension": "pressure",
+              "value": 101.325,
+              "unit": "kPa"
+            },
+            "temperature": {
+              "dimension": "temperature",
+              "value": 298.15,
+              "unit": "K"
+            },
+            "species_mole_fractions": [
+              {
+                "species": "O2",
+                "mole_fraction": 0.21
+              },
+              {
+                "species": "N2",
+                "mole_fraction": 0.79
+              }
+            ],
+            "flow_speed": {
+              "dimension": "speed",
+              "value": 0.0,
+              "unit": "m/s"
+            },
+            "flow_direction": "quiescent",
+            "effective_acceleration": {
+              "dimension": "acceleration",
+              "value": 1e-06,
+              "unit": "g0"
+            },
+            "gravity_measurement_basis": "effective_residual",
+            "burning_regime": "hot_flame",
+            "fit_excludes_initial_transient": true,
+            "sooting_observation": "unknown",
+            "pressure_reference": "absolute",
+            "flow_reference_frame": "sample-relative"
+          }
         },
         {
           "measurement_id": "HOT-UNKNOWN",

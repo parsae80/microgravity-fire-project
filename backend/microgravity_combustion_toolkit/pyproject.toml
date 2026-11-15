@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "microgravity-combustion-toolkit"
-version = "0.3.1"
+version = "0.4.0"
 description = "Traceable experiment cases and bounded scientific utilities for microgravity combustion research"
 readme = "README.md"
 license = "MIT"

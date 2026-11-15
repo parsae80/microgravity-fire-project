@@ -378,24 +378,26 @@
     "type": "function",
     "function": {
       "name": "assess_model_applicability",
-      "description": "MANDATORY GATE before any FUTURE prediction. Checks a COMPLETE, source-tagged ExperimentCase against an EXACT registered model_id. Returns research_only or blocked, missing inputs, domain mismatches, excluded physics, confidence and uncertainty caveats. Research_only is available ONLY for mathematical constant-K d2 arithmetic; NEVER an empirical flame prediction or safety approval. Do not fabricate missing measurements or guess model IDs.",
+      "description": "Check an exact registered model against a COMPLETE ExperimentCase. For the constant-K d² baseline, research_only permits separate idealized arithmetic only when K and all source conditions match. For runnable nonpredictive diagnostic/evidence tools, defer_to_tool means run that tool's independent input/evidence checks (NOT permission for flame prediction). blocked prohibits that model. A successful tool envelope means the assessment ran, not that it passed.",
       "parameters": {
         "type": "object",
         "properties": {
           "case": {
             "type": "object",
-            "description": "Complete strict ExperimentCase; see schemas/experiment_case.schema.json; no fabricated missing fields or placeholder NASA data."
+            "description": "Complete ExperimentCase from schemas/experiment_case.schema.json. Each d2_coefficient measurement needs coefficient_conditions documenting matching measured conditions; unknown fields block. Do not infer condition metadata from the requested case or fabricate NASA evidence. Coefficient gas_composition_location should also match."
           },
           "model_id": {
             "type": "string",
             "enum": [
+              "coefficient_transfer_assessment",
               "cool_flame_regime_flag",
               "droplet_history_predictor",
               "idealized_constant_K_d2_law",
               "low_speed_flame_regime",
               "radiative_extinction_risk",
               "solid_fuel_spread_tendency",
-              "spacecraft_fire_risk"
+              "spacecraft_fire_risk",
+              "transport_dimensionless_diagnostics"
             ],
             "description": "Exact registered ID; discover using list_prediction_models. Never infer synonyms."
           }
@@ -404,6 +406,668 @@
           "case",
           "model_id"
         ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "calculate_transport_screening",
+      "description": "Compute magnitude-based Gr, Re, Ri from explicitly supplied SI properties and conditions. No NASA data required; no flame-regime label or critical threshold. At U=0 Ri is undefined; missing U returns partial Gr. Use for transport diagnostics, NOT extinguisher or safety predictions.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "characteristic_length_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Positive characteristic length, meters; state meaning in characteristic_length_basis."
+              },
+              "acceleration_m_s2": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Nonnegative magnitude of acceleration, m/s²; state residual/surface basis."
+              },
+              "temperature_difference_K": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Magnitude of temperature contrast in K. Does not infer flame temperature."
+              },
+              "thermal_expansion_per_K": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Positive gas thermal expansion coefficient, inverse K, valid at chosen state."
+              },
+              "kinematic_viscosity_m2_s": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Positive kinematic viscosity of gas, m²/s."
+              },
+              "flow_speed_m_s": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Nonnegative gas speed in sample-relative or declared frame, m/s. Missing -> partial Gr only; zero -> Ri undefined."
+              },
+              "property_source_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Source/reference ID for gas properties, not invented by LLM."
+              },
+              "characteristic_length_basis": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Meaning of length, e.g. initial droplet diameter."
+              },
+              "temperature_difference_basis": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Two temperatures/locations defining |delta T|."
+              },
+              "acceleration_basis": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Residual/surface acceleration definition."
+              },
+              "flow_reference_frame": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Reference for U, e.g. sample-relative; needed when U reported."
+              }
+            },
+            "additionalProperties": false,
+            "description": "TransportInputs. Missing fields return insufficient_inputs; do not infer physical properties."
+          }
+        },
+        "required": [
+          "inputs"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "flag_possible_cool_flame_regime",
+      "description": "Match cool-flame OBSERVATIONS from the backend-loaded, reviewed experimental evidence catalog. Not a probabilistic cool-flame prediction. Requires complete SI condition record; absent labels only count if explicit detection method. Returns insufficient_evidence with empty/unmatched data. Evidence cannot be injected by the LLM.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "object",
+            "properties": {
+              "fuel_identifier": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Stable fuel identifier; avoid guessing chemical identity."
+              },
+              "initial_diameter_m": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Initial droplet diameter m; positive."
+              },
+              "pressure_pa": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Ambient absolute pressure Pa."
+              },
+              "temperature_k": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Ambient temperature K."
+              },
+              "gas_mole_fractions": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "description": "Complete gas mole-fraction mixture, explicitly include O2; sum to 1."
+              },
+              "support": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "free",
+                  "tethered",
+                  null
+                ]
+              },
+              "flow_speed_m_s": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Measured sample/frame speed in m/s, nonnegative."
+              },
+              "flow_direction": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "quiescent",
+                  "toward_sample",
+                  "away_from_sample",
+                  "crossflow",
+                  null
+                ]
+              },
+              "gravity_m_s2": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Acceleration magnitude m/s²."
+              },
+              "gravity_basis": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "effective_residual",
+                  "surface_acceleration",
+                  null
+                ]
+              },
+              "fuel_phase": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "liquid",
+                  null
+                ],
+                "description": "Liquid fuel only."
+              },
+              "geometry_kind": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "single_droplet",
+                  null
+                ],
+                "description": "Single droplet only."
+              },
+              "fuel_composition_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "single_component",
+                  "mixture",
+                  null
+                ]
+              },
+              "gas_composition_location": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Location of reported bulk mixture (must match reviewed record)."
+              },
+              "flow_reference_frame": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Reported flow reference frame, e.g. sample-relative."
+              },
+              "pressure_reference": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "absolute",
+                  null
+                ],
+                "description": "Absolute pressure reference; gauge is never accepted."
+              }
+            },
+            "additionalProperties": false,
+            "description": "SI condition record. Missing fields are permitted for diagnosis, but block matching."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "assess_coefficient_transfer",
+      "description": "Assess d²-coefficient reuse. Exact matching conditions permit arithmetic only. Nonidentical source/target need a backend-reviewed, independently held-out coefficient-transfer window containing both. No default tolerances, no new K fitted, no flame or extinction prediction. LLM cannot submit windows.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "fuel_identifier": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Stable fuel identifier; avoid guessing chemical identity."
+                  },
+                  "initial_diameter_m": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Initial droplet diameter m; positive."
+                  },
+                  "pressure_pa": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Ambient absolute pressure Pa."
+                  },
+                  "temperature_k": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Ambient temperature K."
+                  },
+                  "gas_mole_fractions": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": {
+                      "type": "number"
+                    },
+                    "description": "Complete gas mole-fraction mixture, explicitly include O2; sum to 1."
+                  },
+                  "support": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "free",
+                      "tethered",
+                      null
+                    ]
+                  },
+                  "flow_speed_m_s": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Measured sample/frame speed in m/s, nonnegative."
+                  },
+                  "flow_direction": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "quiescent",
+                      "toward_sample",
+                      "away_from_sample",
+                      "crossflow",
+                      null
+                    ]
+                  },
+                  "gravity_m_s2": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Acceleration magnitude m/s²."
+                  },
+                  "gravity_basis": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "effective_residual",
+                      "surface_acceleration",
+                      null
+                    ]
+                  },
+                  "burning_regime": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "hot_flame",
+                      "cool_flame",
+                      "evaporation_only",
+                      null
+                    ]
+                  },
+                  "fuel_composition_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "single_component",
+                      "mixture",
+                      null
+                    ]
+                  },
+                  "fit_excludes_initial_transient": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "fuel_phase": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "liquid",
+                      null
+                    ],
+                    "description": "Liquid fuel only."
+                  },
+                  "geometry_kind": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "single_droplet",
+                      null
+                    ],
+                    "description": "Single droplet only."
+                  },
+                  "gas_composition_location": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Location of reported bulk mixture (must match reviewed record)."
+                  },
+                  "flow_reference_frame": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Reported flow reference frame, e.g. sample-relative."
+                  },
+                  "pressure_reference": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "absolute",
+                      null
+                    ],
+                    "description": "Absolute pressure reference; gauge is never accepted."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Complete SI droplet setup with known burning regime and fit interval; no missing fields allowed for transfer."
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "fuel_identifier": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Stable fuel identifier; avoid guessing chemical identity."
+                  },
+                  "initial_diameter_m": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Initial droplet diameter m; positive."
+                  },
+                  "pressure_pa": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Ambient absolute pressure Pa."
+                  },
+                  "temperature_k": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Ambient temperature K."
+                  },
+                  "gas_mole_fractions": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": {
+                      "type": "number"
+                    },
+                    "description": "Complete gas mole-fraction mixture, explicitly include O2; sum to 1."
+                  },
+                  "support": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "free",
+                      "tethered",
+                      null
+                    ]
+                  },
+                  "flow_speed_m_s": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Measured sample/frame speed in m/s, nonnegative."
+                  },
+                  "flow_direction": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "quiescent",
+                      "toward_sample",
+                      "away_from_sample",
+                      "crossflow",
+                      null
+                    ]
+                  },
+                  "gravity_m_s2": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Acceleration magnitude m/s²."
+                  },
+                  "gravity_basis": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "effective_residual",
+                      "surface_acceleration",
+                      null
+                    ]
+                  },
+                  "burning_regime": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "hot_flame",
+                      "cool_flame",
+                      "evaporation_only",
+                      null
+                    ]
+                  },
+                  "fuel_composition_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "single_component",
+                      "mixture",
+                      null
+                    ]
+                  },
+                  "fit_excludes_initial_transient": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "fuel_phase": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "liquid",
+                      null
+                    ],
+                    "description": "Liquid fuel only."
+                  },
+                  "geometry_kind": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "single_droplet",
+                      null
+                    ],
+                    "description": "Single droplet only."
+                  },
+                  "gas_composition_location": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Location of reported bulk mixture (must match reviewed record)."
+                  },
+                  "flow_reference_frame": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Reported flow reference frame, e.g. sample-relative."
+                  },
+                  "pressure_reference": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "absolute",
+                      null
+                    ],
+                    "description": "Absolute pressure reference; gauge is never accepted."
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Complete SI droplet setup with known burning regime and fit interval; no missing fields allowed for transfer."
+              },
+              "coefficient_m2_s": {
+                "type": "number",
+                "description": "Positive measured d² coefficient in m²/s; not invented."
+              },
+              "coefficient_source_id": {
+                "type": "string",
+                "description": "Nonblank source ID for K."
+              },
+              "source_run_id": {
+                "type": "string",
+                "description": "Run used to measure K; must not be a validation holdout."
+              }
+            },
+            "required": [
+              "source",
+              "target",
+              "coefficient_m2_s",
+              "coefficient_source_id",
+              "source_run_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_prediction_evidence_status",
+      "description": "Check which curated prediction-evidence bundle is loaded in the server (bundle ID, dataset IDs, observation/window counts). Empty is normal. Does not certify validation. No arguments.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
         "additionalProperties": false
       }
     }

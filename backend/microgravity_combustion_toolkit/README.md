@@ -1,17 +1,21 @@
-# Microgravity Combustion Scientific Tools (prediction gate phase 1, v0.3.1)
+# Microgravity Combustion Scientific Tools (v0.4.0)
 
-This package is a **software-tested mathematical-input and traceable experimental-case layer**, **not** a microgravity fire simulator, combustion-safety certification system, or experimental prediction engine. Success means the requested arithmetic passed validation, not that a flame will ignite, survive or extinguish. v0.3.0 added immutable cases, SI views, source-linked observations and basic case screening. v0.3.1 adds an explicit model/validation catalog, a stricter prediction-phase gate, and an orchestrator-facing result schema. **It still does not predict fire.**
+This package is a **software-tested mathematical-input and traceable experimental-case layer**, **not** a microgravity fire simulator, combustion-safety certification system, or experimental prediction engine. Success means the requested arithmetic passed validation, not that a flame will ignite, survive or extinguish. v0.3.0 added immutable cases, SI views, source-linked observations and basic case screening. v0.3.1 added the model catalog and gate; v0.3.2 strengthened coefficient matching, and v0.4.0 adds independent diagnostic/evidence tools with reviewed-dataset integration. **It still does not predict fire.**
 
-## Prediction Phase 1 gatekeeping (v0.3.1)
+## Prediction research utilities (v0.4.0)
 
-The new `scientific_tools/prediction/` package supplies a **read-only model catalog**, a **validation evidence registry**, a **fail-closed applicability gate**, and a **typed future prediction result contract**. It does **not** ship a validated flame predictor. The legacy eight mathematical utilities and the original experiment-case inspector remain callable. There are now **11 LLM tools** in `TOOL_DEFINITIONS.json`.
+The toolkit now includes **Gr/Re/Ri diagnostics**, **cool-flame evidence matching**, and **coefficient-transfer screening**. These are research calculations and assessments, not validated flame or fire-risk predictions. Tool inputs are independently checked; if data are missing or no reviewed matching observations are loaded, tools return a structured refusal instead of guessing.
 
-- Discover model IDs with `execute_tool("list_prediction_models", {})`.
-- Assess an entire source-linked `ExperimentCase` with `execute_tool("assess_model_applicability", {"case": case, "model_id": "idealized_constant_K_d2_law"})`.
-- Read `applicability.decision`: `research_only` (constant-K arithmetic eligibility only) or `blocked` (do not predict). Both mean `prediction_available=false`.
-- Read [`scientific_tools/prediction/README.md`](scientific_tools/prediction/README.md) for complete usage instructions, new model IDs, scientific limitations, units, and the required orchestration workflow.
+Start with [the concise prediction README](scientific_tools/prediction/README.md), [the orchestrator tool guide](README_FOR_ORCHESTRATOR.md), and [the evidence schema](schemas/prediction_evidence_bundle.schema.json). The current ZIP includes a dataset integration interface, **not an imported real NASA dataset**.
 
-**Caution:** `scientific_tools.assess_model_applicability(case, legacy_target)` and `scientific_tools.prediction.assess_model_applicability(case, model_id)` are intentionally separate interfaces. The former is preserved for backward compatibility.
+
+## Model gate and independent tool checks
+
+The `prediction/` package includes a model registry, validation-record inventory, and a full-case applicability gate. The constant-K droplet baseline retains conservative condition matching and `research_only` eligibility. Nonpredictive calculators and evidence tools now use their **own input and scientific checks**: the full-case gate responds with `defer_to_tool` rather than silently blocking them. Unimplemented predictive models still return `blocked`. No model has been promoted to independently validated flame prediction.
+
+There are **15 LLM-callable tools**. See the [prediction README](scientific_tools/prediction/README.md) for routing, examples, and input requirements. The original eight scientific utility functions and legacy `inspect_experiment_case` are preserved.
+
+**Compatibility:** `scientific_tools.assess_model_applicability(case, legacy_target)` and `scientific_tools.prediction.assess_model_applicability(case, model_id)` use different target names. The case schema remains backward-readable; older coefficient records without `gas_composition_location` are still parseable but fail the stricter d² reference-matching check.
 
 ## LLM orchestrator integration
 

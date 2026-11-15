@@ -27,7 +27,7 @@ def assess_raw(data, model="idealized_constant_K_d2_law"):
 
 def test_registry_is_stable_explicit_and_no_model_predicts():
     models = list_models()
-    assert len(models) == 7
+    assert len(models) == 9
     assert len({m.model_id for m in models}) == len(models)
     assert all(m.validation_status == "not_validated_for_prediction" for m in models)
     assert all(not m.safety_critical_approved for m in models)
@@ -69,7 +69,7 @@ def test_valid_synthetic_fixture_is_only_research_arithmetic():
 
 @pytest.mark.parametrize("model_id", [
     "droplet_history_predictor", "radiative_extinction_risk",
-    "cool_flame_regime_flag", "low_speed_flame_regime",
+    "low_speed_flame_regime",
     "solid_fuel_spread_tendency", "spacecraft_fire_risk",
 ])
 def test_all_unimplemented_targets_block(model_id):
@@ -173,7 +173,7 @@ def test_json_contract_rejects_fake_validation_and_nan():
 
 def test_llm_tool_calls_gate_and_do_not_execute_a_predictor():
     o = execute_tool("list_prediction_models", {})
-    assert o["status"] == "success" and len(o["models"]) == 7
+    assert o["status"] == "success" and len(o["models"]) == 9
     assert all(not m["safety_critical_approved"] for m in o["models"])
     o = execute_tool("assess_model_applicability", {
         "case": FIXTURE, "model_id": "idealized_constant_K_d2_law",

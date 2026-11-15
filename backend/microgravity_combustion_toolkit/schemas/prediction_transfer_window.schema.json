@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "BoundedRange": {
+      "additionalProperties": false,
+      "properties": {
+        "low": {
+          "title": "Low",
+          "type": "number"
+        },
+        "high": {
+          "title": "High",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ],
+      "title": "BoundedRange",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Human-reviewed, run-held-out evidence; ingested by application, never LLM.\n\nA declaration can be structurally reviewed, but the library cannot itself\nauthenticate dataset/run provenance or reproduce the reported benchmark.",
+  "properties": {
+    "window_id": {
+      "minLength": 1,
+      "title": "Window Id",
+      "type": "string"
+    },
+    "model_version": {
+      "minLength": 1,
+      "title": "Model Version",
+      "type": "string"
+    },
+    "fuel_identifier": {
+      "minLength": 1,
+      "title": "Fuel Identifier",
+      "type": "string"
+    },
+    "gas_composition_location": {
+      "minLength": 1,
+      "title": "Gas Composition Location",
+      "type": "string"
+    },
+    "flow_reference_frame": {
+      "minLength": 1,
+      "title": "Flow Reference Frame",
+      "type": "string"
+    },
+    "fuel_composition_type": {
+      "const": "single_component",
+      "title": "Fuel Composition Type",
+      "type": "string"
+    },
+    "burning_regime": {
+      "const": "hot_flame",
+      "title": "Burning Regime",
+      "type": "string"
+    },
+    "support": {
+      "enum": [
+        "free",
+        "tethered"
+      ],
+      "title": "Support",
+      "type": "string"
+    },
+    "flow_direction": {
+      "enum": [
+        "quiescent",
+        "toward_sample",
+        "away_from_sample",
+        "crossflow"
+      ],
+      "title": "Flow Direction",
+      "type": "string"
+    },
+    "gravity_basis": {
+      "enum": [
+        "effective_residual",
+        "surface_acceleration"
+      ],
+      "title": "Gravity Basis",
+      "type": "string"
+    },
+    "gas_species": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Gas Species",
+      "type": "array"
+    },
+    "gas_fraction_ranges": {
+      "additionalProperties": {
+        "$ref": "#/$defs/BoundedRange"
+      },
+      "title": "Gas Fraction Ranges",
+      "type": "object"
+    },
+    "numeric_ranges": {
+      "additionalProperties": {
+        "$ref": "#/$defs/BoundedRange"
+      },
+      "title": "Numeric Ranges",
+      "type": "object"
+    },
+    "dataset_ids": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Dataset Ids",
+      "type": "array"
+    },
+    "calibration_run_ids": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Calibration Run Ids",
+      "type": "array"
+    },
+    "holdout_run_ids": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 2,
+      "title": "Holdout Run Ids",
+      "type": "array"
+    },
+    "observed_max_relative_error": {
+      "title": "Observed Max Relative Error",
+      "type": "number"
+    },
+    "accepted_max_relative_error": {
+      "title": "Accepted Max Relative Error",
+      "type": "number"
+    },
+    "reviewed_by": {
+      "minLength": 1,
+      "title": "Reviewed By",
+      "type": "string"
+    },
+    "review_reference": {
+      "minLength": 1,
+      "title": "Review Reference",
+      "type": "string"
+    }
+  },
+  "required": [
+    "window_id",
+    "model_version",
+    "fuel_identifier",
+    "gas_composition_location",
+    "flow_reference_frame",
+    "fuel_composition_type",
+    "burning_regime",
+    "support",
+    "flow_direction",
+    "gravity_basis",
+    "gas_species",
+    "gas_fraction_ranges",
+    "numeric_ranges",
+    "dataset_ids",
+    "calibration_run_ids",
+    "holdout_run_ids",
+    "observed_max_relative_error",
+    "accepted_max_relative_error",
+    "reviewed_by",
+    "review_reference"
+  ],
+  "title": "ValidatedTransferWindow",
+  "type": "object"
+}

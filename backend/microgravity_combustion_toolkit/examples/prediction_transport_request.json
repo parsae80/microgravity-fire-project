@@ -1,0 +1,18 @@
+{
+  "name": "calculate_transport_screening",
+  "arguments": {
+    "inputs": {
+      "characteristic_length_m": 0.001,
+      "acceleration_m_s2": 0.0001,
+      "temperature_difference_K": 120,
+      "thermal_expansion_per_K": 0.003,
+      "kinematic_viscosity_m2_s": 1.8e-05,
+      "flow_speed_m_s": 0.004,
+      "property_source_id": "SYNTHETIC-PROPERTIES",
+      "characteristic_length_basis": "initial droplet diameter",
+      "temperature_difference_basis": "illustrative hot gas minus chamber reference",
+      "acceleration_basis": "effective residual sample frame",
+      "flow_reference_frame": "sample-relative"
+    }
+  }
+}
