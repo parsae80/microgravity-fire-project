@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { AgentResponse, Habitat, Inputs, ModelFamily, SafetyFunction, ScoreKey, Weights } from '@/lib/types'
 import { psiToKpa } from '@/lib/units'
 
-export type Tab = 'explore' | 'envelope' | 'sandbox' | 'telemetry' | 'visualizer' | 'models'
+export type Tab = 'evidence' | 'ranking' | 'scenario' | 'data' | 'methods'
 export type GravityView = 'micro' | 'moon' | 'mars' | 'earth'
 export type Audience = 'engineer' | 'student'
 
@@ -41,6 +41,8 @@ export const DEFAULT_INPUTS: Record<ModelFamily, Inputs> = {
 
 interface AppState {
   tab: Tab
+  evidenceQuery: string
+  setEvidenceQuery: (query: string) => void
   setTab: (tab: Tab) => void
   habitats: Habitat[]
   setHabitats: (habitats: Habitat[]) => void
@@ -72,8 +74,10 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set) => ({
-  tab: 'explore',
+  tab: 'evidence',
   setTab: (tab) => set({ tab }),
+  evidenceQuery: '',
+  setEvidenceQuery: (evidenceQuery) => set({ evidenceQuery }),
 
   habitats: [],
   setHabitats: (habitats) => set({ habitats }),
