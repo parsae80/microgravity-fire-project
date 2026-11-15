@@ -1,1 +1,1 @@
-RETRIEVAL_GUIDANCE = "Use document search for sourced claims. Preserve source identifiers and section references; report when no matching source is available."
+RETRIEVAL_GUIDANCE = "Use document search for sourced claims. Report when no matching source is available. Cite only the source file each fact comes from, using its exact source_id (a file name) in square brackets, for example [flammability-of-materials-on-the-moon-fm2.md]. Do not cite sections, pages, or quoted passages."
