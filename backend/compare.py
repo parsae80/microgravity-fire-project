@@ -53,6 +53,16 @@ def compare_tests(ref_a: str, ref_b: str) -> dict:
         return {"status": "confounded", "differing": ["hardware"], "rows": rows,
                 "message": "Tests ran on different hardware, so differences cannot be attributed to one variable."}
 
+    # A 'controlled' comparison requires the essential initial conditions to be
+    # known for BOTH records, not simply equally missing.
+    essential = ['fuel_name','oxygen_location','x_o2','pressure_kpa','gravity_g']
+    if ra['family'] == 'droplet': essential.append('d0_mm')
+    elif ra['family'] in ('flow_duct','gaseous'): essential.append('flow_cm_s')
+    elif ra['family']=='spacecraft_scale': essential.append('thickness_mm')
+    unknown = [c for c in essential if pd.isna(ra[c]) or pd.isna(rb[c])]
+    if unknown:
+        return {'status':'confounded','differing':unknown,'rows':rows,
+                'message':'Insufficient initial-condition metadata for a controlled comparison: '+', '.join(unknown)+'.'}
     differing = [c for c in (*CATEGORICAL, *NUMERIC) if _differs(ra[c], rb[c], c)]
     if not differing:
         return {"status": "replicates", "differing": [], "rows": rows,
