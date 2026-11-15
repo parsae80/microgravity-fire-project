@@ -44,6 +44,219 @@
       "title": "Atmosphere",
       "type": "object"
     },
+    "CoefficientConditions": {
+      "additionalProperties": false,
+      "description": "Conditions under which a d² coefficient was obtained.\n\nUnknown fields remain None and cause the Phase-1 applicability gate to block.\nStored alongside the measurement, not inferred from the target case.",
+      "properties": {
+        "fuel_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuel Name"
+        },
+        "chemical_identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Chemical Identifier"
+        },
+        "fuel_composition_type": {
+          "default": "not_reported",
+          "enum": [
+            "single_component",
+            "mixture",
+            "not_reported"
+          ],
+          "title": "Fuel Composition Type",
+          "type": "string"
+        },
+        "initial_diameter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "support": {
+          "default": "not_reported",
+          "enum": [
+            "free",
+            "tethered",
+            "mounted",
+            "not_reported"
+          ],
+          "title": "Support",
+          "type": "string"
+        },
+        "pressure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pressure_reference": {
+          "default": "not_reported",
+          "enum": [
+            "absolute",
+            "gauge",
+            "not_reported"
+          ],
+          "title": "Pressure Reference",
+          "type": "string"
+        },
+        "temperature": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "species_mole_fractions": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/SpeciesFraction"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Species Mole Fractions"
+        },
+        "gas_composition_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gas Composition Location"
+        },
+        "flow_speed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "flow_reference_frame": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flow Reference Frame"
+        },
+        "flow_direction": {
+          "default": "unknown",
+          "enum": [
+            "quiescent",
+            "toward_sample",
+            "away_from_sample",
+            "crossflow",
+            "unknown"
+          ],
+          "title": "Flow Direction",
+          "type": "string"
+        },
+        "effective_acceleration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "gravity_measurement_basis": {
+          "default": "not_reported",
+          "enum": [
+            "effective_residual",
+            "surface_acceleration",
+            "not_reported"
+          ],
+          "title": "Gravity Measurement Basis",
+          "type": "string"
+        },
+        "burning_regime": {
+          "default": "not_reported",
+          "enum": [
+            "hot_flame",
+            "cool_flame",
+            "evaporation_only",
+            "not_reported"
+          ],
+          "title": "Burning Regime",
+          "type": "string"
+        },
+        "fit_excludes_initial_transient": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fit Excludes Initial Transient"
+        },
+        "sooting_observation": {
+          "default": "unknown",
+          "enum": [
+            "present",
+            "absent",
+            "unknown",
+            "not_observed"
+          ],
+          "title": "Sooting Observation",
+          "type": "string"
+        }
+      },
+      "title": "CoefficientConditions",
+      "type": "object"
+    },
     "ExperimentRun": {
       "additionalProperties": false,
       "properties": {
@@ -191,6 +404,16 @@
           ],
           "default": null,
           "title": "Material Class"
+        },
+        "composition_type": {
+          "default": "not_reported",
+          "enum": [
+            "single_component",
+            "mixture",
+            "not_reported"
+          ],
+          "title": "Composition Type",
+          "type": "string"
         }
       },
       "required": [
@@ -386,6 +609,17 @@
           ],
           "default": null,
           "title": "Sensor"
+        },
+        "coefficient_conditions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoefficientConditions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -539,7 +773,7 @@
     },
     "SpeciesFraction": {
       "additionalProperties": false,
-      "description": "One gas constituent, immutable and with an explicit mole basis.",
+      "description": "One gas constituent, on a mole-fraction basis.",
       "properties": {
         "species": {
           "minLength": 1,

@@ -14,7 +14,7 @@ SAFETY_NOTICE = "Do not use for safety-critical decisions."
 
 
 class ApplicabilityAssessment(BaseModel):
-    """Gate result: research-only d² arithmetic or a fail-closed refusal."""
+    """Gate result: bounded arithmetic, tool-specific assessment, or a refusal."""
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
 
     case_id: str = Field(min_length=1)
@@ -22,10 +22,10 @@ class ApplicabilityAssessment(BaseModel):
     case_origin: Literal["synthetic", "experimental"]
     model_id: str = Field(min_length=1)
     model_version: str = Field(min_length=1)
-    decision: Literal["research_only", "blocked"]
+    decision: Literal["research_only", "defer_to_tool", "blocked"]
     prediction_available: Literal[False] = False
     baseline_arithmetic_eligible: bool = False
-    implementation_status: Literal["math_only", "not_implemented"]
+    implementation_status: Literal["math_only", "diagnostic_only", "evidence_only", "not_implemented", "validated"]
     validation_status: Literal["not_validated_for_prediction"] = "not_validated_for_prediction"
     domain_of_validity: str = Field(min_length=1)
     validation_evidence_status: Literal["no_independent_validation"] = "no_independent_validation"
@@ -48,6 +48,10 @@ class ApplicabilityAssessment(BaseModel):
             or self.missing_inputs or self.out_of_domain
         ):
             raise ValueError("research_only requires an eligible, implemented mathematical baseline.")
+        if self.decision == "defer_to_tool" and (
+            self.baseline_arithmetic_eligible or self.implementation_status not in ("diagnostic_only", "evidence_only")
+        ):
+            raise ValueError("Defer-to-tool only applies to nonpredictive tools with their own input checks.")
         if self.decision == "blocked" and self.baseline_arithmetic_eligible:
             raise ValueError("Blocked models cannot be eligible for arithmetic.")
         return self

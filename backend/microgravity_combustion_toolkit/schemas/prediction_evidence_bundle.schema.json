@@ -1,0 +1,529 @@
+{
+  "$defs": {
+    "BoundedRange": {
+      "additionalProperties": false,
+      "properties": {
+        "low": {
+          "title": "Low",
+          "type": "number"
+        },
+        "high": {
+          "title": "High",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ],
+      "title": "BoundedRange",
+      "type": "object"
+    },
+    "CoolFlameConditions": {
+      "additionalProperties": false,
+      "description": "All physical values are SI; missing values are explicitly unknown.",
+      "properties": {
+        "fuel_identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuel Identifier"
+        },
+        "fuel_phase": {
+          "anyOf": [
+            {
+              "const": "liquid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuel Phase"
+        },
+        "geometry_kind": {
+          "anyOf": [
+            {
+              "const": "single_droplet",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Geometry Kind"
+        },
+        "fuel_composition_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "single_component",
+                "mixture"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuel Composition Type"
+        },
+        "gas_composition_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gas Composition Location"
+        },
+        "flow_reference_frame": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flow Reference Frame"
+        },
+        "initial_diameter_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initial Diameter M"
+        },
+        "pressure_pa": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pressure Pa"
+        },
+        "pressure_reference": {
+          "anyOf": [
+            {
+              "const": "absolute",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pressure Reference"
+        },
+        "temperature_k": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Temperature K"
+        },
+        "gas_mole_fractions": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gas Mole Fractions"
+        },
+        "support": {
+          "anyOf": [
+            {
+              "enum": [
+                "free",
+                "tethered"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Support"
+        },
+        "flow_speed_m_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flow Speed M S"
+        },
+        "flow_direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "quiescent",
+                "toward_sample",
+                "away_from_sample",
+                "crossflow"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flow Direction"
+        },
+        "gravity_m_s2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gravity M S2"
+        },
+        "gravity_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "effective_residual",
+                "surface_acceleration"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gravity Basis"
+        }
+      },
+      "title": "CoolFlameConditions",
+      "type": "object"
+    },
+    "CoolFlameObservation": {
+      "additionalProperties": false,
+      "description": "One labeled experiment. 'absent' requires an explicit detection method.",
+      "properties": {
+        "source_id": {
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "run_id": {
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "experimental",
+            "synthetic"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "review_status": {
+          "enum": [
+            "reviewed",
+            "unreviewed"
+          ],
+          "title": "Review Status",
+          "type": "string"
+        },
+        "conditions": {
+          "$ref": "#/$defs/CoolFlameConditions"
+        },
+        "cool_flame_state": {
+          "enum": [
+            "present",
+            "absent",
+            "unknown",
+            "not_observed"
+          ],
+          "title": "Cool Flame State",
+          "type": "string"
+        },
+        "observation_method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observation Method"
+        },
+        "source_locator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Locator"
+        }
+      },
+      "required": [
+        "source_id",
+        "run_id",
+        "origin",
+        "review_status",
+        "conditions",
+        "cool_flame_state"
+      ],
+      "title": "CoolFlameObservation",
+      "type": "object"
+    },
+    "ValidatedTransferWindow": {
+      "additionalProperties": false,
+      "description": "Human-reviewed, run-held-out evidence; ingested by application, never LLM.\n\nA declaration can be structurally reviewed, but the library cannot itself\nauthenticate dataset/run provenance or reproduce the reported benchmark.",
+      "properties": {
+        "window_id": {
+          "minLength": 1,
+          "title": "Window Id",
+          "type": "string"
+        },
+        "model_version": {
+          "minLength": 1,
+          "title": "Model Version",
+          "type": "string"
+        },
+        "fuel_identifier": {
+          "minLength": 1,
+          "title": "Fuel Identifier",
+          "type": "string"
+        },
+        "gas_composition_location": {
+          "minLength": 1,
+          "title": "Gas Composition Location",
+          "type": "string"
+        },
+        "flow_reference_frame": {
+          "minLength": 1,
+          "title": "Flow Reference Frame",
+          "type": "string"
+        },
+        "fuel_composition_type": {
+          "const": "single_component",
+          "title": "Fuel Composition Type",
+          "type": "string"
+        },
+        "burning_regime": {
+          "const": "hot_flame",
+          "title": "Burning Regime",
+          "type": "string"
+        },
+        "support": {
+          "enum": [
+            "free",
+            "tethered"
+          ],
+          "title": "Support",
+          "type": "string"
+        },
+        "flow_direction": {
+          "enum": [
+            "quiescent",
+            "toward_sample",
+            "away_from_sample",
+            "crossflow"
+          ],
+          "title": "Flow Direction",
+          "type": "string"
+        },
+        "gravity_basis": {
+          "enum": [
+            "effective_residual",
+            "surface_acceleration"
+          ],
+          "title": "Gravity Basis",
+          "type": "string"
+        },
+        "gas_species": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gas Species",
+          "type": "array"
+        },
+        "gas_fraction_ranges": {
+          "additionalProperties": {
+            "$ref": "#/$defs/BoundedRange"
+          },
+          "title": "Gas Fraction Ranges",
+          "type": "object"
+        },
+        "numeric_ranges": {
+          "additionalProperties": {
+            "$ref": "#/$defs/BoundedRange"
+          },
+          "title": "Numeric Ranges",
+          "type": "object"
+        },
+        "dataset_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Dataset Ids",
+          "type": "array"
+        },
+        "calibration_run_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Calibration Run Ids",
+          "type": "array"
+        },
+        "holdout_run_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "title": "Holdout Run Ids",
+          "type": "array"
+        },
+        "observed_max_relative_error": {
+          "title": "Observed Max Relative Error",
+          "type": "number"
+        },
+        "accepted_max_relative_error": {
+          "title": "Accepted Max Relative Error",
+          "type": "number"
+        },
+        "reviewed_by": {
+          "minLength": 1,
+          "title": "Reviewed By",
+          "type": "string"
+        },
+        "review_reference": {
+          "minLength": 1,
+          "title": "Review Reference",
+          "type": "string"
+        }
+      },
+      "required": [
+        "window_id",
+        "model_version",
+        "fuel_identifier",
+        "gas_composition_location",
+        "flow_reference_frame",
+        "fuel_composition_type",
+        "burning_regime",
+        "support",
+        "flow_direction",
+        "gravity_basis",
+        "gas_species",
+        "gas_fraction_ranges",
+        "numeric_ranges",
+        "dataset_ids",
+        "calibration_run_ids",
+        "holdout_run_ids",
+        "observed_max_relative_error",
+        "accepted_max_relative_error",
+        "reviewed_by",
+        "review_reference"
+      ],
+      "title": "ValidatedTransferWindow",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "bundle_id": {
+      "minLength": 1,
+      "title": "Bundle Id",
+      "type": "string"
+    },
+    "bundle_version": {
+      "minLength": 1,
+      "title": "Bundle Version",
+      "type": "string"
+    },
+    "source_dataset_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Source Dataset Ids",
+      "type": "array"
+    },
+    "observations": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CoolFlameObservation"
+      },
+      "title": "Observations",
+      "type": "array"
+    },
+    "transfer_windows": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ValidatedTransferWindow"
+      },
+      "title": "Transfer Windows",
+      "type": "array"
+    },
+    "mapping_notes": {
+      "minLength": 1,
+      "title": "Mapping Notes",
+      "type": "string"
+    }
+  },
+  "required": [
+    "bundle_id",
+    "bundle_version",
+    "mapping_notes"
+  ],
+  "title": "EvidenceBundle",
+  "type": "object"
+}

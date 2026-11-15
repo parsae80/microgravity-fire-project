@@ -17,8 +17,8 @@ class ModelSpecification(BaseModel):
     model_version: str = Field(min_length=1)
     display_name: str = Field(min_length=1)
     target_observable: str = Field(min_length=1)
-    model_kind: Literal["mathematical_baseline", "future_research_model"]
-    implementation_status: Literal["math_only", "not_implemented"]
+    model_kind: Literal["mathematical_baseline", "research_diagnostic", "evidence_assessment", "future_research_model"]
+    implementation_status: Literal["math_only", "diagnostic_only", "evidence_only", "not_implemented", "validated"]
     validation_status: Literal["not_validated_for_prediction"] = "not_validated_for_prediction"
     validated_dataset_ids: tuple[str, ...] = ()
     independent_holdout_by_run: bool = False
@@ -31,24 +31,32 @@ class ModelSpecification(BaseModel):
 
 _REGISTRY = (
     ModelSpecification(
-        model_id="idealized_constant_K_d2_law", model_version="0.1.0",
+        model_id="idealized_constant_K_d2_law", model_version="0.2.0",
         display_name="Constant-K d² mathematical baseline",
         target_observable="idealized_droplet_diameter_vs_time",
         model_kind="mathematical_baseline", implementation_status="math_only",
         domain_description=(
             "Isolated spherical liquid droplet, reported quiescent steady gas, "
             "reported effective residual acceleration no greater than 1e-3 g0 "
-            "(project screening convention only), and an explicitly recorded positive "
-            "condition-specific d² coefficient. Eligibility permits arithmetic only."
+            "(size-blind project screening convention only), plus a positive hot-flame "
+            "d² coefficient with separately documented and matching fuel identity, "
+            "initial diameter, support, pressure, temperature, complete gas mixture, "
+            "flow and gravity conditions. The fitted interval excludes initial heating. "
+            "Eligibility permits arithmetic only, not coefficient transfer or fire prediction."
         ),
         required_inputs=(
             "complete ExperimentCase", "geometry.initial_diameter",
             "flow.speed and flow.direction and flow.time_basis",
             "gravity.effective_acceleration and gravity.measurement_basis",
-            "positive measured d2_coefficient with d2_rate units and source_id",
+            "positive measured d2_coefficient with d2_rate units, valid source_id and "
+            "matching coefficient_conditions",
+            "known single-component fuel and chemical_identifier",
+            "known post-transient hot-flame fitting regime",
         ),
         excluded_or_unresolved_physics=(
             "transient droplet heating", "variable burning/evaporation coefficient",
+            "support-fiber heat conduction", "multicomponent fuel behavior",
+            "soot formation and soot-dependent radiation", "g-jitter and size-dependent buoyancy",
             "forced convection", "radiative extinction", "complex chemistry",
             "cool-flame persistence", "flame extinction and droplet disappearance distinction",
         ),
@@ -73,13 +81,31 @@ _REGISTRY = (
         excluded_or_unresolved_physics=("radiation", "transport", "finite-rate chemistry"),
     ),
     ModelSpecification(
-        model_id="cool_flame_regime_flag", model_version="0.0.0",
-        display_name="Future evidence-grounded cool-flame regime flag",
-        target_observable="possible_cool_flame_regime",
-        model_kind="future_research_model", implementation_status="not_implemented",
-        domain_description="No supported domain has been established.",
-        required_inputs=("fuel-specific phase-resolved observations", "supported regime boundary"),
-        excluded_or_unresolved_physics=("low-temperature chemical kinetics", "phase/state observability"),
+        model_id="cool_flame_regime_flag", model_version="0.4.0",
+        display_name="Observed cool-flame evidence matcher (not a regime predictor)",
+        target_observable="reported_cool_flame_observations_under_matching_conditions",
+        model_kind="evidence_assessment", implementation_status="evidence_only",
+        domain_description="Exact condition matching for source-linked, reviewed experimental observations; no neighborhood or ignition prediction.",
+        required_inputs=("complete CoolFlameConditions", "curated source-linked observations"),
+        excluded_or_unresolved_physics=("low-temperature chemical kinetics", "phase detection limitations", "prediction for untested conditions"),
+    ),
+    ModelSpecification(
+        model_id="transport_dimensionless_diagnostics", model_version="0.4.0",
+        display_name="Grashof/Reynolds/Richardson magnitude diagnostics",
+        target_observable="dimensionless_transport_numbers",
+        model_kind="research_diagnostic", implementation_status="diagnostic_only",
+        domain_description="SI supplied geometry, acceleration, flow and sourced gas properties; Ri requires finite nonzero Re.",
+        required_inputs=("TransportInputs with property source", "characteristic length and temperature-contrast definitions"),
+        excluded_or_unresolved_physics=("unsteady gas flow", "g-jitter", "vector buoyancy and flame structure", "validated Gr/Ri thresholds"),
+    ),
+    ModelSpecification(
+        model_id="coefficient_transfer_assessment", model_version="0.4.0",
+        display_name="Run-held-out coefficient transfer eligibility check",
+        target_observable="supported_coefficient_transfer_window",
+        model_kind="evidence_assessment", implementation_status="evidence_only",
+        domain_description="Identical fully reported conditions or a separately reviewed run-held-out transfer window; no transfer model is fitted.",
+        required_inputs=("source and target TransferConditions", "coefficient provenance", "independent validated window for nonidentical cases"),
+        excluded_or_unresolved_physics=("variable burning coefficient", "extinction", "phase transitions", "unvalidated extrapolation"),
     ),
     ModelSpecification(
         model_id="low_speed_flame_regime", model_version="0.0.0",

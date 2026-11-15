@@ -3,31 +3,39 @@
   "tool": "assess_model_applicability",
   "applicability": {
     "case_id": "SYNTHETIC-DROPLET-001",
-    "case_sha256": "c201c2ca825ae94914e9e84d3f8b7cf0cb2a222ac91cb1e87caf74d74b5696d7",
+    "case_sha256": "6566199898ab79371db617b252faf27389254b83ad73c80eb1cd3f04291fb566",
     "case_origin": "synthetic",
     "model_id": "idealized_constant_K_d2_law",
-    "model_version": "0.1.0",
+    "model_version": "0.2.0",
     "decision": "research_only",
     "prediction_available": false,
     "baseline_arithmetic_eligible": true,
     "implementation_status": "math_only",
     "validation_status": "not_validated_for_prediction",
-    "domain_of_validity": "Isolated spherical liquid droplet, reported quiescent steady gas, reported effective residual acceleration no greater than 1e-3 g0 (project screening convention only), and an explicitly recorded positive condition-specific d\u00b2 coefficient. Eligibility permits arithmetic only.",
+    "domain_of_validity": "Isolated spherical liquid droplet, reported quiescent steady gas, reported effective residual acceleration no greater than 1e-3 g0 (size-blind project screening convention only), plus a positive hot-flame d² coefficient with separately documented and matching fuel identity, initial diameter, support, pressure, temperature, complete gas mixture, flow and gravity conditions. The fitted interval excludes initial heating. Eligibility permits arithmetic only, not coefficient transfer or fire prediction.",
     "validation_evidence_status": "no_independent_validation",
     "validation_dataset_ids": [],
     "independent_holdout_by_run": false,
     "missing_inputs": [],
     "out_of_domain": [],
     "reasoning": [
-      "The d\u00b2 coefficient has no reported uncertainty; uncertainty is not quantified.",
-      "A coefficient appears in a source-linked case record, but this check cannot authenticate the source, its fit quality, or its applicability to these exact conditions.",
-      "Screened for constant-K diameter/time arithmetic only. This does not establish hot-flame extinction, cool-flame absence, or droplet disappearance time.",
-      "The case is synthetic: its values are not NASA experimental evidence.",
-      "A software unit-test pass does not validate physical predictions."
+      "The <=1e-3 g0 screening convention is size-blind. Buoyancy coupling can grow with approximately g*d³; a Grashof limit would need documented gas properties, temperature/density contrast and a validated cutoff. None are supplied here.",
+      "Residual g-jitter is not quantified; possible unsteadiness is excluded.",
+      "A linked source ID identifies the supplied record; it does not authenticate the coefficient or prove independent empirical validation.",
+      "Soot formation is present or not confirmed absent in the coefficient record; its time-dependent radiation/heat-transfer effects are not modeled.",
+      "Reference conditions must match case conditions; only numerical rounding is tolerated. This is a conservative screening rule, not a validated coefficient-transfer range.",
+      "The coefficient uncertainty is not reported; no uncertainty interval is available.",
+      "Only idealized constant-K diameter/time arithmetic is screened, not flame extinction, cool-flame behavior, physical burnout, or spacecraft fire safety.",
+      "Synthetic case: no NASA experimental evidence is implied.",
+      "Passing software tests does not validate microgravity flame physics."
     ],
     "unmodeled_physics": [
       "transient droplet heating",
       "variable burning/evaporation coefficient",
+      "support-fiber heat conduction",
+      "multicomponent fuel behavior",
+      "soot formation and soot-dependent radiation",
+      "g-jitter and size-dependent buoyancy",
       "forced convection",
       "radiative extinction",
       "complex chemistry",
@@ -37,12 +45,12 @@
     "evidence_source_ids": [
       "synthetic-fixture"
     ],
-    "confidence_statement": "No empirical predictive confidence is established. No model has passed independent, run-held-out validation in this release.",
-    "uncertainty_statement": "No predictive error bars or calibrated uncertainty are available. A reported coefficient uncertainty, if present, is not a prediction interval.",
+    "confidence_statement": "Validation status: no_independent_validation. No calibrated predictive confidence is provided by the Phase-1 gate.",
+    "uncertainty_statement": "No calibrated model prediction interval is available; uncertainty in an observed coefficient is not a prediction error interval.",
     "limitations": [
-      "This is an input/domain and implementation-status check, not a scientific prediction.",
-      "No NASA data have been imported or independently checked by this package.",
-      "NASA-STD-6001 Test 1 does not by itself certify microgravity flammability.",
+      "This is an input-domain screening result, not a scientific prediction.",
+      "No independent validation dataset is registered for this model.",
+      "NASA-STD-6001 Test 1 does not alone certify microgravity flammability.",
       "No safety-critical use, certification, or suppression recommendation is supported."
     ],
     "safety_notice": "Do not use for safety-critical decisions."
@@ -51,9 +59,9 @@
     "Do not use for safety-critical decisions."
   ],
   "limitations": [
-    "This is an input/domain and implementation-status check, not a scientific prediction.",
-    "No NASA data have been imported or independently checked by this package.",
-    "NASA-STD-6001 Test 1 does not by itself certify microgravity flammability.",
+    "This is an input-domain screening result, not a scientific prediction.",
+    "No independent validation dataset is registered for this model.",
+    "NASA-STD-6001 Test 1 does not alone certify microgravity flammability.",
     "No safety-critical use, certification, or suppression recommendation is supported."
   ]
 }

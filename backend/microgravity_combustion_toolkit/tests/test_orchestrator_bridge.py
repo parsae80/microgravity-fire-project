@@ -10,12 +10,14 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_manifest_names_are_callable():
     specs = json.loads((ROOT / "TOOL_DEFINITIONS.json").read_text())
     names = {item["function"]["name"] for item in specs}
-    assert len(names) == len(specs) == 11
+    assert len(names) == len(specs) == 15
     assert names == {
         "convert_pressure", "normalize_oxygen", "calculate_partial_o2", "classify_gravity",
         "compare_atmospheres", "calculate_d2_burning_time", "calculate_d2_diameter",
         "validate_conditions", "inspect_experiment_case",
-        "list_prediction_models", "assess_model_applicability"
+        "list_prediction_models", "assess_model_applicability",
+        "calculate_transport_screening", "flag_possible_cool_flame_regime",
+        "assess_coefficient_transfer", "get_prediction_evidence_status"
     }
     for spec in specs:
         assert spec["type"] == "function"

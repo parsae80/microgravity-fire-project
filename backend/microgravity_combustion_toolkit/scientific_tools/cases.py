@@ -7,20 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .quantities import FiniteReal, Quantity, require_dimension
-from .provenance import ExperimentRun, Measurement, Source
-
-
-class SpeciesFraction(BaseModel):
-    """One gas constituent, immutable and with an explicit mole basis."""
-    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
-    species: str = Field(min_length=1)
-    mole_fraction: FiniteReal
-
-    @model_validator(mode="after")
-    def range_check(self) -> "SpeciesFraction":
-        if not 0 <= self.mole_fraction <= 1:
-            raise ValueError("Species mole fraction must be in [0,1].")
-        return self
+from .provenance import ExperimentRun, Measurement, Source, SpeciesFraction
 
 
 class Atmosphere(BaseModel):
@@ -58,6 +45,7 @@ class Fuel(BaseModel):
     phase: Literal["liquid", "solid", "gas"]
     chemical_identifier: str | None = None
     material_class: str | None = None
+    composition_type: Literal["single_component", "mixture", "not_reported"] = "not_reported"
 
 
 class Geometry(BaseModel):

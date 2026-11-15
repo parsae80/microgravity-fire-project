@@ -1,3 +1,20 @@
+## v0.4.0 — prediction-adjacent tools and independent routing
+
+- Standardized outcomes for new scientific tools, keeping old tool contracts compatible.
+- Implemented Gr/Re/Ri diagnostics, conservative cool-flame observation matching, and coefficient transfer assessment.
+- Added a backend-loaded, versioned evidence bundle and case-to-tool adapters; no real NASA observations included.
+- Updated model registry and gate with `defer_to_tool` for independently checked nonpredictive tools.
+- Added input/output JSON schemas, tool definitions, examples and regression tests.
+- No flame/spacecraft-risk predictor or experimental model validation was added.
+
+## 0.3.2 — Applicability-gate scientific safeguards
+
+- Require independently recorded matching conditions for each d² coefficient: fuel identity, initial diameter, support, absolute pressure, temperature, complete gas mixture, flow, gravity and post-transient hot-flame fit. Missing information blocks arithmetic eligibility.
+- Distinguish missing from invalid coefficients, reject blank source IDs, and fail closed on unsupported model statuses.
+- Keep exact-zero flow and the size-blind ≤1e-3 g0 rule as explicit conservative conventions; document unmodeled soot, support effects and buoyancy scaling.
+- NFC-normalize input-case hashes; derive dataset disclaimers from per-model evidence records; add regression tests and revised schemas/examples.
+- No calibrated flame prediction or spacecraft safety approval is added.
+
 ## 0.3.1 — Prediction Phase 1: gatekeeping only
 
 - Added `scientific_tools/prediction/` with immutable registered model specifications, explicit **unvalidated** evidence records, a strict domain/applicability assessment, and future output schemas.

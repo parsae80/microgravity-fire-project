@@ -1,6 +1,6 @@
 {
   "additionalProperties": false,
-  "description": "Gate result: research-only d² arithmetic or a fail-closed refusal.",
+  "description": "Gate result: bounded arithmetic, tool-specific assessment, or a refusal.",
   "properties": {
     "case_id": {
       "minLength": 1,
@@ -33,6 +33,7 @@
     "decision": {
       "enum": [
         "research_only",
+        "defer_to_tool",
         "blocked"
       ],
       "title": "Decision",
@@ -52,7 +53,10 @@
     "implementation_status": {
       "enum": [
         "math_only",
-        "not_implemented"
+        "diagnostic_only",
+        "evidence_only",
+        "not_implemented",
+        "validated"
       ],
       "title": "Implementation Status",
       "type": "string"

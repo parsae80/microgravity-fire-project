@@ -1,0 +1,8 @@
+{
+  "bundle_id": "EMPTY-STARTER",
+  "bundle_version": "0",
+  "source_dataset_ids": [],
+  "observations": [],
+  "transfer_windows": [],
+  "mapping_notes": "No scientific observations or validation windows. Add reviewed records."
+}

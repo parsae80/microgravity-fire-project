@@ -1,0 +1,289 @@
+{
+  "$defs": {
+    "TransferConditions": {
+      "additionalProperties": false,
+      "description": "Comparable droplet setup with a phase and transient-fitting record.",
+      "properties": {
+        "fuel_identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuel Identifier"
+        },
+        "fuel_phase": {
+          "anyOf": [
+            {
+              "const": "liquid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuel Phase"
+        },
+        "geometry_kind": {
+          "anyOf": [
+            {
+              "const": "single_droplet",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Geometry Kind"
+        },
+        "fuel_composition_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "single_component",
+                "mixture"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuel Composition Type"
+        },
+        "gas_composition_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gas Composition Location"
+        },
+        "flow_reference_frame": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flow Reference Frame"
+        },
+        "initial_diameter_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initial Diameter M"
+        },
+        "pressure_pa": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pressure Pa"
+        },
+        "pressure_reference": {
+          "anyOf": [
+            {
+              "const": "absolute",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pressure Reference"
+        },
+        "temperature_k": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Temperature K"
+        },
+        "gas_mole_fractions": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gas Mole Fractions"
+        },
+        "support": {
+          "anyOf": [
+            {
+              "enum": [
+                "free",
+                "tethered"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Support"
+        },
+        "flow_speed_m_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flow Speed M S"
+        },
+        "flow_direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "quiescent",
+                "toward_sample",
+                "away_from_sample",
+                "crossflow"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flow Direction"
+        },
+        "gravity_m_s2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gravity M S2"
+        },
+        "gravity_basis": {
+          "anyOf": [
+            {
+              "enum": [
+                "effective_residual",
+                "surface_acceleration"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gravity Basis"
+        },
+        "burning_regime": {
+          "anyOf": [
+            {
+              "enum": [
+                "hot_flame",
+                "cool_flame",
+                "evaporation_only"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Burning Regime"
+        },
+        "fit_excludes_initial_transient": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fit Excludes Initial Transient"
+        }
+      },
+      "title": "TransferConditions",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "$ref": "#/$defs/TransferConditions"
+    },
+    "target": {
+      "$ref": "#/$defs/TransferConditions"
+    },
+    "coefficient_m2_s": {
+      "title": "Coefficient M2 S",
+      "type": "number"
+    },
+    "coefficient_source_id": {
+      "minLength": 1,
+      "title": "Coefficient Source Id",
+      "type": "string"
+    },
+    "source_run_id": {
+      "minLength": 1,
+      "title": "Source Run Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source",
+    "target",
+    "coefficient_m2_s",
+    "coefficient_source_id",
+    "source_run_id"
+  ],
+  "title": "CoefficientTransferQuery",
+  "type": "object"
+}

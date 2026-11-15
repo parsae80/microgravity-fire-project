@@ -25,6 +25,8 @@
     "model_kind": {
       "enum": [
         "mathematical_baseline",
+        "research_diagnostic",
+        "evidence_assessment",
         "future_research_model"
       ],
       "title": "Model Kind",
@@ -33,7 +35,10 @@
     "implementation_status": {
       "enum": [
         "math_only",
-        "not_implemented"
+        "diagnostic_only",
+        "evidence_only",
+        "not_implemented",
+        "validated"
       ],
       "title": "Implementation Status",
       "type": "string"
