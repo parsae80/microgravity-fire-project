@@ -1,0 +1,111 @@
+{
+  "additionalProperties": false,
+  "description": "Immutable declaration of a candidate model, not a model implementation.",
+  "properties": {
+    "model_id": {
+      "minLength": 1,
+      "title": "Model Id",
+      "type": "string"
+    },
+    "model_version": {
+      "minLength": 1,
+      "title": "Model Version",
+      "type": "string"
+    },
+    "display_name": {
+      "minLength": 1,
+      "title": "Display Name",
+      "type": "string"
+    },
+    "target_observable": {
+      "minLength": 1,
+      "title": "Target Observable",
+      "type": "string"
+    },
+    "model_kind": {
+      "enum": [
+        "mathematical_baseline",
+        "research_diagnostic",
+        "evidence_assessment",
+        "future_research_model"
+      ],
+      "title": "Model Kind",
+      "type": "string"
+    },
+    "implementation_status": {
+      "enum": [
+        "math_only",
+        "diagnostic_only",
+        "evidence_only",
+        "not_implemented",
+        "validated"
+      ],
+      "title": "Implementation Status",
+      "type": "string"
+    },
+    "validation_status": {
+      "const": "not_validated_for_prediction",
+      "default": "not_validated_for_prediction",
+      "title": "Validation Status",
+      "type": "string"
+    },
+    "validated_dataset_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Validated Dataset Ids",
+      "type": "array"
+    },
+    "independent_holdout_by_run": {
+      "default": false,
+      "title": "Independent Holdout By Run",
+      "type": "boolean"
+    },
+    "domain_description": {
+      "title": "Domain Description",
+      "type": "string"
+    },
+    "required_inputs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Required Inputs",
+      "type": "array"
+    },
+    "excluded_or_unresolved_physics": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Excluded Or Unresolved Physics",
+      "type": "array"
+    },
+    "references": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "References",
+      "type": "array"
+    },
+    "safety_critical_approved": {
+      "const": false,
+      "default": false,
+      "title": "Safety Critical Approved",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "model_id",
+    "model_version",
+    "display_name",
+    "target_observable",
+    "model_kind",
+    "implementation_status",
+    "domain_description",
+    "required_inputs",
+    "excluded_or_unresolved_physics"
+  ],
+  "title": "ModelSpecification",
+  "type": "object"
+}

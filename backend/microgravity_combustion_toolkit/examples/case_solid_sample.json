@@ -1,0 +1,93 @@
+{
+  "case_id": "SYNTHETIC-SOLID-002",
+  "origin": "synthetic",
+  "run": {
+    "investigation_id": "SYNTHETIC-NOT-NASA",
+    "run_id": "SYN-002",
+    "facility": "Synthetic test fixture",
+    "apparatus": "Idealized droplet setup",
+    "objective": "Test that the d² droplet baseline rejects solid fuel.",
+    "sensors": [
+      "synthetic diameter annotation"
+    ],
+    "experiment_date": null
+  },
+  "fuel": {
+    "name": "Example sheet material",
+    "phase": "solid",
+    "chemical_identifier": null,
+    "material_class": null
+  },
+  "geometry": {
+    "kind": "solid_sample",
+    "shape": "flat sheet",
+    "characteristic_length": {
+      "dimension": "length",
+      "value": 1.0,
+      "unit": "mm"
+    },
+    "initial_diameter": null,
+    "support": "mounted",
+    "boundary_description": "Generic sheet-shaped synthetic fixture"
+  },
+  "atmosphere": {
+    "pressure": {
+      "dimension": "pressure",
+      "value": 101.325,
+      "unit": "kPa"
+    },
+    "pressure_reference": "absolute",
+    "temperature": {
+      "dimension": "temperature",
+      "value": 298.15,
+      "unit": "K"
+    },
+    "composition_basis": "mole_fraction",
+    "composition_location": "bulk synthetic chamber",
+    "species_mole_fractions": [
+      {
+        "species": "O2",
+        "mole_fraction": 0.21
+      },
+      {
+        "species": "N2",
+        "mole_fraction": 0.79
+      }
+    ]
+  },
+  "flow": {
+    "speed": {
+      "dimension": "speed",
+      "value": 0.0,
+      "unit": "m/s"
+    },
+    "direction": "quiescent",
+    "time_basis": "steady",
+    "reference_frame": "sample-relative"
+  },
+  "gravity": {
+    "effective_acceleration": {
+      "dimension": "acceleration",
+      "value": 1e-06,
+      "unit": "g0"
+    },
+    "measurement_basis": "effective_residual",
+    "jitter_characterization": "not_measured",
+    "jitter_rms": null
+  },
+  "sources": [
+    {
+      "source_id": "synthetic-fixture",
+      "kind": "synthetic",
+      "title": "Synthetic package test fixture; not NASA data",
+      "url": null,
+      "doi": null,
+      "dataset_version": null,
+      "license_id": null,
+      "sha256": null,
+      "extraction_method": null
+    }
+  ],
+  "measurements": [],
+  "notes": "All values illustrative. They are not measured NASA combustion results."
+}

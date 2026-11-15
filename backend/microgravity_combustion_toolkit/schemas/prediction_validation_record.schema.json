@@ -1,0 +1,66 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "model_id": {
+      "minLength": 1,
+      "title": "Model Id",
+      "type": "string"
+    },
+    "model_version": {
+      "minLength": 1,
+      "title": "Model Version",
+      "type": "string"
+    },
+    "status": {
+      "const": "no_independent_validation",
+      "default": "no_independent_validation",
+      "title": "Status",
+      "type": "string"
+    },
+    "dataset_ids": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Dataset Ids",
+      "type": "array"
+    },
+    "independent_holdout_by_run": {
+      "const": false,
+      "default": false,
+      "title": "Independent Holdout By Run",
+      "type": "boolean"
+    },
+    "held_out_run_count": {
+      "const": 0,
+      "default": 0,
+      "title": "Held Out Run Count",
+      "type": "integer"
+    },
+    "error_metrics": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Error Metrics",
+      "type": "array"
+    },
+    "uncertainty_calibrated": {
+      "const": false,
+      "default": false,
+      "title": "Uncertainty Calibrated",
+      "type": "boolean"
+    },
+    "review_note": {
+      "default": "No verified experimental dataset, held-out run, evaluation metric, or uncertainty calibration is registered.",
+      "title": "Review Note",
+      "type": "string"
+    }
+  },
+  "required": [
+    "model_id",
+    "model_version"
+  ],
+  "title": "ValidationRecord",
+  "type": "object"
+}
