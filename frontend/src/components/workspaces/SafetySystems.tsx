@@ -48,10 +48,10 @@ export default function SafetySystems() {
       .catch((reason) => setEvidenceError((reason as Error).message))
   }, [])
 
-  // The context card starts open; a reader's choice to collapse it is remembered in this browser only.
-  const [contextOpen, setContextOpen] = useState(true)
+  // The context card starts collapsed (summary line only); a reader's choice to open it is remembered in this browser only.
+  const [contextOpen, setContextOpen] = useState(false)
   useEffect(() => {
-    try { if (localStorage.getItem(CONTEXT_KEY) === 'collapsed') setContextOpen(false) } catch { /* storage unavailable */ }
+    try { if (localStorage.getItem(CONTEXT_KEY) === 'open') setContextOpen(true) } catch { /* storage unavailable */ }
   }, [])
   const toggleContext = () => setContextOpen((open) => {
     try { localStorage.setItem(CONTEXT_KEY, open ? 'collapsed' : 'open') } catch { /* storage unavailable */ }

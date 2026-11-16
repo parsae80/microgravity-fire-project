@@ -21,6 +21,26 @@ from backend.data.psi_metadata import metadata_by_investigation
 
 router=APIRouter(prefix='/api',tags=['dashboard'])
 
+# Test conditions checked for "how did tests differ and how were they the same" (Space Apps challenge).
+_VARIATION=[('fuel_name','fuel',None,''),('x_o2','oxygen',100,'%'),('burner_x_o2','burner oxygen',100,'%'),
+            ('pressure_kpa','pressure',1/6.894757,' psi'),('x_co2','CO2',100,'%'),('x_he','helium',100,'%'),
+            ('flow_cm_s','airflow',1,' cm/s'),('flow_direction','flow direction',None,''),('d0_mm','droplet size',1,' mm'),
+            ('thickness_mm','sample thickness',1,' mm')]
+
+def _variation(tests) -> dict:
+    """Which recorded conditions changed between an investigation's tests, and which stayed constant (with value)."""
+    varied,fixed=[],[]
+    for column,label,scale,unit in _VARIATION:
+        if column not in tests: continue
+        values=tests[column].dropna()
+        if values.empty: continue
+        distinct=values.astype(str).str.lower().unique() if scale is None else values.astype(float).round(4).unique()
+        if len(distinct)>1: varied.append(label)
+        elif len(values)>=0.5*len(tests):  # only call it constant when most tests record it
+            value=distinct[0] if scale is None else f'{float(distinct[0])*scale:.3g}'
+            fixed.append(f'{label} {value}{unit}')
+    return {'varied':varied,'fixed':fixed}
+
 def _json_weights(weights: str | None) -> dict | None:
     if not weights: return None
     try:
@@ -46,10 +66,23 @@ def investigations(habitat: str | None = None) -> list[dict]:
     for inv in REGISTRY.values():
         part=coll.tests[coll.tests['investigation_id'].eq(inv.investigation_id)] if not coll.tests.empty else coll.tests
         n_tests=int(part['record_type'].eq('test').sum()) if len(part) else 0
+        tests_only=part[part['record_type'].eq('test')] if len(part) else part
+        ambient=tests_only[tests_only['oxygen_location'].eq('ambient')] if len(tests_only) else tests_only
+        def _range(frame, column):
+            values=frame[column].dropna() if len(frame) and column in frame else []
+            return [float(values.min()),float(values.max())] if len(values) else None
         # Summary rows (test days, sessions, condition ranges) are records, not tests.
         result.append({**inv.to_dict(),'n_tests':n_tests,'n_summary_records':int(len(part))-n_tests,
                        'summary_record_types':sorted(set(part['record_type'])-{'test'}) if len(part) else [],
                        'data_status':'loaded' if len(part) else 'no_data',
+                       # Measured over loaded tests only: ambient O2 (fraction), burner O2, pressure (kPa), airflow (cm/s).
+                       'ranges':{'x_o2':_range(ambient,'x_o2'),'burner_x_o2':_range(tests_only,'burner_x_o2'),
+                                 'pressure_kpa':_range(tests_only,'pressure_kpa'),'flow_cm_s':_range(tests_only,'flow_cm_s')},
+                       'fuels':(tests_only['fuel_name'].dropna().value_counts().head(8).index.tolist()
+                                if len(tests_only) else []) or list(inv.fuels),
+                       'measured_variation':_variation(tests_only) if len(tests_only) else None,
+                       'usable_fraction':float((tests_only['x_o2'].notna() & tests_only['pressure_kpa'].notna()).mean())
+                                         if len(tests_only) else None,
                        # Official PSI page text and publication list, when its i_Investigation.txt is downloaded.
                        'psi_page':{k:meta[inv.investigation_id][k] for k in ('objective','approach','hypothesis',
                                    'research_impacts','keywords','publications','start_date','end_date')}

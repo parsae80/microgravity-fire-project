@@ -28,7 +28,7 @@ export interface InvestigationSummary {
   source_refs: string[]
   n_tests: number
   usable_fraction: number | null
-  ranges: { x_o2: Range; pressure_kpa: Range; flow_cm_s: Range }
+  ranges: { x_o2: Range; pressure_kpa: Range; flow_cm_s: Range; burner_x_o2?: Range }
   fuels: string[]
   varied_vars: string[]
   fixed_vars: string[]
@@ -38,6 +38,8 @@ export interface InvestigationSummary {
   doi?: string | null
   /** Summary rows (test days, sessions, condition ranges) loaded for this investigation; not tests. */
   n_summary_records?: number
+  /** From the loaded tests: conditions that changed between tests, and those that stayed constant (with value). */
+  measured_variation?: { varied: string[]; fixed: string[] } | null
   /** Official PSI page text and publication list (from the downloaded i_Investigation.txt). */
   psi_page?: {
     objective: string | null

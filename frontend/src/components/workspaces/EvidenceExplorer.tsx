@@ -2,156 +2,281 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
-import type { Family, InvestigationSummary, Range } from '@/lib/types'
+import type { InvestigationSummary, Range, SafetyFunction } from '@/lib/types'
 import { kpaToPsi } from '@/lib/units'
 import { useAppStore } from '@/store/useAppStore'
 import { Card, Notice } from '@/components/ui'
 
-const FAMILIES: { value: Family; name: string }[] = [
-  { value: 'droplet', name: 'Droplet flames' },
-  { value: 'flow_duct', name: 'Solid-fuel / duct experiments' },
-  { value: 'gaseous', name: 'Gas flames' },
-  { value: 'spacecraft_scale', name: 'Spacecraft-scale fires' },
-  { value: 'detection', name: 'Smoke and aerosol detection' },
+/**
+ * Investigations grouped by the hardware they flew on, as the Space Apps challenge describes them. Each card shows the
+ * attributes the challenge asks for: objective, fuels and samples, test conditions, what varied between tests, and
+ * sensors. Any two cards can be compared side by side, with same/different marked per attribute.
+ */
+const HARDWARE_GROUPS: { id: string; name: string; blurb: string; match: (e: InvestigationSummary) => boolean }[] = [
+  { id: 'mdca', name: 'Droplet flames · MDCA in the Combustion Integrated Rack', match: (e) => e.hardware.startsWith('MDCA'),
+    blurb: 'FLEX, FLEX-2 and CFI burned droplets of liquid fuel with the Multi-user Droplet Combustion Apparatus.' },
+  { id: 'duct', name: 'Solid and gas-jet flames · SPICE flow duct in the Microgravity Science Glovebox', match: (e) => e.hardware.startsWith('SPICE flow duct'),
+    blurb: 'BASS, BASS-II, SPICE and SLICE used the modular fan-driven flow duct built for SPICE, with solid and gaseous fuels.' },
+  { id: 'acme', name: 'Gas flames · ACME in the Combustion Integrated Rack', match: (e) => e.hardware.startsWith('ACME'),
+    blurb: 'The six ACME experiments burned gaseous fuels with the same modular hardware. BRE emulated burning materials; E-FIELD mimicked partial gravity.' },
+  { id: 'saffire', name: 'Spacecraft-scale fires · Saffire on the Cygnus vehicle', match: (e) => e.platform === 'Cygnus',
+    blurb: 'Large samples burned in a departed Cygnus cargo vehicle, the only spacecraft-scale fire tests.' },
+  { id: 'detection', name: 'Smoke and dust detection', match: (e) => e.family === 'detection',
+    blurb: 'SAME and SAME-R measured smoke from heated spacecraft materials; DAFT tested the particle counter with dust.' },
+  { id: 'future', name: 'Current and future experiments · no PSI data yet', match: () => true,
+    blurb: 'FM2 and LUCI will add the first partial-gravity data; SoFIE and FLARE are active NASA/JAXA projects.' },
 ]
-function supplied(value: unknown): string {
-  if (value == null || value === '') return 'Not reported'
-  if (Array.isArray(value)) return value.length ? value.join(', ') : 'Not reported'
-  return String(value)
+const groupOf = (e: InvestigationSummary) => HARDWARE_GROUPS.find((g) => g.match(e))?.id ?? 'future'
+
+type DataStatus = 'tests' | 'summary' | 'catalog'
+const dataStatus = (e: InvestigationSummary): DataStatus => (e.n_tests > 0 ? 'tests' : e.n_summary_records ? 'summary' : 'catalog')
+const STATUS_LABEL: Record<DataStatus, string> = { tests: 'Has test data', summary: 'Summary records only', catalog: 'Catalog only' }
+const SORTS = { tests: 'Most tests', az: 'Name A–Z', psi: 'PSI ID' } as const
+const STEPS: SafetyFunction[] = ['prevention', 'detection', 'suppression']
+
+const list = (values: (string | null | undefined)[] | undefined) => (values ?? []).filter(Boolean).join(', ')
+const span = (r: Range | undefined, f: (n: number) => number, digits: number) => {
+  if (!r || r.length !== 2 || !r.every(Number.isFinite)) return null
+  const [a, b] = [f(r[0]).toFixed(digits), f(r[1]).toFixed(digits)]
+  return a === b ? a : `${a}–${b}`
 }
-function formatRange(value: Range | undefined, convert = (n: number) => n, unit = ''): string {
-  return value && value.length === 2 && value.every(Number.isFinite)
-    ? `${convert(value[0]).toFixed(2)}–${convert(value[1]).toFixed(2)} ${unit}`.trim()
-    : 'Not reported'
+const pct = (v: number) => v * 100
+
+function conditions(e: InvestigationSummary): string | null {
+  const r = e.ranges ?? {}
+  const parts = [
+    span(r.x_o2, pct, 0) && `O₂ ${span(r.x_o2, pct, 0)}%`,
+    span(r.burner_x_o2, pct, 0) && `burner O₂ ${span(r.burner_x_o2, pct, 0)}%`,
+    span(r.pressure_kpa, kpaToPsi, 1) && `${span(r.pressure_kpa, kpaToPsi, 1)} psi`,
+    span(r.flow_cm_s, (v) => v, 0) && `airflow ${span(r.flow_cm_s, (v) => v, 0)} cm/s`,
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : null
+}
+
+function DataBadge({ e }: { e: InvestigationSummary }) {
+  const future = e.status && e.status !== 'archived'
+  const [label, cls] = e.n_tests > 0 ? [`${e.n_tests.toLocaleString()} tests`, 'bg-emerald-500/15 text-emerald-200']
+    : e.n_summary_records ? [`${e.n_summary_records} ${(e.summary_record_types ?? [])[0]?.replace('_', '-') ?? 'summary'} records`, 'bg-sky-500/15 text-sky-200']
+    : future ? [e.status === 'current' ? 'Current project' : 'Future experiment', 'bg-amber-500/15 text-amber-200']
+    : ['Catalog only', 'bg-slate-500/20 text-slate-300']
+  return <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${cls}`}>{label}</span>
+}
+
+function Attribute({ label, value, measured }: { label: string; value: string | null | undefined; measured?: boolean }) {
+  return <div className="min-w-0">
+    <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}{measured && <span className="ml-1 normal-case tracking-normal text-emerald-300">· measured</span>}</dt>
+    <dd className={`mt-0.5 text-sm leading-snug ${value ? 'text-slate-100' : 'text-slate-500'}`}>{value || 'Not documented yet'}</dd>
+  </div>
+}
+
+function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
+  e: InvestigationSummary; selected: boolean; onCompare: () => void; compareDisabled: boolean
+}) {
+  const { openChat } = useAppStore()
+  const objective = e.objective || e.psi_page?.objective
+  const measured = conditions(e)
+  return <Card className={selected ? 'ring-2 ring-orange-400/70' : ''}>
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h4 className="font-display text-lg font-semibold text-white">{e.investigation_id}</h4>
+        {e.title && <p className="text-sm text-slate-200">{e.title}</p>}
+        <p className="mt-0.5 text-xs text-slate-400">
+          {e.psi_id ? (e.doi ? <a href={`https://doi.org/${e.doi}`} target="_blank" rel="noopener noreferrer" className="text-orange-300 hover:underline">{e.psi_id} ↗</a> : e.psi_id) : 'Not in PSI'}
+          {' · '}{e.hardware}{e.platform ? ` · ${e.platform}` : ''}
+        </p>
+      </div>
+      <DataBadge e={e} />
+    </div>
+
+    <p className={`mt-3 text-sm leading-relaxed ${objective ? 'text-slate-200' : 'text-slate-500'}`}>{objective || 'Objective not yet documented; see the PSI page when available.'}</p>
+
+    <dl className="mt-3 grid gap-x-4 gap-y-2.5 rounded-xl border border-line/70 bg-black/10 p-3 sm:grid-cols-2">
+      <Attribute label="Fuels & samples" value={[list(e.fuels), e.sample_shape].filter(Boolean).join(' — ')} />
+      <Attribute label="Conditions" value={measured ?? e.design_conditions} measured={!!measured} />
+      <Attribute label="Changed between tests" value={list(e.varied_vars) || list(e.measured_variation?.varied)}
+        measured={!list(e.varied_vars) && !!list(e.measured_variation?.varied)} />
+      <Attribute label="Sensors & measurements" value={list(e.sensors) || list(e.measurement_types)} />
+    </dl>
+
+    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      {STEPS.filter((s) => e.safety_functions.includes(s)).map((s) => <span key={s} className="rounded-full bg-orange-500/15 px-2 py-0.5 text-xs capitalize text-orange-200">{s}</span>)}
+    </div>
+
+    <details className="mt-3 border-t border-line/60 pt-3 text-sm">
+      <summary className="cursor-pointer font-semibold text-orange-300">More details & sources</summary>
+      <div className="mt-3 space-y-2 text-xs leading-relaxed text-slate-300">
+        {e.notes && <p>{e.notes}</p>}
+        {e.design_conditions && measured && <p><span className="font-semibold text-slate-100">Planned conditions: </span>{e.design_conditions}</p>}
+        {list(e.fixed_vars) && <p><span className="font-semibold text-slate-100">Kept the same: </span>{list(e.fixed_vars)}</p>}
+        {e.measured_variation && (e.measured_variation.varied.length > 0 || e.measured_variation.fixed.length > 0) && <p>
+          <span className="font-semibold text-slate-100">From the loaded tests: </span>
+          {e.measured_variation.varied.length > 0 && <>varied {list(e.measured_variation.varied)}</>}
+          {e.measured_variation.varied.length > 0 && e.measured_variation.fixed.length > 0 && '; '}
+          {e.measured_variation.fixed.length > 0 && <>constant {list(e.measured_variation.fixed)}</>}.
+        </p>}
+        {list(e.measurement_types) && list(e.sensors) && <p><span className="font-semibold text-slate-100">Measured: </span>{list(e.measurement_types)}</p>}
+        {e.psi_page?.approach && <p><span className="font-semibold text-slate-100">PSI approach: </span>{e.psi_page.approach}</p>}
+        {e.psi_page && e.psi_page.publications.length > 0 && <details>
+          <summary className="cursor-pointer font-semibold text-orange-300">Publications ({e.psi_page.publications.length})</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-4">{e.psi_page.publications.map((pub) => <li key={pub.title} className="text-slate-200">
+            {pub.url ? <a href={pub.url} target="_blank" rel="noopener noreferrer" className="underline decoration-slate-500 underline-offset-2 hover:text-orange-200">{pub.title}</a> : pub.title}
+          </li>)}</ul>
+        </details>}
+        {e.source_refs.length > 0 && <p><span className="font-semibold text-slate-100">Sources: </span>{e.source_refs.map((ref, i) => <span key={ref}>{i > 0 && ', '}{ref.startsWith('http') ? <a href={ref} target="_blank" rel="noopener noreferrer" className="text-orange-300 underline underline-offset-2">{ref.includes('/wp-content/') ? 'NASA fact sheet' : 'NASA page'}</a> : ref}</span>)}</p>}
+      </div>
+    </details>
+
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button type="button" onClick={onCompare} disabled={compareDisabled && !selected} aria-pressed={selected}
+        className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${selected ? 'border-orange-400 bg-orange-500 text-black' : 'border-line text-slate-200 hover:border-orange-400'}`}>
+        {selected ? '✓ Comparing' : '+ Compare'}
+      </button>
+      <button type="button" onClick={() => openChat(`Summarize ${e.investigation_id}: its objective, fuels, test conditions, what varied between tests, and what it found for fire safety.`)}
+        className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/50 px-3 py-1 text-xs font-semibold text-orange-200 hover:bg-orange-500/10">
+        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-orange-400" />Ask Freefall AI
+      </button>
+    </div>
+  </Card>
+}
+
+/** Side-by-side comparison with each attribute marked same / different (the challenge's "similarities and differences"). */
+function Comparison({ a, b, onClose }: { a: InvestigationSummary; b: InvestigationSummary; onClose: () => void }) {
+  const overlap = (key: 'x_o2' | 'pressure_kpa' | 'flow_cm_s', f: (n: number) => number, digits: number, unit: string) => {
+    const ra = a.ranges?.[key], rb = b.ranges?.[key]
+    if (!ra || !rb) return null
+    const lo = Math.max(ra[0], rb[0]), hi = Math.min(ra[1], rb[1])
+    return lo <= hi ? `overlap ${span([lo, hi], f, digits)}${unit}` : 'no overlap'
+  }
+  const rows: [string, string, string, string | null][] = [
+    ['Hardware', a.hardware, b.hardware, null],
+    ['Platform', a.platform ?? '—', b.platform ?? '—', null],
+    ['Fuel phase', a.fuel_phase ?? '—', b.fuel_phase ?? '—', null],
+    ['Fuels', list(a.fuels) || '—', list(b.fuels) || '—', null],
+    ['Samples', a.sample_shape ?? '—', b.sample_shape ?? '—', null],
+    ['Ambient O₂', span(a.ranges?.x_o2, pct, 0) ? `${span(a.ranges?.x_o2, pct, 0)}%` : '—', span(b.ranges?.x_o2, pct, 0) ? `${span(b.ranges?.x_o2, pct, 0)}%` : '—', overlap('x_o2', pct, 0, '%')],
+    ['Pressure', span(a.ranges?.pressure_kpa, kpaToPsi, 1) ? `${span(a.ranges?.pressure_kpa, kpaToPsi, 1)} psi` : '—', span(b.ranges?.pressure_kpa, kpaToPsi, 1) ? `${span(b.ranges?.pressure_kpa, kpaToPsi, 1)} psi` : '—', overlap('pressure_kpa', kpaToPsi, 1, ' psi')],
+    ['Airflow', span(a.ranges?.flow_cm_s, (v) => v, 0) ? `${span(a.ranges?.flow_cm_s, (v) => v, 0)} cm/s` : '—', span(b.ranges?.flow_cm_s, (v) => v, 0) ? `${span(b.ranges?.flow_cm_s, (v) => v, 0)} cm/s` : '—', overlap('flow_cm_s', (v) => v, 0, ' cm/s')],
+    ['Changed between tests', list(a.varied_vars) || list(a.measured_variation?.varied) || '—', list(b.varied_vars) || list(b.measured_variation?.varied) || '—', null],
+    ['Constant in the data', list(a.measured_variation?.fixed) || '—', list(b.measured_variation?.fixed) || '—', null],
+    ['Sensors', list(a.sensors) || '—', list(b.sensors) || '—', null],
+    ['Safety steps', list(a.safety_functions), list(b.safety_functions), null],
+    ['Loaded tests', String(a.n_tests), String(b.n_tests), null],
+  ]
+  return <Card>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Comparing {a.investigation_id} and {b.investigation_id}</h3>
+      <button type="button" onClick={onClose} className="text-sm font-semibold text-orange-300 hover:underline">Clear comparison</button>
+    </div>
+    <p className="mt-1 text-xs text-slate-400">Descriptive comparison only; different investigations are not controlled experiments. Ranges are from loaded NASA PSI tests.</p>
+    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm">
+      <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Attribute</th><th className="p-2">{a.investigation_id}</th><th className="p-2">{b.investigation_id}</th><th className="p-2">Same?</th></tr></thead>
+      <tbody>{rows.map(([label, va, vb, note]) => {
+        const same = va !== '—' && va === vb
+        return <tr key={label} className="border-b border-line/60 align-top">
+          <th className="p-2 font-medium text-slate-300">{label}</th>
+          <td className="p-2 text-slate-100">{va}</td><td className="p-2 text-slate-100">{vb}</td>
+          <td className="whitespace-nowrap p-2 text-xs">{note ?? (va === '—' || vb === '—' ? <span className="text-slate-500">—</span> : same ? <span className="text-emerald-300">Same</span> : <span className="text-amber-200">Different</span>)}</td>
+        </tr>
+      })}</tbody>
+    </table></div>
+  </Card>
 }
 
 export default function EvidenceExplorer() {
-  const { functions, evidenceQuery, setEvidenceQuery } = useAppStore()
+  const { evidenceQuery, setEvidenceQuery } = useAppStore()
   const [entries, setEntries] = useState<InvestigationSummary[]>([])
   const [error, setError] = useState('')
-  const [family, setFamily] = useState('all')
-  const [fuel, setFuel] = useState('')
-  const [advanced, setAdvanced] = useState(false)
-  const [firstCompare, setFirstCompare] = useState('')
-  const [secondCompare, setSecondCompare] = useState('')
-  const [compareOpen, setCompareOpen] = useState(false)
-  const [limit, setLimit] = useState(8)
+  const [group, setGroup] = useState('all')
+  const [status, setStatus] = useState<DataStatus | 'all'>('all')
+  const [sort, setSort] = useState<keyof typeof SORTS>('tests')
+  const [compare, setCompare] = useState<string[]>([])
 
   useEffect(() => {
     api.investigations().then((value) => { setEntries(value); setError('') })
       .catch((reason) => setError((reason as Error).message))
   }, [])
 
-  const matches = useMemo(() => entries.filter((entry) => {
-    if (!entry.safety_functions.some((goal) => functions.includes(goal))) return false
-    if (family !== 'all' && entry.family !== family) return false
-    const query = evidenceQuery.trim().toLowerCase()
-    if (query && ![entry.investigation_id, entry.title, entry.objective, entry.hardware, entry.notes, ...entry.fuels, ...(entry.sensors ?? [])]
-      .filter(Boolean).join(' ').toLowerCase().includes(query)) return false
-    if (fuel && !entry.fuels.some((name) => name.toLowerCase().includes(fuel.toLowerCase()))) return false
-    return true
-  }), [entries, functions, family, evidenceQuery, fuel])
+  const query = evidenceQuery.trim().toLowerCase()
+  const searched = useMemo(() => entries.filter((e) => !query || [e.investigation_id, e.title, e.objective, e.psi_page?.objective, e.hardware,
+    e.notes, e.psi_id, ...e.fuels, ...(e.sensors ?? []), ...(e.varied_vars ?? [])].filter(Boolean).join(' ').toLowerCase().includes(query)), [entries, query])
+  const matches = useMemo(() => searched
+    .filter((e) => (group === 'all' || groupOf(e) === group) && (status === 'all' || dataStatus(e) === status))
+    .sort((x, y) => sort === 'tests' ? (y.n_tests - x.n_tests) || ((y.n_summary_records ?? 0) - (x.n_summary_records ?? 0))
+      : sort === 'az' ? x.investigation_id.localeCompare(y.investigation_id)
+      : (Number(x.psi_id?.split('-')[1] ?? 1e9) - Number(y.psi_id?.split('-')[1] ?? 1e9))), [searched, group, status, sort])
 
-  const a = entries.find((entry) => entry.investigation_id === firstCompare)
-  const b = entries.find((entry) => entry.investigation_id === secondCompare)
+  const totals = useMemo(() => ({
+    investigations: entries.length,
+    withTests: entries.filter((e) => e.n_tests > 0).length,
+    tests: entries.reduce((sum, e) => sum + e.n_tests, 0),
+    notInPsi: entries.filter((e) => !e.psi_id).length,
+  }), [entries])
+  const toggleCompare = (id: string) => setCompare((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].slice(-2))
+  const [ca, cb] = compare.map((id) => entries.find((e) => e.investigation_id === id))
+
+  const chip = (active: boolean) => `rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active ? 'border-orange-400 bg-orange-500/15 text-orange-100' : 'border-line text-slate-300 hover:border-slate-400'}`
+
   return <div className="space-y-5">
     <header>
       <h2 className="font-display text-2xl font-semibold text-white">Explore NASA investigations</h2>
-      <p className="mt-1 text-sm text-slate-300">Search experiment families, read investigation summaries and find data relevant to fire safety.</p>
+      <p className="mt-1 max-w-3xl text-sm text-slate-300">Every combustion investigation relevant to spacecraft fire safety, grouped by the hardware it flew on. Each card shows its objective, fuels and samples, test conditions, what changed between tests, and its sensors.</p>
     </header>
-    <div className="grid gap-3 rounded-xl border border-line bg-panel p-4 sm:grid-cols-[minmax(0,1fr)_240px]">
-      <label className="text-sm font-medium text-slate-100">Search investigations
-        <input className="lab-input mt-2" value={evidenceQuery} onChange={(event) => { setEvidenceQuery(event.target.value); setLimit(8) }} placeholder="Name, hardware, objective or keyword" />
-      </label>
-      <label className="text-sm font-medium text-slate-100">Experiment type
-        <select className="lab-input mt-2" value={family} onChange={(event) => { setFamily(event.target.value); setLimit(8) }}>
-          <option value="all">All experiment types</option>
-          {FAMILIES.map((item) => <option key={item.value} value={item.value}>{item.name}</option>)}
-        </select>
-      </label>
-      <div className="sm:col-span-2">
-        <button type="button" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} className="text-sm font-semibold text-orange-300 hover:underline">{advanced ? 'Hide' : 'More'} filters</button>
-        {advanced && <label className="mt-3 block max-w-sm text-sm font-medium text-slate-100">Recorded fuel or material
-          <input className="lab-input mt-2" value={fuel} onChange={(event) => setFuel(event.target.value)} placeholder="e.g. methanol; only matches sourced data" />
-          <span className="mt-1 block text-xs font-normal text-slate-300">Fuel filters match supplied metadata, not guessed investigation characteristics.</span>
-        </label>}
+
+    {entries.length > 0 && <div className="grid gap-3 sm:grid-cols-4">
+      {([
+        [totals.investigations, 'investigations'], [totals.withTests, 'with NASA PSI test data'],
+        [totals.tests.toLocaleString(), 'tests loaded'], [totals.notInPsi, 'not in PSI (future or other sources)'],
+      ] as const).map(([value, label]) => <div key={label} className="rounded-xl border border-line bg-panel px-4 py-3">
+        <p className="font-display text-2xl font-semibold text-white">{value}</p>
+        <p className="text-xs text-slate-400">{label}</p>
+      </div>)}
+    </div>}
+
+    <div className="space-y-3 rounded-xl border border-line bg-panel p-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="min-w-[220px] flex-1 text-sm font-medium text-slate-100">Search
+          <input className="lab-input mt-1.5" value={evidenceQuery} onChange={(event) => setEvidenceQuery(event.target.value)} placeholder="Name, fuel, sensor, variable or PSI ID (e.g. heptane, P-Trak, airflow, PSI-25)" />
+        </label>
+        <label className="text-sm font-medium text-slate-100">Sort by
+          <select className="lab-input mt-1.5" value={sort} onChange={(event) => setSort(event.target.value as keyof typeof SORTS)}>
+            {Object.entries(SORTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by hardware">
+        <button type="button" className={chip(group === 'all')} onClick={() => setGroup('all')}>All hardware ({searched.length})</button>
+        {HARDWARE_GROUPS.map((g) => {
+          const count = searched.filter((e) => groupOf(e) === g.id).length
+          return count > 0 && <button key={g.id} type="button" className={chip(group === g.id)} onClick={() => setGroup(g.id)}>{g.name.split(' · ')[0]} ({count})</button>
+        })}
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by data">
+        <button type="button" className={chip(status === 'all')} onClick={() => setStatus('all')}>Any data</button>
+        {(Object.keys(STATUS_LABEL) as DataStatus[]).map((s) => <button key={s} type="button" className={chip(status === s)} onClick={() => setStatus(s)}>
+          {STATUS_LABEL[s]} ({searched.filter((e) => dataStatus(e) === s).length})
+        </button>)}
       </div>
     </div>
 
     {error && <Notice tone="error">Could not load the investigation catalog: {error}</Notice>}
-    {!error && <p className="text-sm text-slate-300">{matches.length} of {entries.length} investigation entries. <span className="text-amber-200">NASA PSI has no direct Moon/Mars partial-gravity combustion data.</span></p>}
-    {!error && matches.length === 0 && <Notice tone="info">No matching catalog entries. Try broadening the search or choosing all safety goals.</Notice>}
-    <div className="grid gap-3 lg:grid-cols-2">
-      {matches.slice(0, limit).map((entry) => <Card key={entry.investigation_id}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h3 className="font-display text-lg font-semibold text-white">{entry.investigation_id}</h3>
-            {entry.title && <p className="text-sm text-slate-200">{entry.title}</p>}
-            <p className="mt-1 text-xs text-slate-300">{supplied(entry.hardware)} · {entry.family.replace('_', ' ')}</p>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {entry.status && entry.status !== 'archived' && <span className="rounded-full bg-amber-900/40 px-2 py-1 text-xs font-medium text-amber-200">
-              {entry.status === 'current' ? 'Current NASA project' : 'Future experiment'}
-            </span>}
-            <span className={`rounded-full px-2 py-1 text-xs font-medium ${entry.n_tests > 0 ? 'bg-emerald-900/50 text-emerald-200' : 'bg-slate-700/50 text-slate-200'}`}>
-              {entry.n_tests > 0 ? `${entry.n_tests} loaded test(s)` : entry.n_summary_records ? `${entry.n_summary_records} ${(entry.summary_record_types ?? [])[0]?.replace('_', '-') ?? 'summary'} records` : 'Catalog only'}
-            </span>
-          </div>
+    {ca && cb && <Comparison a={ca} b={cb} onClose={() => setCompare([])} />}
+    {compare.length === 1 && <p className="text-sm text-orange-200">Comparing {compare[0]}: choose one more investigation with “+ Compare”.</p>}
+    {!error && entries.length > 0 && <p className="text-sm text-slate-300">{matches.length} of {entries.length} investigations. <span className="text-amber-200">NASA PSI has no direct Moon or Mars partial-gravity combustion data.</span></p>}
+    {!error && entries.length > 0 && matches.length === 0 && <Notice tone="info">No investigations match. Try another search or clear the filters.</Notice>}
+
+    {HARDWARE_GROUPS.map((g) => {
+      const items = matches.filter((e) => groupOf(e) === g.id)
+      if (!items.length) return null
+      return <section key={g.id} aria-labelledby={`group-${g.id}`} className="space-y-3">
+        <div>
+          <h3 id={`group-${g.id}`} className="font-display text-lg font-semibold text-white">{g.name}</h3>
+          <p className="text-sm text-slate-400">{g.blurb}</p>
         </div>
-        <p className="mt-3 text-sm leading-relaxed text-slate-100">{entry.objective || 'Scientific objective not yet verified in the local catalog.'}</p>
-        <p className="mt-2 text-xs text-slate-300">Safety relevance: {entry.safety_functions.join(' · ')}</p>
-        <details className="mt-4 border-t border-line pt-3 text-sm">
-          <summary className="cursor-pointer font-semibold text-orange-300">Experimental details &amp; sources</summary>
-          <dl className="mt-3 grid grid-cols-[125px_1fr] gap-x-3 gap-y-2 text-xs leading-relaxed">
-            <dt className="text-slate-300">Fuel / material</dt><dd className="text-slate-100">{supplied(entry.fuels)}</dd>
-            <dt className="text-slate-300">Samples</dt><dd className="text-slate-100">{supplied(entry.sample_shape)}{entry.sample_size_mm != null && ` (${entry.sample_size_mm} mm)`}</dd>
-            <dt className="text-slate-300">Planned conditions</dt><dd className="text-slate-100">{supplied(entry.design_conditions)}</dd>
-            <dt className="text-slate-300">Ambient oxygen</dt><dd className="text-slate-100">{entry.oxygen_location === 'ambient' ? formatRange(entry.ranges?.x_o2, (v) => v * 100, '%') : 'Not ambient / not verified'}</dd>
-            <dt className="text-slate-300">Pressure</dt><dd className="text-slate-100">{formatRange(entry.ranges?.pressure_kpa, kpaToPsi, 'psi')}</dd>
-            <dt className="text-slate-300">Airflow</dt><dd className="text-slate-100">{formatRange(entry.ranges?.flow_cm_s, undefined, 'cm/s')}</dd>
-            <dt className="text-slate-300">Sensors</dt><dd className="text-slate-100">{supplied(entry.sensors)}</dd>
-            <dt className="text-slate-300">Measured</dt><dd className="text-slate-100">{supplied(entry.measurement_types)}</dd>
-            <dt className="text-slate-300">Changed / fixed</dt><dd className="text-slate-100">{supplied(entry.varied_vars)} / {supplied(entry.fixed_vars)}</dd>
-            <dt className="text-slate-300">O₂ source</dt><dd className="text-slate-100">{supplied(entry.oxygen_location)}</dd>
-            <dt className="text-slate-300">Sources</dt><dd className="break-words text-slate-100">{entry.source_refs.length ? entry.source_refs.map((ref, i) => <span key={ref}>{i > 0 && ', '}{ref.startsWith('http') ? <a href={ref} target="_blank" rel="noopener noreferrer" className="text-orange-300 underline underline-offset-2">{ref.includes('/wp-content/') ? 'NASA fact sheet (PDF)' : 'NASA page'}</a> : ref}</span>) : 'Not reported'}</dd>
-          </dl>
-          <p className="mt-3 text-xs leading-relaxed text-slate-300">{entry.notes || 'No additional source note is available.'}</p>
-          {entry.psi_page && <div className="mt-3 space-y-2 border-t border-line/60 pt-3 text-xs leading-relaxed">
-            {entry.psi_page.approach && <p className="text-slate-300"><span className="font-semibold text-slate-100">PSI approach: </span>{entry.psi_page.approach}</p>}
-            {entry.psi_page.publications.length > 0 && <details>
-              <summary className="cursor-pointer font-semibold text-orange-300">Publications ({entry.psi_page.publications.length})</summary>
-              <ul className="mt-2 list-disc space-y-1 pl-4">{entry.psi_page.publications.map((pub) => <li key={pub.title} className="text-slate-200">
-                {pub.url ? <a href={pub.url} target="_blank" rel="noopener noreferrer" className="underline decoration-slate-500 underline-offset-2 hover:text-orange-200">{pub.title}</a> : pub.title}
-              </li>)}</ul>
-            </details>}
-          </div>}
-        </details>
-      </Card>)}
-    </div>
-    {matches.length > limit && <button type="button" onClick={() => setLimit((old) => old + 8)} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-white hover:border-orange-400">Show more investigations</button>}
-    <Card>
-      <button type="button" onClick={() => setCompareOpen(!compareOpen)} aria-expanded={compareOpen} className="text-sm font-semibold text-orange-300 hover:underline">{compareOpen ? 'Hide' : 'Compare'} two investigations</button>
-      {compareOpen && <div className="mt-4 space-y-3">
-        <p className="text-xs text-slate-300">Descriptive comparison only. Different investigations are not necessarily controlled experiments.</p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {([firstCompare, secondCompare] as const).map((value, index) => <label key={index} className="text-sm text-slate-200">Investigation {index === 0 ? 'A' : 'B'}
-            <select className="lab-input mt-1" value={value} onChange={(event) => (index === 0 ? setFirstCompare : setSecondCompare)(event.target.value)}>
-              <option value="">Choose investigation</option>{entries.map((entry) => <option key={entry.investigation_id} value={entry.investigation_id}>{entry.investigation_id}</option>)}
-            </select>
-          </label>)}
+        <div className="grid gap-3 lg:grid-cols-2">
+          {items.map((e) => <InvestigationCard key={e.investigation_id} e={e} selected={compare.includes(e.investigation_id)}
+            onCompare={() => toggleCompare(e.investigation_id)} compareDisabled={false} />)}
         </div>
-        {a && b && a.investigation_id !== b.investigation_id && <div className="overflow-x-auto"><table className="w-full min-w-[450px] text-left text-sm">
-          <thead><tr className="border-b border-line text-slate-200"><th className="p-2">Evidence</th><th className="p-2">{a.investigation_id}</th><th className="p-2">{b.investigation_id}</th></tr></thead>
-          <tbody>{([
-            ['Hardware', a.hardware, b.hardware], ['Fuel', supplied(a.fuels), supplied(b.fuels)],
-            ['Changed between tests', supplied(a.varied_vars), supplied(b.varied_vars)],
-            ['Planned conditions', supplied(a.design_conditions), supplied(b.design_conditions)],
-            ['Sample shape', supplied(a.sample_shape), supplied(b.sample_shape)],
-            ['Ambient O₂', a.oxygen_location === 'ambient' ? formatRange(a.ranges?.x_o2, (v) => v * 100, '%') : 'Not ambient', b.oxygen_location === 'ambient' ? formatRange(b.ranges?.x_o2, (v) => v * 100, '%') : 'Not ambient'],
-            ['Sensors', supplied(a.sensors), supplied(b.sensors)], ['Tests loaded', String(a.n_tests), String(b.n_tests)],
-          ] as string[][]).map((cells) => <tr key={cells[0]} className="border-b border-line/60">{cells.map((cell, i) => i === 0 ? <th key={i} className="p-2 font-medium text-slate-300">{cell}</th> : <td key={i} className="p-2 text-slate-100">{cell}</td>)}</tr>)}</tbody>
-        </table></div>}
-      </div>}
-    </Card>
+      </section>
+    })}
   </div>
 }

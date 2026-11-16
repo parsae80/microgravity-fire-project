@@ -84,7 +84,8 @@ export default function DashboardPage() {
       {tab === 'methods' ? <div className="mb-5"><button type="button" onClick={() => navigate('evidence')} className="text-sm font-semibold text-orange-300 hover:underline">← Back to evidence</button></div> : null}
       {apiError && tab !== 'data' && <div className="mb-5"><Notice tone="warn">The server is unavailable ({apiError}). Investigation data cannot be loaded. You can still explore a local file under “Analyze my file”.</Notice></div>}
       {habitat?.assumption && tab === 'ranking' && <div className="mb-5"><Notice tone="warn">{habitat.note || 'The selected habitat atmosphere is an assumption, not a measured Mars atmosphere.'}</Notice></div>}
-      {(tab === 'evidence' || tab === 'ranking') && <SafetyFocusFilter />}
+      {/* The safety-goal filter changes ranking scores; the evidence catalog shows each card's safety steps instead. */}
+      {tab === 'ranking' && <SafetyFocusFilter />}
 
       <section aria-label={NAV.find((item) => item.id === tab)?.name ?? 'Methods and sources'}>
         {tab === 'evidence' && <EvidenceExplorer />}
