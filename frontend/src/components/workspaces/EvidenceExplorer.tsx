@@ -46,7 +46,7 @@ export default function EvidenceExplorer() {
     if (!entry.safety_functions.some((goal) => functions.includes(goal))) return false
     if (family !== 'all' && entry.family !== family) return false
     const query = evidenceQuery.trim().toLowerCase()
-    if (query && ![entry.investigation_id, entry.objective, entry.hardware, entry.notes, ...entry.fuels]
+    if (query && ![entry.investigation_id, entry.title, entry.objective, entry.hardware, entry.notes, ...entry.fuels, ...(entry.sensors ?? [])]
       .filter(Boolean).join(' ').toLowerCase().includes(query)) return false
     if (fuel && !entry.fuels.some((name) => name.toLowerCase().includes(fuel.toLowerCase()))) return false
     return true
@@ -86,11 +86,17 @@ export default function EvidenceExplorer() {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h3 className="font-display text-lg font-semibold text-white">{entry.investigation_id}</h3>
+            {entry.title && <p className="text-sm text-slate-200">{entry.title}</p>}
             <p className="mt-1 text-xs text-slate-300">{supplied(entry.hardware)} · {entry.family.replace('_', ' ')}</p>
           </div>
-          <span className={`rounded-full px-2 py-1 text-xs font-medium ${entry.n_tests > 0 ? 'bg-emerald-900/50 text-emerald-200' : 'bg-slate-700/50 text-slate-200'}`}>
-            {entry.n_tests > 0 ? `${entry.n_tests} loaded test(s)` : 'Catalog only'}
-          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {entry.status && entry.status !== 'archived' && <span className="rounded-full bg-amber-900/40 px-2 py-1 text-xs font-medium text-amber-200">
+              {entry.status === 'current' ? 'Current NASA project' : 'Future experiment'}
+            </span>}
+            <span className={`rounded-full px-2 py-1 text-xs font-medium ${entry.n_tests > 0 ? 'bg-emerald-900/50 text-emerald-200' : 'bg-slate-700/50 text-slate-200'}`}>
+              {entry.n_tests > 0 ? `${entry.n_tests} loaded test(s)` : 'Catalog only'}
+            </span>
+          </div>
         </div>
         <p className="mt-3 text-sm leading-relaxed text-slate-100">{entry.objective || 'Scientific objective not yet verified in the local catalog.'}</p>
         <p className="mt-2 text-xs text-slate-300">Safety relevance: {entry.safety_functions.join(' · ')}</p>
@@ -98,7 +104,8 @@ export default function EvidenceExplorer() {
           <summary className="cursor-pointer font-semibold text-orange-300">Experimental details &amp; sources</summary>
           <dl className="mt-3 grid grid-cols-[125px_1fr] gap-x-3 gap-y-2 text-xs leading-relaxed">
             <dt className="text-slate-300">Fuel / material</dt><dd className="text-slate-100">{supplied(entry.fuels)}</dd>
-            <dt className="text-slate-300">Sample / size</dt><dd className="text-slate-100">{supplied(entry.sample_shape)} / {entry.sample_size_mm == null ? 'Not reported' : `${entry.sample_size_mm} mm`}</dd>
+            <dt className="text-slate-300">Samples</dt><dd className="text-slate-100">{supplied(entry.sample_shape)}{entry.sample_size_mm != null && ` (${entry.sample_size_mm} mm)`}</dd>
+            <dt className="text-slate-300">Planned conditions</dt><dd className="text-slate-100">{supplied(entry.design_conditions)}</dd>
             <dt className="text-slate-300">Ambient oxygen</dt><dd className="text-slate-100">{entry.oxygen_location === 'ambient' ? formatRange(entry.ranges?.x_o2, (v) => v * 100, '%') : 'Not ambient / not verified'}</dd>
             <dt className="text-slate-300">Pressure</dt><dd className="text-slate-100">{formatRange(entry.ranges?.pressure_kpa, kpaToPsi, 'psi')}</dd>
             <dt className="text-slate-300">Airflow</dt><dd className="text-slate-100">{formatRange(entry.ranges?.flow_cm_s, undefined, 'cm/s')}</dd>
@@ -106,7 +113,7 @@ export default function EvidenceExplorer() {
             <dt className="text-slate-300">Measured</dt><dd className="text-slate-100">{supplied(entry.measurement_types)}</dd>
             <dt className="text-slate-300">Changed / fixed</dt><dd className="text-slate-100">{supplied(entry.varied_vars)} / {supplied(entry.fixed_vars)}</dd>
             <dt className="text-slate-300">O₂ source</dt><dd className="text-slate-100">{supplied(entry.oxygen_location)}</dd>
-            <dt className="text-slate-300">Sources</dt><dd className="break-words text-slate-100">{supplied(entry.source_refs)}</dd>
+            <dt className="text-slate-300">Sources</dt><dd className="break-words text-slate-100">{entry.source_refs.length ? entry.source_refs.map((ref, i) => <span key={ref}>{i > 0 && ', '}{ref.startsWith('http') ? <a href={ref} target="_blank" rel="noopener noreferrer" className="text-orange-300 underline underline-offset-2">{ref.includes('/wp-content/') ? 'NASA fact sheet (PDF)' : 'NASA page'}</a> : ref}</span>) : 'Not reported'}</dd>
           </dl>
           <p className="mt-3 text-xs leading-relaxed text-slate-300">{entry.notes || 'No additional source note is available.'}</p>
         </details>
@@ -128,6 +135,8 @@ export default function EvidenceExplorer() {
           <thead><tr className="border-b border-line text-slate-200"><th className="p-2">Evidence</th><th className="p-2">{a.investigation_id}</th><th className="p-2">{b.investigation_id}</th></tr></thead>
           <tbody>{([
             ['Hardware', a.hardware, b.hardware], ['Fuel', supplied(a.fuels), supplied(b.fuels)],
+            ['Changed between tests', supplied(a.varied_vars), supplied(b.varied_vars)],
+            ['Planned conditions', supplied(a.design_conditions), supplied(b.design_conditions)],
             ['Sample shape', supplied(a.sample_shape), supplied(b.sample_shape)],
             ['Ambient O₂', a.oxygen_location === 'ambient' ? formatRange(a.ranges?.x_o2, (v) => v * 100, '%') : 'Not ambient', b.oxygen_location === 'ambient' ? formatRange(b.ranges?.x_o2, (v) => v * 100, '%') : 'Not ambient'],
             ['Sensors', supplied(a.sensors), supplied(b.sensors)], ['Tests loaded', String(a.n_tests), String(b.n_tests)],

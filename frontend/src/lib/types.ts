@@ -33,6 +33,12 @@ export interface InvestigationSummary {
   varied_vars: string[]
   fixed_vars: string[]
   // Optional sourced fields. The UI displays "not provided" when absent.
+  title?: string
+  /** archived = flown (data may be in PSI); current/future = no PSI data yet. */
+  status?: 'archived' | 'current' | 'future'
+  gravity?: string
+  /** Planned/documented test ranges from NASA fact sheets, not measured values. */
+  design_conditions?: string | null
   sample_shape?: string | null
   sample_size_mm?: number | null
   sensors?: string[]
