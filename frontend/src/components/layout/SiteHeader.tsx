@@ -32,6 +32,8 @@ export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
         Skip to content
       </a>
       <header
+        // Leaves room for the docked chat panel on wide screens (see ChatWidget).
+        style={{ right: 'var(--chat-dock, 0px)' }}
         className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${
           solid ? 'border-line/60 bg-base/80 backdrop-blur-md' : 'border-transparent bg-transparent'
         }`}
