@@ -1,0 +1,110 @@
+test_id,investigation_id,series_id,source_ref,fuel_name,flow_cm_s,test_number,aging_measurement,test_date,heater_resistance_ratio,duration_s,primary_aging_s,primary_mixing_s,net_aging_s,description_as_reported,heating_level,flow_condition,smoke_aged,shuttle_detector_used,ptrak_used,reburn
+SAME-R-51,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 51 (Kapton)",kapton,8.1,51,False,21-Jul-2010,1.38,60.0,11.0,8.0,38.0,B.L. new formula,baseline,,False,False,,False
+SAME-R-51a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 51a (Kapton)",kapton,8.1,51a,True,22-Jul-2010,1.38,60.0,,,261.0,B.L. new formula,baseline,,True,False,,False
+SAME-R-61,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 61 (Kapton)",kapton,8.1,61,False,2-Aug-2010,1.38,60.0,11.0,8.0,38.0,Baseline Aging,baseline,,True,False,,False
+SAME-R-61a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 61a (Kapton)",kapton,8.1,61a,True,2-Aug-2010,1.38,,,,807.0,aged,baseline,,True,False,,False
+SAME-R-62,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 62 (Kapton)",kapton,8.1,62,False,2-Aug-2010,1.48,60.0,11.0,8.0,39.0,High Temp aging,high,,True,False,,False
+SAME-R-62a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 62a (Kapton)",kapton,8.1,62a,True,2-Aug-2010,1.48,,,,808.0,aged,high,,True,False,,False
+SAME-R-70,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 70 (Kapton)",kapton,8.1,70,False,24-Aug-2010,1.48,60.0,720.0,8.0,747.0,High temp aged STS det,high,,True,True,,False
+SAME-R-73,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 73 (Kapton)",kapton,8.1,73,False,26-Aug-2010,1.38,60.0,11.0,8.0,33.0,Baseline Aging,baseline,,True,False,,False
+SAME-R-73a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 73a (Kapton)",kapton,8.1,73a,True,26-Aug-2010,1.38,,,,560.0,aged,baseline,,True,False,,False
+SAME-R-75,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 75 (Kapton)",kapton,8.1,75,False,26-Aug-2010,1.43,60.0,11.0,8.0,32.0,Mid Temp aging (no Ptrak),mid,,True,False,False,False
+SAME-R-75a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 75a (Kapton)",kapton,8.1,75a,True,26-Aug-2010,1.43,,,,563.0,aged,mid,,True,False,False,False
+SAME-R-77,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 77 (Kapton)",kapton,8.1,77,False,26-Aug-2010,1.48,60.0,11.0,8.0,31.0,High Temp aging,high,,True,False,,False
+SAME-R-77a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 77a (Kapton)",kapton,8.1,77a,True,26-Aug-2010,1.48,,,,559.0,aged,high,,True,False,,False
+SAME-R-85,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 85 (Kapton)",kapton,8.1,85,False,30-Aug-2010,1.43,60.0,11.0,8.0,33.0,Mid Temp aging run. Repeat 75,mid,,True,False,,False
+SAME-R-85a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 85a (Kapton)",kapton,8.1,85a,True,30-Aug-2010,1.43,,,,563.0,aged,mid,,True,False,,False
+SAME-R-90,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 90 (Kapton)",kapton,8.1,90,False,30-Aug-2010,1.43,60.0,11.0,8.0,38.0,Mid Temp aging reburn 85,mid,,True,False,,True
+SAME-R-90a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 90a (Kapton)",kapton,8.1,90a,True,30-Aug-2010,1.43,,,,569.0,aged,mid,,True,False,,True
+SAME-R-92,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 92 (Kapton)",kapton,8.1,92,False,7-Sep-2010,1.38,60.0,11.0,8.0,35.0,Baseline STS det,baseline,,False,True,,False
+SAME-R-93,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 93 (Kapton)",kapton,8.1,93,False,7-Sep-2010,1.43,60.0,11.0,8.0,36.0,Mid Temp aging run 75 repeat,mid,,True,False,,False
+SAME-R-93a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 93a (Kapton)",kapton,8.1,93a,True,7-Sep-2010,1.43,,,,568.0,aged,mid,,True,False,,False
+SAME-R-94,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 94 (Kapton)",kapton,8.1,94,False,7-Sep-2010,1.45,60.0,11.0,8.0,42.0,Mid Temp aging run mid high,mid,,True,False,,False
+SAME-R-94a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 94a (Kapton)",kapton,8.1,94a,True,7-Sep-2010,1.45,,,,567.0,aged,mid,,True,False,,False
+SAME-R-101,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 101 (Kapton)",kapton,0.0,101,False,8-Sep-2010,1.48,60.0,11.0,8.0,29.0,No flow run w/ aging,,none,True,False,,False
+SAME-R-101a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 101a (Kapton)",kapton,0.0,101a,True,8-Sep-2010,1.48,,,,561.0,aged,,none,True,False,,False
+SAME-R-102,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 102 (Kapton)",kapton,0.0,102,False,8-Sep-2010,1.48,120.0,11.0,8.0,28.0,No flow run w/ aging,,none,True,False,,False
+SAME-R-102a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 102a (Kapton)",kapton,0.0,102a,True,8-Sep-2010,1.48,,,,563.0,aged,,none,True,False,,False
+SAME-R-108,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 108 (Kapton)",kapton,1.0,108,False,9-Sep-2010,1.48,60.0,11.0,8.0,30.0,Low flow run w/aging,,low,True,False,,False
+SAME-R-108a,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 108a (Kapton)",kapton,1.0,108a,True,9-Sep-2010,1.48,,,,560.0,aged,,low,True,False,,False
+SAME-R-114,SAME-R,Kapton,"PSI-101, experimental table, SAME-R test 114 (Kapton)",kapton,2.0,114,False,9-Sep-2010,1.43,60.0,11.0,8.0,28.0,low flow run w STS no Ptrak,,low,False,True,False,False
+SAME-R-48,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 48 (Silicone)",silicone,8.0,48,False,16-Jul-2010,1.304,60.0,11.0,8.0,62.0,Low Temp,low,,False,False,,False
+SAME-R-53,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 53 (Silicone)",silicone,8.1,53,False,22-Jul-2010,1.35,60.0,1.0,8.0,52.0,HighTemp,high,,False,False,,False
+SAME-R-59,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 59 (Silicone)",silicone,8.1,59,False,30-Jul-2010,1.327,60.0,11.0,8.0,24.0,baseline aged,baseline,,True,False,,False
+SAME-R-59a,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 59a (Silicone)",silicone,8.1,59a,True,30-Jul-2010,1.327,,,,856.0,aged,baseline,,True,False,,False
+SAME-R-60,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 60 (Silicone)",silicone,8.1,60,False,30-Jul-2010,1.35,60.0,11.0,8.0,49.0,Htemp ageing,high,,True,False,,False
+SAME-R-60a,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 60a (Silicone)",silicone,8.1,60a,True,30-Jul-2010,1.35,,,,856.0,aged,high,,True,False,,False
+SAME-R-65,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 65 (Silicone)",silicone,8.1,65,False,23-Aug-2010,1.327,60.0,11.0,8.0,50.0,Baseline long aging,baseline,,True,False,,False
+SAME-R-65a,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 65a (Silicone)",silicone,8.1,65a,True,23-Aug-2010,1.327,,,,1923.0,aged,baseline,,True,False,,False
+SAME-R-66,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 66 (Silicone)",silicone,8.1,66,False,23-Aug-2010,1.36,60.0,11.0,8.0,42.0,High T aging,high,,True,False,,False
+SAME-R-66a,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 66a (Silicone)",silicone,8.1,66a,True,23-Aug-2010,1.36,,,,837.0,aged,high,,True,False,,False
+SAME-R-67,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 67 (Silicone)",silicone,8.1,67,False,24-Aug-2010,1.35,60.0,720.0,8.0,751.0,High temp aged,high,,True,False,,False
+SAME-R-72,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 72 (Silicone)",silicone,8.1,72,False,25-Aug-2010,1.327,60.0,11.0,8.0,42.0,Baseline STS det,baseline,,False,True,,False
+SAME-R-86,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 86 (Silicone)",silicone,8.1,86,False,30-Aug-2010,1.345,60.0,11.0,8.0,50.0,Mid temp aging,mid,,True,False,,False
+SAME-R-86a,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 86a (Silicone)",silicone,8.1,86a,True,30-Aug-2010,1.345,,,,628.0,aged,mid,,True,False,,False
+SAME-R-91,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 91 (Silicone)",silicone,8.1,91,False,7-Sep-2010,1.327,60.0,11.0,8.0,46.0,Baseline STS det,baseline,,False,True,,False
+SAME-R-99,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 99 (Silicone)",silicone,0.0,99,False,8-Sep-2010,1.35,60.0,11.0,8.0,48.0,No flow run w/aging,,none,True,False,,False
+SAME-R-99a,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 99a (Silicone)",silicone,0.0,99a,True,8-Sep-2010,1.35,,,,627.0,aged,,none,True,False,,False
+SAME-R-103,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 103 (Silicone)",silicone,1.0,103,False,9-Sep-2010,1.35,60.0,11.0,8.0,48.0,low flow run w/ aging,,low,True,False,,False
+SAME-R-103a,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 103a (Silicone)",silicone,1.0,103a,True,9-Sep-2010,1.35,,,,619.0,aged,,low,True,False,,False
+SAME-R-104,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 104 (Silicone)",silicone,0.0,104,False,9-Sep-2010,1.35,60.0,11.0,8.0,51.0,No flow run w/ aging,,none,True,False,,False
+SAME-R-104a,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 104a (Silicone)",silicone,0.0,104a,True,9-Sep-2010,1.35,,,,636.0,aged,,none,True,False,,False
+SAME-R-109,SAME-R,Silicone,"PSI-101, experimental table, SAME-R test 109 (Silicone)",silicone,2.0,109,False,9-Sep-2010,1.35,60.0,11.0,8.0,28.0,low flow run w STS,,low,False,True,,False
+SAME-R-49,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 49 (Lampwick)",lampwick,8.0,49,False,19-Jul-2010,1.251,60.0,11.0,8.0,51.0,B.L. High RT/R0,high,,False,False,,False
+SAME-R-54,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 54 (Lampwick)",lampwick,8.1,54,False,29-Jul-2010,1.245,60.0,11.0,8.0,57.0,Baseline,baseline,,False,False,,False
+SAME-R-55,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 55 (Lampwick)",lampwick,8.1,55,False,29-Jul-2010,1.245,60.0,11.0,8.0,47.0,High RT/R0 test aging,high,,True,False,,False
+SAME-R-55a,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 55a (Lampwick)",lampwick,8.1,55a,True,29-Jul-2010,1.245,,,,218.0,aged,high,,True,False,,False
+SAME-R-57-lampwick,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 57 (Lampwick)",lampwick,8.1,57,False,29-Jul-2010,1.253,60.0,11.0,8.0,,High RT/R0 reburn sample,high,,False,False,,True
+SAME-R-68,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 68 (Lampwick)",lampwick,8.1,68,False,24-Aug-2010,1.28,60.0,720.0,8.0,747.0,High temp aged STS det,high,,True,True,,False
+SAME-R-78,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 78 (Lampwick)",lampwick,8.1,78,False,26-Aug-2010,1.245,60.0,11.0,8.0,37.0,Baseline aging,baseline,,True,False,,False
+SAME-R-78a,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 78a (Lampwick)",lampwick,8.1,78a,True,26-Aug-2010,1.245,,,,581.0,aged,baseline,,True,False,,False
+SAME-R-80,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 80 (Lampwick)",lampwick,8.1,80,False,26-Aug-2010,1.28,60.0,11.0,8.0,40.0,High temp aging,high,,True,False,,False
+SAME-R-80a,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 80a (Lampwick)",lampwick,8.1,80a,True,26-Aug-2010,1.28,,,,580.0,aged,high,,True,False,,False
+SAME-R-82,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 82 (Lampwick)",lampwick,8.1,82,False,26-Aug-2010,1.265,60.0,11.0,8.0,39.0,Mid temp aging,mid,,True,False,,False
+SAME-R-82a,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 82a (Lampwick)",lampwick,8.1,82a,True,27-Aug-2010,1.265,,,,579.0,aged,mid,,True,False,,False
+SAME-R-88,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 88 (Lampwick)",lampwick,8.1,88,False,30-Aug-2010,1.245,60.0,11.0,8.0,,Baseline STS det,baseline,,False,True,,False
+SAME-R-96,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 96 (Lampwick)",lampwick,0.0,96,False,7-Sep-2010,1.245,60.0,11.0,8.0,34.0,No flow run w/aging,,none,True,False,,False
+SAME-R-96a,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 96a (Lampwick)",lampwick,0.0,96a,True,7-Sep-2010,1.245,,,,582.0,aged,,none,True,False,,False
+SAME-R-98,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 98 (Lampwick)",lampwick,0.0,98,False,8-Sep-2010,1.28,60.0,11.0,8.0,37.0,No flow run w/aging,,none,True,False,,False
+SAME-R-98a,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 98a (Lampwick)",lampwick,0.0,98a,True,8-Sep-2010,1.28,,,,585.0,aged,,none,True,False,,False
+SAME-R-106,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 106 (Lampwick)",lampwick,0.0,106,False,9-Sep-2010,1.28,60.0,11.0,8.0,30.0,No flow run w/aging,,none,True,False,,False
+SAME-R-106a,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 106a (Lampwick)",lampwick,0.0,106a,True,9-Sep-2010,1.28,,,,558.0,aged,,none,True,False,,False
+SAME-R-110,SAME-R,Lampwick,"PSI-101, experimental table, SAME-R test 110 (Lampwick)",lampwick,2.0,110,False,9-Sep-2010,1.28,60.0,11.0,8.0,21.0,low flow run w/STS,,low,False,True,,False
+SAME-R-50,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 50 (Teflon)",teflon,8.1,50,False,20-Jul-2010,1.452,60.0,11.0,8.0,33.0,B.L. High RT/R0,high,,False,False,,False
+SAME-R-56,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 56 (Teflon)",teflon,8.1,56,False,29-Jul-2010,1.445,60.0,11.0,8.0,41.0,Baseline,baseline,,False,False,,False
+SAME-R-57-teflon,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 57 (Teflon)",teflon,8.1,57,False,29-Jul-2010,1.253,60.0,11.0,8.0,,High RT/R0 reburn sample,high,,False,False,,True
+SAME-R-58,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 58 (Teflon)",teflon,8.1,58,False,30-Jul-2010,1.445,60.0,11.0,8.0,34.0,Baseline aging,baseline,,True,False,,False
+SAME-R-58a,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 58a (Teflon)",teflon,8.1,58a,True,30-Jul-2010,1.445,,,,805.0,aged,baseline,,True,False,,False
+SAME-R-69,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 69 (Teflon)",teflon,8.1,69,False,24-Aug-2010,1.45,60.0,720.0,8.0,745.0,High temp aged STS det,high,,True,True,,False
+SAME-R-79,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 79 (Teflon)",teflon,8.1,79,False,26-Aug-2010,1.445,60.0,11.0,8.0,33.0,Baseline aging,baseline,,True,False,,False
+SAME-R-79a,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 79a (Teflon)",teflon,8.1,79a,True,26-Aug-2010,1.445,,,,560.0,aged,baseline,,True,False,,False
+SAME-R-81,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 81 (Teflon)",teflon,8.1,81,False,26-Aug-2010,1.45,60.0,11.0,8.0,30.0,High temp aging,high,,True,False,,False
+SAME-R-81a,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 81a (Teflon)",teflon,8.1,81a,True,27-Aug-2010,1.45,,,,559.0,aged,high,,True,False,,False
+SAME-R-83,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 83 (Teflon)",teflon,8.1,83,False,26-Aug-2010,1.448,60.0,11.0,8.0,30.0,Mid temp aging,mid,,True,False,,False
+SAME-R-83a,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 83a (Teflon)",teflon,8.1,83a,True,27-Aug-2010,1.448,,,,557.0,aged,mid,,True,False,,False
+SAME-R-89,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 89 (Teflon)",teflon,8.1,89,False,30-Aug-2010,1.445,60.0,11.0,8.0,31.0,Baseline STS det,baseline,,False,True,,False
+SAME-R-100,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 100 (Teflon)",teflon,0.0,100,False,8-Sep-2010,1.45,60.0,11.0,8.0,29.0,No flow run w/ aging,,none,True,False,,False
+SAME-R-100a,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 100a (Teflon)",teflon,0.0,100a,True,8-Sep-2010,1.45,,,,560.0,aged,,none,True,False,,False
+SAME-R-105,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 105 (Teflon)",teflon,0.0,105,False,9-Sep-2010,1.45,60.0,11.0,8.0,24.0,No flow run w/ aging,,none,True,False,,False
+SAME-R-105a,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 105a (Teflon)",teflon,0.0,105a,True,9-Sep-2010,1.45,,,,559.0,aged,,none,True,False,,False
+SAME-R-111,SAME-R,Teflon,"PSI-101, experimental table, SAME-R test 111 (Teflon)",teflon,2.0,111,False,9-Sep-2010,1.45,60.0,11.0,8.0,43.0,low flow run w/ STS,,low,False,True,,False
+SAME-R-52,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 52 (Pyrell)",pyrell,8.1,52,False,22-Jul-2010,1.22,60.0,11.0,8.0,,Baseline,baseline,,False,False,,False
+SAME-R-63,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 63 (Pyrell)",pyrell,8.1,63,False,23-Aug-2010,1.22,60.0,11.0,8.0,56.0,Baseline Aging,baseline,,True,False,,False
+SAME-R-63a,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 63a (Pyrell)",pyrell,8.1,63a,True,23-Aug-2010,1.22,,,,840.0,aged,baseline,,True,False,,False
+SAME-R-64,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 64 (Pyrell)",pyrell,8.1,64,False,23-Aug-2010,1.23,60.0,11.0,8.0,47.0,High Temp aging,high,,True,False,,False
+SAME-R-64a,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 64a (Pyrell)",pyrell,8.1,64a,True,23-Aug-2010,1.23,,,,842.0,aged,high,,True,False,,False
+SAME-R-71,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 71 (Pyrell)",pyrell,8.1,71,False,24-Aug-2010,1.23,60.0,720.0,8.0,750.0,High temp aged STS det,high,,True,True,,False
+SAME-R-74,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 74 (Pyrell)",pyrell,8.1,74,False,26-Aug-2010,1.22,60.0,11.0,8.0,48.0,Baseline Aging,baseline,,True,False,,False
+SAME-R-74a,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 74a (Pyrell)",pyrell,8.1,74a,True,26-Aug-2010,1.22,,,,623.0,aged,baseline,,True,False,,False
+SAME-R-76,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 76 (Pyrell)",pyrell,8.1,76,False,26-Aug-2010,1.23,60.0,11.0,8.0,51.0,High Temp aging,high,,True,False,,False
+SAME-R-76a,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 76a (Pyrell)",pyrell,8.1,76a,True,26-Aug-2010,1.23,,,,625.0,aged,high,,True,False,,False
+SAME-R-84,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 84 (Pyrell)",pyrell,8.1,84,False,30-Aug-2010,1.225,60.0,11.0,8.0,53.0,Mid Temp aging retry,mid,,True,False,,False
+SAME-R-84a,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 84a (Pyrell)",pyrell,8.1,84a,True,30-Aug-2010,1.225,,,,632.0,aged,mid,,True,False,,False
+SAME-R-87,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 87 (Pyrell)",pyrell,8.1,87,False,30-Aug-2010,1.22,60.0,11.0,8.0,45.0,Baseline STS det,baseline,,False,True,,False
+SAME-R-95,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 95 (Pyrell)",pyrell,0.0,95,False,7-Sep-2010,1.22,60.0,11.0,8.0,38.0,No flow run w/ aging,,none,True,False,,False
+SAME-R-95a,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 95a (Pyrell)",pyrell,0.0,95a,True,7-Sep-2010,1.22,,,,,aged,,none,True,False,,False
+SAME-R-97,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 97 (Pyrell)",pyrell,0.0,97,False,8-Sep-2010,1.23,60.0,11.0,8.0,48.0,No flow run w/aging,,none,True,False,,False
+SAME-R-97a,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 97a (Pyrell)",pyrell,0.0,97a,True,8-Sep-2010,1.23,,,,624.0,aged,,none,True,False,,False
+SAME-R-107,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 107 (Pyrell)",pyrell,1.0,107,False,9-Sep-2010,1.23,60.0,11.0,8.0,32.0,Low flow run w/aging,,low,True,False,,False
+SAME-R-107a,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 107a (Pyrell)",pyrell,1.0,107a,True,9-Sep-2010,1.23,,,,559.0,aged,,low,True,False,,False
+SAME-R-113,SAME-R,Pyrell,"PSI-101, experimental table, SAME-R test 113 (Pyrell)",pyrell,2.0,113,False,9-Sep-2010,1.23,60.0,11.0,8.0,31.0,low flow run w STS,,low,False,True,,False
