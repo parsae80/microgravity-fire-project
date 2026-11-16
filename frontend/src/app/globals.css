@@ -119,3 +119,10 @@
 .chat-dot { animation: chat-dot 1.2s infinite ease-in-out; }
 .chat-dot:nth-child(2) { animation-delay: 0.15s; }
 .chat-dot:nth-child(3) { animation-delay: 0.3s; }
+
+/* Shared scientific form fields for the redesigned workspaces. */
+@layer components {
+  .lab-input {
+    @apply w-full min-w-0 rounded-lg border border-line bg-base px-3 py-2 text-sm text-ink placeholder:text-muted/70;
+  }
+}
