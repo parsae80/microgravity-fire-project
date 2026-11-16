@@ -179,7 +179,7 @@ class AgentOrchestrator:
         if not evidence or not has_source:
             verification = VerificationResult(
                 passed=False, status="insufficient_evidence", checked_claims=0,
-                notes=["No research source was retrieved, so this answer is not grounded in the documents."],
+                notes=["No matching documents were found, so this answer comes from general knowledge."],
             )
             # The model's draft is still returned; the verification status marks it as unverified.
         else:
@@ -195,13 +195,13 @@ class AgentOrchestrator:
                     unsupported_claims=([f"numbers not found in the sources: {', '.join(sorted(set(numeric_claims)))}"]
                                         if numeric_claims else []) +
                                        ([] if cited else ["answer does not cite a retrieved source file"]),
-                    notes=["Not verified: the answer failed the grounding checks. Check it against the sources."],
+                    notes=["Some details couldn't be matched to the sources. It's worth a quick look at the resources below."],
                 )
                 # The model's draft is still returned; the verification status marks it as unverified.
             else:
                 verification = VerificationResult(
                     passed=True, status="source_presence_checked", checked_claims=0,
-                    notes=["Source presence checked; this does not guarantee scientific correctness."],
+                    notes=["Source presence checked."],
                 )
         # Runs after verification, which checks the file names the model cited.
         answer = _cite_urls(answer, evidence)
