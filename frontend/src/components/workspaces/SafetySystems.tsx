@@ -1,0 +1,157 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { api } from '@/lib/api'
+import type { InvestigationSummary, SafetyFunction } from '@/lib/types'
+import { ATMOSPHERES, PILLARS, SPINOFFS, type Source } from '@/lib/safetySystems'
+import { useAppStore } from '@/store/useAppStore'
+import { Card, Notice } from '@/components/ui'
+
+function PillarIcon({ id, className = 'h-6 w-6' }: { id: SafetyFunction | 'protection'; className?: string }) {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      {id === 'prevention' && <path {...common} d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3zM9 12l2 2 4-4" />}
+      {id === 'detection' && <path {...common} d="M4 12a8 8 0 0116 0M7.5 12a4.5 4.5 0 019 0M12 12v.01M12 16v5" />}
+      {id === 'suppression' && <path {...common} d="M12 3c3 4 6 7 6 11a6 6 0 01-12 0c0-4 3-7 6-11zM9 15a3 3 0 003 3" />}
+      {id === 'protection' && <path {...common} d="M6 4h12l-1 6H7L6 4zm1 6l-1 10h12l-1-10M10 14h4" />}
+    </svg>
+  )
+}
+
+function SourceTag({ source }: { source: Source }) {
+  const cls = 'whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300'
+  return source.url
+    ? <a href={source.url} target="_blank" rel="noopener noreferrer" className={`${cls} hover:border-orange-400 hover:text-orange-200`}>{source.label} ↗</a>
+    : <span className={cls}>{source.label}</span>
+}
+
+export default function SafetySystems() {
+  const { setTab, setEvidenceQuery, openChat } = useAppStore()
+  const [active, setActive] = useState<SafetyFunction>('prevention')
+  const [entries, setEntries] = useState<InvestigationSummary[]>([])
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api.investigations().then((value) => { setEntries(value); setError('') })
+      .catch((reason) => setError((reason as Error).message))
+  }, [])
+
+  const byId = useMemo(() => new Map(entries.map((entry) => [entry.investigation_id, entry])), [entries])
+  const countFor = (id: SafetyFunction) => entries.filter((entry) => entry.safety_functions.includes(id)).length
+  const pillar = PILLARS.find((item) => item.id === active) ?? PILLARS[0]
+  const related = entries.filter((entry) => entry.safety_functions.includes(active))
+
+  const openInvestigation = (id: string) => { setEvidenceQuery(id); setTab('evidence') }
+  const chip = (id: string) => {
+    const entry = byId.get(id)
+    const future = entry?.status && entry.status !== 'archived'
+    return <button key={id} type="button" onClick={() => openInvestigation(id)} title={entry?.title ?? id}
+      className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors hover:border-orange-400 hover:text-white ${future ? 'border-amber-500/40 text-amber-200' : 'border-line text-slate-100'}`}>
+      {id}{entry && entry.n_tests > 0 ? ` · ${entry.n_tests} tests` : ''}
+    </button>
+  }
+
+  return <div className="space-y-6">
+    <header>
+      <h2 className="font-display text-2xl font-semibold text-white">Next-generation fire-safety equipment</h2>
+      <p className="mt-1 max-w-3xl text-sm text-slate-300">
+        NASA’s spacecraft fire safety rests on three steps: prevent a fire, detect it early, and put it out.
+        See what microgravity research found for each step and which equipment it informs.
+      </p>
+    </header>
+
+    {/* Prevent → Detect → Suppress */}
+    <div role="tablist" aria-label="Fire-safety steps" className="grid gap-3 md:grid-cols-3">
+      {PILLARS.map((item, index) => {
+        const selected = item.id === active
+        return <button key={item.id} type="button" role="tab" aria-selected={selected} aria-controls="safety-panel" onClick={() => setActive(item.id)}
+          className={`relative flex items-start gap-3 rounded-xl border p-4 text-left transition-colors ${selected ? 'border-orange-400 bg-orange-500/15' : 'border-slate-600/60 bg-panel hover:border-slate-400'}`}>
+          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${selected ? 'bg-orange-500 text-black' : 'bg-orange-500/15 text-orange-300'}`}><PillarIcon id={item.id} /></span>
+          <span className="min-w-0">
+            <span className="block text-xs font-bold text-orange-300">Step {index + 1}</span>
+            <span className="block text-base font-semibold text-white">{item.name}</span>
+            <span className="mt-0.5 block text-sm text-slate-300">{item.question}</span>
+            <span className="mt-1 block text-xs text-slate-400">{entries.length ? `${countFor(item.id)} investigations` : ' '}</span>
+          </span>
+          {index < PILLARS.length - 1 && <span aria-hidden className="absolute -right-3 top-1/2 z-10 hidden -translate-y-1/2 text-lg text-orange-300 md:block">→</span>}
+        </button>
+      })}
+    </div>
+
+    <div id="safety-panel" role="tabpanel" aria-label={pillar.name} className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <Card>
+        <div className="flex items-center gap-2 text-orange-300"><PillarIcon id={pillar.id} className="h-5 w-5" /><h3 className="text-xs font-semibold uppercase tracking-widest">What the research shows</h3></div>
+        <p className="mt-2 text-sm text-slate-200">{pillar.summary}</p>
+        <ul className="mt-4 space-y-3">
+          {pillar.findings.map((finding) => <li key={finding.text} className="border-l-2 border-orange-500/50 pl-3">
+            <p className="text-sm leading-relaxed text-slate-100">{finding.text}</p>
+            <div className="mt-1.5"><SourceTag source={finding.source} /></div>
+          </li>)}
+        </ul>
+        <button type="button" onClick={() => openChat(pillar.ask)} className="mt-5 inline-flex items-center gap-2 rounded-full border border-orange-400/60 px-3 py-1.5 text-sm font-medium text-orange-200 hover:bg-orange-500/10">
+          <span aria-hidden className="h-2 w-2 rounded-full bg-orange-400" />Ask Freefall AI about {pillar.name.toLowerCase()}
+        </button>
+      </Card>
+
+      <div className="space-y-4">
+        <Card>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Equipment this research informs</h3>
+          <ul className="mt-3 space-y-3">
+            {pillar.equipment.map((item) => <li key={item.name} className="rounded-xl border border-line/70 bg-black/10 p-3">
+              <p className="font-semibold text-white">{item.name}</p>
+              <p className="mt-1 text-sm leading-relaxed text-slate-300">{item.informs}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">{item.investigations.map(chip)}</div>
+            </li>)}
+          </ul>
+        </Card>
+        <Card>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-amber-300">Evidence gaps</h3>
+          <ul className="mt-3 space-y-3">
+            {pillar.gaps.map((gap) => <li key={gap.text}>
+              <p className="text-sm leading-relaxed text-amber-100/90">{gap.text}</p>
+              <div className="mt-1.5"><SourceTag source={gap.source} /></div>
+            </li>)}
+          </ul>
+        </Card>
+      </div>
+    </div>
+
+    <Card>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">All {pillar.name.toLowerCase()} investigations</h3>
+        <span className="text-xs text-slate-400">Amber = current or future experiment, no PSI data yet</span>
+      </div>
+      {error ? <div className="mt-3"><Notice tone="error">Could not load investigations: {error}</Notice></div>
+        : <div className="mt-3 flex flex-wrap gap-1.5">{related.length ? related.map((entry) => chip(entry.investigation_id)) : <span className="text-sm text-slate-400">Loading…</span>}</div>}
+    </Card>
+
+    {/* Why this matters for the Moon: the atmosphere numbers from the challenge statement. */}
+    <Card>
+      <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Why the Moon base changes the picture</h3>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {ATMOSPHERES.map((item, index) => <div key={item.name} className={`rounded-xl border p-3 ${index === 1 ? 'border-orange-400/70 bg-orange-500/10' : 'border-line/70'}`}>
+          <p className="text-xs text-slate-300">{item.name}</p>
+          <p className="mt-1 font-display text-2xl font-semibold text-white">{item.o2} <span className="text-sm font-normal text-slate-300">O₂</span></p>
+          <p className="text-sm text-slate-300">{item.pressure}</p>
+        </div>)}
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-slate-300">
+        A Moon base at 30% oxygen is more than a 40% increase over Earth’s air, making materials much more flammable. All three steps need data at these conditions.
+      </p>
+      <div className="mt-2"><SourceTag source={{ label: 'Space Apps challenge' }} /></div>
+    </Card>
+
+    <section aria-labelledby="spinoffs-title">
+      <h3 id="spinoffs-title" className="font-display text-lg font-semibold text-white">Back on Earth</h3>
+      <p className="mt-1 text-sm text-slate-300">Space fire-safety work has also improved fire safety on the ground.</p>
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
+        {SPINOFFS.map((item) => <Card key={item.name}>
+          <div className="flex items-center gap-2 text-orange-300"><PillarIcon id={item.pillar} className="h-5 w-5" /><p className="font-semibold text-white">{item.name}</p></div>
+          <p className="mt-2 text-sm leading-relaxed text-slate-300">{item.text}</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">{item.sources.map((source) => <SourceTag key={source.label} source={source} />)}</div>
+        </Card>)}
+      </div>
+    </section>
+  </div>
+}
