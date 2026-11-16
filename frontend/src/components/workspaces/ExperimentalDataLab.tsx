@@ -3,6 +3,8 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useState } from 'react'
 import { Card, Notice } from '@/components/ui'
+import { api } from '@/lib/api'
+import type { DatasetInfo } from '@/lib/types'
 import { useAppStore } from '@/store/useAppStore'
 import {
   EMPTY_MAPPING, INVESTIGATIONS, MAX_FILE_BYTES, detectStepChanges, inferMapping,
@@ -11,7 +13,7 @@ import {
   scientificCoverage, scientificProfile,
   scientificSeriesInsights, scientificStatistics, scientificGroupSummary,
   scientificDerivedFeatures,
-  buildInsightCharts, INSIGHT_SECTIONS, engineeredDatasetStatistics, engineerRecordFeatures,
+  buildInsightCharts, INSIGHT_SECTIONS, suggestInvestigationType, engineeredDatasetStatistics, engineerRecordFeatures,
   engineerSelectedTimeSeries, extractionPriorityStatus,
   type DataRow, type InsightChart, type InvestigationType, type Mapping, type ParsedData,
 } from '@/lib/experimentUpload'
@@ -82,6 +84,24 @@ const SECTION_HINT: Record<string,string> = {
 
 export default function ExperimentalDataLab() {
   const openChat = useAppStore((s) => s.openChat)
+  // Where the analysed table came from: a cleaned NASA PSI table from this project, or the user's own file.
+  const [source,setSource] = useState<{kind:'nasa';info:DatasetInfo}|{kind:'upload'}|null>(null)
+  const [datasets,setDatasets] = useState<DatasetInfo[]>([])
+  const [datasetChoice,setDatasetChoice] = useState('')
+  useEffect(()=>{api.datasets().then(setDatasets).catch(()=>setDatasets([]))},[])
+  async function loadDataset(file:string) {
+    setDatasetChoice(file)
+    setData(null);setSheets([]);setParseError('');setSelectedId('');setSelectedSourceRow(null);setSelectedSeriesId('')
+    const info=datasets.find(d=>d.file===file)
+    if(!file||!info){setSource(null);return}
+    setLoading(true)
+    try {
+      const parsed=parseUserData(await api.datasetText(file),file)
+      const reference=(INVESTIGATIONS as string[]).includes(info.investigation_id??'')?info.investigation_id as InvestigationType:(suggestInvestigationType(file)??'Other / unknown')
+      setKind(reference);adopt(parsed,reference);setSource({kind:'nasa',info})
+    } catch(e){setParseError((e as Error).message);setSource(null)}
+    finally{setLoading(false)}
+  }
   const [kind,setKind] = useState<InvestigationType>('Other / unknown')
   const [data,setData] = useState<ParsedData|null>(null)
   const [sheets,setSheets] = useState<Sheet[]>([])
@@ -116,6 +136,7 @@ export default function ExperimentalDataLab() {
   }
   async function upload(file:File|null) {
     setData(null);setSheets([]);setParseError('');setSelectedId('');setSelectedSourceRow(null);setSelectedSeriesId('')
+    setDatasetChoice('');setSource(file?{kind:'upload'}:null)
     if (!file) return
     if (file.size>MAX_FILE_BYTES) {setParseError('Maximum file size: 10 MB. Split large files before analysis.');return}
     const ext=file.name.split('.').pop()?.toLowerCase()
@@ -246,11 +267,30 @@ export default function ExperimentalDataLab() {
   return <div className="space-y-5">
     <header>
       <h2 className="font-display text-2xl font-semibold text-white">Experimental Data Lab</h2>
-      <p className="mt-1 text-sm text-slate-200">Explore experimental conditions, source-recorded measurements and calculated descriptive features for your uploaded file.</p>
+      <p className="mt-1 text-sm text-slate-200">Explore experimental conditions, recorded measurements and calculated descriptive features for a NASA PSI test table or your own file.</p>
     </header>
-    <Notice tone="info">All chart data comes from the file you upload. Data is parsed locally. NASA investigation names provide mapping hints only; no datasets are fetched from NASA.</Notice>
+    <Notice tone="info">Analyse a NASA PSI test table from this project (cleaned: units converted, problems flagged) or upload your own file. Your own files are parsed locally in the browser and are never uploaded to our server.</Notice>
     <div className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
       <div className="space-y-4">
+        <Card title="NASA PSI dataset">
+          <label htmlFor="psi-dataset" className="block text-sm font-medium text-slate-100">Choose a test table</label>
+          <select id="psi-dataset" className="lab-input mt-2" value={datasetChoice} onChange={(e)=>void loadDataset(e.target.value)}>
+            <option value="">{datasets.length?'Select a NASA PSI table…':'No PSI tables available'}</option>
+            {[...datasets].sort((a,b)=>(a.investigation_id??a.file).localeCompare(b.investigation_id??b.file)).map(d=>{
+              const tests=d.record_types.test??0, summary=d.n_rows-tests
+              const flavour=d.file.match(/_(Normal|Inverse) Flames?\.csv$/)?.[1]
+              return <option key={d.file} value={d.file}>
+                {d.investigation_id??d.file}{flavour?` (${flavour.toLowerCase()})`:''}{d.psi_id?` · ${d.psi_id}`:''} · {tests?`${tests} tests`:`${summary} summary rows`}
+              </option>
+            })}
+          </select>
+          {source?.kind==='nasa'&&<div className="mt-3 space-y-1 text-xs text-slate-300">
+            <p className="font-semibold text-slate-100">{source.info.title ?? source.info.investigation_id}</p>
+            <p>{source.info.n_rows.toLocaleString()} rows · {source.info.n_columns} columns{(source.info.record_types.test??0)<source.info.n_rows?` · ${source.info.n_rows-(source.info.record_types.test??0)} are test-day or summary rows, not individual tests`:''}</p>
+            {source.info.doi&&<a href={`https://doi.org/${source.info.doi}`} target="_blank" rel="noopener noreferrer" className="text-orange-300 underline underline-offset-2">{source.info.psi_id} dataset (DOI) ↗</a>}
+          </div>}
+          <p className="mt-3 text-xs text-slate-400">Or upload your own file below.</p>
+        </Card>
         <Card title="Upload data">
           <label htmlFor="experimental-file" className="block text-sm font-medium text-slate-100">CSV, TSV, JSON or Excel (.xlsx)</label>
           <input id="experimental-file" type="file" accept=".csv,.tsv,.json,.xlsx" onChange={(e)=>void upload(e.target.files?.[0]??null)}
@@ -478,7 +518,7 @@ export default function ExperimentalDataLab() {
                 <p className="mt-1 text-xs text-slate-200">{mapping.fuel?`Fuel: ${display(selected.primary[mapping.fuel])} · `:''}Regime: {selected.regime}</p>
                 <p className="mt-1 break-all text-xs text-slate-300">Source field: {selected.source??'Not supplied'} · Uploaded file: {data?.filename}</p>
               </div>
-              <span className="rounded-full border border-slate-500 bg-slate-700/50 px-3 py-1 text-xs font-medium text-slate-100">User-uploaded record</span>
+              <span className={`rounded-full border px-3 py-1 text-xs font-medium ${source?.kind==='nasa'?'border-emerald-400/50 bg-emerald-500/10 text-emerald-200':'border-slate-500 bg-slate-700/50 text-slate-100'}`}>{source?.kind==='nasa'?'NASA PSI test record':'User-uploaded record'}</span>
             </div>
             <div className="mt-4"><KeyMeasurements entries={cards}/></div>
             {derived.length>0&&<div className="mt-4 border-t border-slate-700 pt-4">

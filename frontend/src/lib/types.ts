@@ -329,3 +329,16 @@ export interface SafetyEvidence {
     sources: EvidenceSource[]
   }
 }
+
+/** /api/datasets: a cleaned NASA PSI test table the Data Lab can load. */
+export interface DatasetInfo {
+  file: string
+  investigation_id: string | null
+  investigation_ids: string[]
+  title: string | null
+  psi_id: string | null
+  doi: string | null
+  n_rows: number
+  n_columns: number
+  record_types: Record<string, number>
+}

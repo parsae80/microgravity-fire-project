@@ -9,7 +9,7 @@ export const SECTION_LABELS: Record<PageSection, string> = {
   evidence: 'Explore evidence',
   ranking: 'Rank for a mission',
   scenario: 'Explore fire scenarios',
-  data: 'Analyze my file',
+  data: 'Analyze data',
   systems: 'Safety systems',
   methods: 'Methods & sources',
 }

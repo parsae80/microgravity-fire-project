@@ -10,6 +10,7 @@ import type {
   PredictRequest,
   PredictResponse,
   ProvenanceResponse,
+  DatasetInfo,
   RankedInvestigation,
   SafetyFunction,
   TelemetryResponse,
@@ -50,6 +51,13 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const api = {
+  datasets: () => request<DatasetInfo[]>('/api/datasets'),
+  /** Raw CSV text of a cleaned NASA PSI table (parsed in the browser like an uploaded file). */
+  datasetText: async (file: string): Promise<string> => {
+    const res = await fetch(`${BASE}/api/datasets/${encodeURIComponent(file)}`)
+    if (!res.ok) throw new Error(`Could not load ${file} (${res.status})`)
+    return res.text()
+  },
   safetyEvidence: () => request<SafetyEvidence>('/api/safety-evidence'),
 
   habitats: () => request<Habitat[]>('/api/habitats'),

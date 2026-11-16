@@ -20,7 +20,7 @@ const NAV: { id: Tab; name: string; subtitle: string }[] = [
   { id: 'evidence', name: 'Explore evidence', subtitle: 'What did NASA investigate?' },
   { id: 'ranking', name: 'Rank for a mission', subtitle: 'Which studies are relevant?' },
   { id: 'scenario', name: 'Explore fire scenarios', subtitle: 'What is measured or predicted?' },
-  { id: 'data', name: 'Analyze my file', subtitle: 'Upload and plot your data' },
+  { id: 'data', name: 'Analyze data', subtitle: 'NASA PSI tables or your own file' },
   { id: 'systems', name: 'Safety systems', subtitle: 'What informs next-gen equipment?' },
 ]
 const LEGACY: Record<string, Tab> = {
@@ -82,7 +82,7 @@ export default function DashboardPage() {
       </nav>
 
       {tab === 'methods' ? <div className="mb-5"><button type="button" onClick={() => navigate('evidence')} className="text-sm font-semibold text-orange-300 hover:underline">← Back to evidence</button></div> : null}
-      {apiError && tab !== 'data' && <div className="mb-5"><Notice tone="warn">The server is unavailable ({apiError}). Investigation data cannot be loaded. You can still explore a local file under “Analyze my file”.</Notice></div>}
+      {apiError && tab !== 'data' && <div className="mb-5"><Notice tone="warn">The server is unavailable ({apiError}). Investigation data cannot be loaded. You can still explore a local file under “Analyze data”.</Notice></div>}
       {habitat?.assumption && tab === 'ranking' && <div className="mb-5"><Notice tone="warn">{habitat.note || 'The selected habitat atmosphere is an assumption, not a measured Mars atmosphere.'}</Notice></div>}
       {/* The safety-goal filter changes ranking scores; the evidence catalog shows each card's safety steps instead. */}
       {tab === 'ranking' && <SafetyFocusFilter />}

@@ -138,6 +138,42 @@ def compare(test_a: str, test_b: str) -> dict:
 @router.get('/model-card')
 def models() -> list[dict]: return clean(model_card())
 
+# --- Cleaned NASA PSI test tables, offered in "Analyze data" --------------------------------------
+from functools import lru_cache as _lru_cache
+from fastapi.responses import PlainTextResponse
+from backend.config import DATA_DIR
+import pandas as _pd
+
+@_lru_cache(maxsize=4)
+def _dataset_index(stamp: tuple) -> list[dict]:
+    rows = []
+    for path in sorted(DATA_DIR.glob('*.csv')):
+        frame = _pd.read_csv(path, low_memory=False)
+        ids = [i for i in frame.get('investigation_id', _pd.Series(dtype=str)).dropna().astype(str).unique()]
+        types = frame['record_type'].fillna('test').value_counts().to_dict() if 'record_type' in frame else {'test': len(frame)}
+        info = REGISTRY.get(ids[0]) if ids else None
+        rows.append({'file': path.name, 'investigation_id': ids[0] if ids else None, 'investigation_ids': ids,
+                     'title': info.title if info else None, 'psi_id': info.psi_id if info else None,
+                     'doi': info.doi if info else None, 'n_rows': int(len(frame)), 'n_columns': int(frame.shape[1]),
+                     'record_types': {str(k): int(v) for k, v in types.items()}})
+    return rows
+
+def _datasets() -> list[dict]:
+    stamp = tuple(sorted((p.name, p.stat().st_mtime) for p in DATA_DIR.glob('*.csv'))) if DATA_DIR.is_dir() else ()
+    return _dataset_index(stamp)
+
+@router.get('/datasets')
+def datasets() -> list[dict]:
+    """Cleaned NASA PSI tables available to load into the Data Lab (same files the dashboard uses)."""
+    return _datasets()
+
+@router.get('/datasets/{file_name}', response_class=PlainTextResponse)
+def dataset_file(file_name: str) -> PlainTextResponse:
+    # Only names from the listing are served, so no other file can be reached.
+    if file_name not in {d['file'] for d in _datasets()}:
+        raise HTTPException(404, 'Unknown dataset')
+    return PlainTextResponse((DATA_DIR / file_name).read_text(encoding='utf-8'), media_type='text/csv; charset=utf-8')
+
 @router.get('/safety-evidence')
 def safety_evidence_route() -> dict:
     return clean(safety_evidence())

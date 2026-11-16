@@ -1,8 +1,8 @@
 /** All parsing is local to the browser; no uploaded measurements are sent to NASA or our API. */
 export type Cell = string | number | boolean | null
 export type DataRow = Record<string, Cell>
-export type InvestigationType = 'ACME-CFI-G' | 'ACME-BRE' | 'ACME-E-FIELD' | 'FLEX' | 'FLEX-2' | 'CFI' | 'BASS' | 'BASS-II' | 'SPICE' | 'SLICE' | 'Saffire-I' | 'Saffire-II' | 'Saffire-III' | 'SAME' | 'SAME-R' | 'DAFT' | 'DAFT-2' | 'SoFIE' | 'SoFIE-GEL' | 'Saffire-IV' | 'Saffire-V' | 'Saffire-VI' | 'BASS-M' | 'ACME-CLD' | 'Other / unknown'
-export const INVESTIGATIONS: InvestigationType[] = ['ACME-CFI-G','ACME-BRE','ACME-E-FIELD','FLEX','FLEX-2','CFI','BASS','BASS-II','SPICE','SLICE','Saffire-I','Saffire-II','Saffire-III','SAME','SAME-R','DAFT','DAFT-2','SoFIE','SoFIE-GEL','Saffire-IV','Saffire-V','Saffire-VI','BASS-M','ACME-CLD','Other / unknown']
+export type InvestigationType = 'ACME-CFI-G' | 'ACME-BRE' | 'ACME-E-FIELD' | 'FLEX' | 'FLEX-2' | 'CFI' | 'BASS' | 'BASS-II' | 'SPICE' | 'SLICE' | 'Saffire-I' | 'Saffire-II' | 'Saffire-III' | 'SAME' | 'SAME-R' | 'DAFT' | 'DAFT-2' | 'SoFIE' | 'SoFIE-GEL' | 'Saffire-IV' | 'Saffire-V' | 'Saffire-VI' | 'BASS-M' | 'ACME-CLD' | 'ACME-s-Flame' | 'ACME-Flame-Design' | 'Other / unknown'
+export const INVESTIGATIONS: InvestigationType[] = ['ACME-CFI-G','ACME-BRE','ACME-E-FIELD','FLEX','FLEX-2','CFI','BASS','BASS-II','SPICE','SLICE','Saffire-I','Saffire-II','Saffire-III','SAME','SAME-R','DAFT','DAFT-2','SoFIE','SoFIE-GEL','Saffire-IV','Saffire-V','Saffire-VI','BASS-M','ACME-CLD','ACME-s-Flame','ACME-Flame-Design','Other / unknown']
 /** A scientific curve extracted from one actual time/value column pair.
  * Paired channels are never resampled, merged, or assumed to share timestamps.
  */
