@@ -97,7 +97,7 @@ export const api = {
       n_tests: item.n_tests ?? 0,
       flags: Array.isArray(item.flags) ? item.flags : [],
       safety_functions: Array.isArray(item.safety_functions) ? item.safety_functions : [],
-      breakdown: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, item.breakdown?.[v] ?? item.breakdown?.[k] ?? null])) as Weights,
+      breakdown: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, item.breakdown?.[v] ?? item.breakdown?.[k] ?? null])) as RankedInvestigation['breakdown'],
       weights: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, item.weights?.[v] ?? item.weights?.[k] ?? null])) as Weights,
     })) as RankedInvestigation[]
   },

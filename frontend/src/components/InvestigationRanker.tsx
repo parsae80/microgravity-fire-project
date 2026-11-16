@@ -165,7 +165,7 @@ export default function InvestigationRanker() {
 
               <div className="mt-4 grid gap-1.5">
                 {(Object.keys(SCORE_LABELS) as ScoreKey[]).map((k) => (
-                  <ScoreBar key={k} label={SCORE_LABELS[k]} value={r.breakdown[k]} weight={r.weights[k]} />
+                  <ScoreBar key={k} label={SCORE_LABELS[k]} value={r.breakdown[k] ?? 0.25} weight={r.weights[k]} />
                 ))}
               </div>
 
