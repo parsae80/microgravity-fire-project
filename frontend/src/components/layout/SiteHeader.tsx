@@ -12,7 +12,8 @@ const LINKS = [
 
 export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
   const pathname = usePathname()
-  const openChat = useAppStore((s) => s.openChat)
+  const chatOpen = useAppStore((s) => s.chatOpen)
+  const setChatOpen = useAppStore((s) => s.setChatOpen)
   const [solid, setSolid] = useState(variant === 'app')
 
   useEffect(() => {
@@ -60,13 +61,24 @@ export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
                 </li>
               )
             })}
-            <li>
+            <li className="ml-1">
               <button
                 type="button"
-                onClick={() => openChat()}
-                className="rounded-full px-3 py-1.5 text-muted transition-colors duration-200 hover:text-ink"
+                onClick={() => setChatOpen(!chatOpen)}
+                aria-pressed={chatOpen}
+                aria-controls="fire-agent-chat"
+                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 font-medium transition-colors duration-200 ${
+                  chatOpen
+                    ? 'border-accent bg-accent text-black'
+                    : 'border-accent/50 text-ink hover:border-accent hover:bg-accent/10'
+                }`}
               >
-                Ask AI
+                <span
+                  aria-hidden
+                  className={`h-2 w-2 rounded-full ${chatOpen ? 'bg-black/70' : 'bg-accent shadow-[0_0_10px_rgb(var(--color-accent))]'}`}
+                />
+                <span className="hidden sm:inline">Freefall AI</span>
+                <span className="sm:hidden">AI</span>
               </button>
             </li>
           </ul>
