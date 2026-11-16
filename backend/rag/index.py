@@ -2,7 +2,8 @@
 
 This is an *honest lexical baseline*, not yet BGE-M3/SigLIP multimodal embeddings.
 
-Every .md/.txt/.pdf file under data/research/ is indexed automatically. Markdown files are
+Every .md/.txt/.pdf file under data/research/ and data/nasa_psi/documents/ (NASA PSI PDFs, page text and
+metadata, one folder per PSI ID) is indexed automatically. Markdown files are
 split into one passage per heading section, so a single file can hold many topics. A manifest
 (data/research/manifest.json) is optional: use it to add figures or to override a document's
 title, source or metadata. See backend/docs/RAG_INGESTION.md for the Markdown format.
@@ -18,6 +19,8 @@ from backend.config import BASE_DIR
 CORPUS_DIR=BASE_DIR / 'data' / 'research'
 DEFAULT_MANIFEST=CORPUS_DIR / 'manifest.json'
 DEFAULT_INDEX=BASE_DIR / 'artifacts' / 'research.sqlite'
+# Extra document folders indexed with the default corpus, keyed by the prefix used in their indexed paths.
+EXTRA_CORPUS_DIRS={'nasa_psi/documents': BASE_DIR / 'data' / 'nasa_psi' / 'documents'}
 
 SUPPORTED_SUFFIXES=('.md','.txt','.pdf')
 # Files that describe the corpus rather than belong to it.
@@ -157,6 +160,16 @@ def _discover(corpus_dir: Path) -> list[Path]:
                   and not any(part.startswith(('.','_')) for part in p.relative_to(corpus_dir).parts))
 
 
+def _discover_all(corpus_dir: Path) -> dict[Path, str]:
+    """Every indexable file mapped to its indexed path. The default corpus also includes EXTRA_CORPUS_DIRS,
+    whose files are indexed as '<prefix>/<path inside that folder>'."""
+    found={p: p.relative_to(corpus_dir).as_posix() for p in _discover(corpus_dir)}
+    if corpus_dir.resolve()==CORPUS_DIR.resolve():
+        for prefix,folder in EXTRA_CORPUS_DIRS.items():
+            found.update({p: f'{prefix}/{p.relative_to(folder).as_posix()}' for p in _discover(folder)})
+    return found
+
+
 def _load_manifest(manifest: Path) -> dict:
     if not manifest.is_file(): return {'documents':[],'figures':[]}
     docs=json.loads(manifest.read_text(encoding='utf-8'))
@@ -174,11 +187,14 @@ def build_index(manifest: Path = DEFAULT_MANIFEST, target: Path = DEFAULT_INDEX,
         if not all(doc.get(k) for k in ('document_id','path')):
             raise ValueError('Every manifest document requires document_id and path')
         by_path[_safe_local(corpus_dir,doc['path'])]=doc
-    files=sorted(set(_discover(corpus_dir)) | set(by_path))
-    # Answers cite the source file by name; fall back to the corpus-relative path if two files share a name.
+    discovered=_discover_all(corpus_dir)
+    files=sorted(set(discovered) | set(by_path))
+    def relative(path: Path) -> str:
+        return discovered.get(path) or path.relative_to(corpus_dir).as_posix()
+    # Answers cite the source file by name; fall back to the indexed path if two files share a name.
     names=[f.name for f in files]
     def source_file(path: Path) -> str:
-        return path.name if names.count(path.name)==1 else path.relative_to(corpus_dir).as_posix()
+        return path.name if names.count(path.name)==1 else relative(path)
     target.parent.mkdir(parents=True,exist_ok=True)
     # Atomic replacement, so a partially indexed corpus is never exposed.
     temp=target.with_suffix('.building.sqlite')
@@ -192,7 +208,7 @@ def build_index(manifest: Path = DEFAULT_MANIFEST, target: Path = DEFAULT_INDEX,
         for src in files:
             if not src.is_file(): raise FileNotFoundError(src)
             entry=by_path.get(src,{})
-            rel=src.relative_to(corpus_dir).as_posix()
+            rel=relative(src)
             conn.execute('INSERT INTO files VALUES (?)',(rel,))
             idx=0
             for section,page,text,section_meta,front in _passages(src):
@@ -228,9 +244,10 @@ def index_is_stale(manifest: Path = DEFAULT_MANIFEST, target: Path = DEFAULT_IND
     """True when the index is missing or older than any corpus file, or a file was removed."""
     target=Path(target); manifest=Path(manifest)
     corpus_dir=Path(corpus_dir) if corpus_dir else manifest.parent
-    if not target.is_file(): return bool(_discover(corpus_dir)) or manifest.is_file()
+    discovered=_discover_all(corpus_dir)
+    if not target.is_file(): return bool(discovered) or manifest.is_file()
     built=target.stat().st_mtime
-    sources=_discover(corpus_dir) + ([manifest] if manifest.is_file() else [])
+    sources=list(discovered) + ([manifest] if manifest.is_file() else [])
     if any(p.stat().st_mtime>built for p in sources): return True
     # A deleted or renamed file does not change any mtime; compare the indexed file list instead.
     try:
@@ -239,7 +256,7 @@ def index_is_stale(manifest: Path = DEFAULT_MANIFEST, target: Path = DEFAULT_IND
         finally: conn.close()
     except sqlite3.Error:
         return True
-    expected={p.relative_to(corpus_dir).as_posix() for p in _discover(corpus_dir)}
+    expected=set(discovered.values())
     try: listed={_safe_local(corpus_dir,d['path']) for d in _load_manifest(manifest).get('documents',[]) if d.get('path')}
     except (ValueError,OSError): return True
     expected|={p.relative_to(corpus_dir.resolve()).as_posix() for p in listed}

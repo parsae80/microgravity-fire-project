@@ -8,6 +8,8 @@ The uploaded archive contains no PSI PDFs, images, videos or verified caption me
 
 ## Prepare `data/research/manifest.json`
 
+NASA PSI documents (PDFs, page text, one folder per PSI ID) go in `data/nasa_psi/documents/`; they are indexed together with `data/research/` (see that folder's README).
+
 Place locally verified source documents and images under `data/research/`. Write a manifest using actual source references:
 
 ```json
