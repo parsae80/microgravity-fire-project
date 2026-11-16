@@ -26,7 +26,7 @@ The existing agent endpoint delegates to their current
 2. Extract this archive at your project root, e.g. `nchatbutton/`, so that
    `backend/main.py` is in the correct location. The ZIP has **only** `backend/`.
 3. Keep your existing `ai_engine/` and `backend/agent/` directories unchanged.
-4. Existing `data/processed/tests/*.csv`, `data/research/`, and `artifacts/`
+4. Existing `data/nasa_psi/experiments/cleaned/*.csv`, `data/research/`, and `artifacts/`
    also remain outside the ZIP. No NASA datasets, model artifacts or keys are
    included or altered.
 5. From the project root, run:

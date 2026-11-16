@@ -64,14 +64,16 @@ export default function MissionRanking() {
           <p className={`mt-3 text-xs leading-relaxed ${measured ? 'text-emerald-200' : 'text-amber-200'}`}>{measured ? `${item.n_tests} measured tests loaded` : 'Catalog-based relevance only — no measured tests loaded'}</p>
           <details className="mt-4 border-t border-line pt-3 text-sm">
             <summary className="cursor-pointer font-semibold text-orange-300">Why this score?</summary>
-            <p className="mt-2 text-xs text-slate-300">The score combines five factors using equal importance. Values originate from the backend; zero availability is not proof of physical safety.</p>
+            <p className="mt-2 text-xs text-slate-300">{item.flags.includes('atmosphere_not_applicable_detection')
+              ? 'Smoke-detection tests have no flame atmosphere to match, so this score averages the other four factors. Available data counts tests with a recorded material and airflow.'
+              : 'The score combines five factors using equal importance. Values originate from the backend; zero availability is not proof of physical safety.'}</p>
             <dl className="mt-3 space-y-2">{FACTORS.map((factor) => {
               const score = item.breakdown?.[factor.key]
               return <div key={factor.key} className="flex items-center justify-between gap-2 text-xs" title={factor.description}>
-                <dt className="text-slate-200">{factor.title}</dt><dd className="tabular-nums text-slate-100">{typeof score === 'number' && Number.isFinite(score) ? score.toFixed(2) : 'Unavailable'}</dd>
+                <dt className="text-slate-200">{factor.title}</dt><dd className="tabular-nums text-slate-100">{typeof score === 'number' && Number.isFinite(score) ? score.toFixed(2) : factor.key === 'S_atm' && item.flags.includes('atmosphere_not_applicable_detection') ? 'Not applicable' : 'Unavailable'}</dd>
               </div>
             })}</dl>
-            {item.flags.length > 0 && <p className="mt-3 text-xs text-amber-200">Limitations: {item.flags.join(' · ')}</p>}
+            {item.flags.filter((flag) => flag !== 'atmosphere_not_applicable_detection').length > 0 && <p className="mt-3 text-xs text-amber-200">Limitations: {item.flags.filter((flag) => flag !== 'atmosphere_not_applicable_detection').join(' · ')}</p>}
           </details>
           <button type="button" className="mt-4 text-sm font-semibold text-orange-300 hover:underline" onClick={() => { setEvidenceQuery(item.investigation_id); setTab('evidence') }}>View investigation evidence →</button>
         </Card>

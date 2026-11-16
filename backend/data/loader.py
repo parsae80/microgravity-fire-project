@@ -94,8 +94,12 @@ def load_tests(data_dir: str | Path | None = None) -> TestCollection:
             if not info:
                 provenance.append(ProvenanceEntry(str(path),'unknown_investigation',str(key),int(mask.sum())))
                 continue
-            for column, value in [('family',info.family),('hardware',info.hardware),('platform',info.platform),('fuel_phase',info.fuel_phase),('material_class',info.material_class),('oxygen_location',info.oxygen_location)]:
-                df.loc[mask,column] = value if column in ('family','hardware','platform','fuel_phase','material_class','oxygen_location') else df.loc[mask,column]
+            for column, value in [('family',info.family),('hardware',info.hardware),('platform',info.platform),('fuel_phase',info.fuel_phase),('material_class',info.material_class)]:
+                df.loc[mask,column] = value
+            # Oxygen source can differ per test (e.g. ACME CFI-G normal vs inverse flames): keep a
+            # row's explicit value and use the registry value only where the CSV leaves it empty.
+            o2_missing = mask & df['oxygen_location'].isna()
+            df.loc[o2_missing,'oxygen_location'] = info.oxygen_location
             if info.platform in ('ISS','Cygnus'):
                 gmissing = mask & df['gravity_g'].isna()
                 if gmissing.any():
