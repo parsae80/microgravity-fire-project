@@ -6,11 +6,11 @@ export type PageSection = 'story' | Tab
 
 export const SECTION_LABELS: Record<PageSection, string> = {
   story: 'Story',
-  evidence: 'Explore evidence',
-  ranking: 'Rank for a mission',
-  scenario: 'Explore fire scenarios',
-  data: 'Analyze data',
-  systems: 'Safety systems',
+  evidence: 'Investigations',
+  ranking: 'Mission relevance',
+  scenario: 'Fire scenarios',
+  data: 'Data for modeling',
+  systems: 'Fire-safety insights',
   methods: 'Methods & sources',
 }
 

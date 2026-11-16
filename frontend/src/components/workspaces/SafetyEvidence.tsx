@@ -93,6 +93,66 @@ function Suppression({ data }: { data: NonNullable<Evidence['suppression']> }) {
   </div>
 }
 
+// Share of the sample burned: neutral for none, then one orange hue light -> dark (sequential).
+const BURN_BINS = [
+  { label: 'None (~0%)', color: '#64748b', test: (v: number) => v < 1 },
+  { label: 'Part of the sample', color: '#f0a875', test: (v: number) => v >= 1 && v < 99 },
+  { label: 'Whole sample', color: '#d95926', test: (v: number) => v >= 99 },
+]
+const binOf = (v: number) => BURN_BINS.find((b) => b.test(v)) ?? BURN_BINS[0]
+const GRAVITY_MARKS = [{ g: 0.17, label: 'Moon 0.17 g' }, { g: 0.38, label: 'Mars 0.38 g' }]
+
+function GravityBounds({ data }: { data: NonNullable<NonNullable<Evidence['prevention']>['gravity_bounds']> }) {
+  const [table, setTable] = useState(false)
+  const pairs = data.pairs.filter((p) => p.ug_burned_pct != null && p.one_g_burned_pct != null)
+  if (!pairs.length) return null
+  const name = (p: (typeof pairs)[number]) => `${({ sibal: 'SIBAL', pmma: 'PMMA' } as Record<string, string>)[p.material] ?? p.material.charAt(0).toUpperCase() + p.material.slice(1)}${p.thickness_mm != null ? ` ${p.thickness_mm} mm` : ''} · ${p.flow_direction ?? ''} (${p.test_id.replace('Saffire-II-', '')})`
+  const rows = pairs.map(name)
+  const ends = pairs.flatMap((p, i) => [{ x: 0, y: i, v: p.ug_burned_pct as number, reported: p.ug_burn_as_reported, where: 'Microgravity' },
+    { x: 1, y: i, v: p.one_g_burned_pct as number, reported: p.one_g_burn_as_reported, where: '1 g' }])
+  return <div className="space-y-2">
+    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Between 0 g and 1 g · bounds for the Moon and Mars (Saffire-II)</p>
+    <Headline>
+      In {data.n_one_g_at_least_ug} of {data.n_paired} Saffire-II samples with both results, the sample burned at least as far in 1 g as in microgravity; {data.n_ug_longer === 0 ? 'none burned farther in microgravity' : `${data.n_ug_longer} burned farther in microgravity`}.
+    </Headline>
+    <p className="text-sm text-slate-300">{data.reading} If gravity’s effect is steady between the two, a Moon or Mars result for the same sample would fall between its two ends. That is an assumption: PSI has no partial-gravity combustion data to check it.</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <Plot
+        data={[
+          { type: 'scatter', mode: 'lines', showlegend: false, hoverinfo: 'skip',
+            x: pairs.flatMap(() => [0, 1, null]), y: pairs.flatMap((_, i) => [i, i, null]), line: { color: 'rgba(148,163,184,0.45)', width: 1.5, dash: 'dot' } },
+          { type: 'scatter', mode: 'text', showlegend: false, hoverinfo: 'skip',
+            x: pairs.flatMap(() => GRAVITY_MARKS.map((m) => m.g)), y: pairs.flatMap((_, i) => GRAVITY_MARKS.map(() => i)),
+            text: pairs.flatMap(() => GRAVITY_MARKS.map(() => '?')), textfont: { color: '#fcd34d', size: 12 } },
+          ...BURN_BINS.map((bin) => {
+            const pts = ends.filter((e) => binOf(e.v) === bin)
+            return { type: 'scatter', mode: 'markers', name: bin.label, x: pts.map((e) => e.x), y: pts.map((e) => e.y),
+              marker: { size: 16, color: bin.color, line: { color: SURFACE, width: 2 } },
+              customdata: pts.map((e) => [rows[e.y], e.where, e.reported ?? '—', Math.round(e.v)]),
+              hovertemplate: '<b>%{customdata[0]}</b><br>%{customdata[1]}: %{customdata[3]}% of the sample burned<br>Table: %{customdata[2]}<extra></extra>' }
+          }),
+        ]}
+        layout={{ ...LAYOUT, autosize: true, height: 90 + pairs.length * 38, margin: { l: 230, r: 24, t: 36, b: 64 },
+          legend: { orientation: 'h', y: -0.06 - 60 / (90 + pairs.length * 38), x: 0, font: { color: '#e2e8f0' } },
+          xaxis: { ...AXIS, range: [-0.07, 1.07], tickmode: 'array', tickvals: [0, 0.17, 0.38, 1], ticktext: ['µg (ISS/Cygnus)', 'Moon', 'Mars', '1 g (Earth)'], side: 'top', showgrid: false, zeroline: false },
+          yaxis: { ...AXIS, tickmode: 'array', tickvals: rows.map((_, i) => i), ticktext: rows, autorange: 'reversed', showgrid: false, zeroline: false },
+          shapes: GRAVITY_MARKS.map((m) => ({ type: 'line', xref: 'x', yref: 'paper', x0: m.g, x1: m.g, y0: 0, y1: 1, line: { color: 'rgba(251,191,36,0.45)', width: 1, dash: 'dot' } })) }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      <p className="px-2 pb-1 text-xs text-slate-400">Dots: measured share of the 29 cm sample that burned. “?” marks Moon and Mars gravity, where nothing has been measured.</p>
+    </div>
+    <button type="button" onClick={() => setTable(!table)} aria-expanded={table} className="text-sm font-semibold text-orange-300 hover:underline">{table ? 'Hide' : 'Show'} data table</button>
+    {table && <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
+      <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Sample</th><th className="p-2">µg burn length</th><th className="p-2">1 g burn length</th><th className="p-2">1 g spread</th></tr></thead>
+      <tbody>{data.pairs.map((p) => <tr key={p.test_id} className="border-b border-line/50">
+        <td className="p-2 text-slate-100">{p.test_id.replace('Saffire-II-', '')} · {p.material}</td>
+        <td className="p-2">{p.ug_burn_as_reported ?? '—'}</td><td className="p-2">{p.one_g_burn_as_reported ?? '—'}</td>
+        <td className="p-2">{p.one_g_spread_as_reported ?? '—'}</td></tr>)}</tbody>
+    </table></div>}
+    <Limits items={data.limits} />
+    <Sources sources={data.sources} />
+  </div>
+}
+
 function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
   const rows = ['BASS-II', 'Saffire-I', 'Saffire-II', 'ACME-BRE']
   const outcomes = ['Burned', 'Did not burn', 'Flames ignited (BRE test day)', 'Outcome not in table'].filter((o) => data.solid_tests_by_oxygen.some((p) => p.outcome === o))
@@ -195,6 +255,7 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
     </div>
     <Limits items={data.limits} />
     <Sources sources={data.sources} />
+    {data.gravity_bounds && <div className="border-t border-line/60 pt-4"><GravityBounds data={data.gravity_bounds} /></div>}
   </div>
 }
 

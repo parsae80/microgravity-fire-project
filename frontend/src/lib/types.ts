@@ -68,9 +68,12 @@ export type Weights = Record<ScoreKey, number>
 
 export interface RankedInvestigation extends InvestigationSummary {
   score: number
-  breakdown: Weights
+  breakdown: Record<ScoreKey, number | null>
   weights: Weights
   flags: string[]
+  record_level?: 'test' | 'test_day' | 'condition_summary' | null
+  n_tests_near_habitat?: number
+  evidence_level?: 'measured_tests' | 'day_level_records' | 'summary_records' | 'metadata_only'
 }
 
 export interface NearestTest {
@@ -279,7 +282,7 @@ export interface TelemetryResponse {
   figure: { data: unknown[]; layout: Record<string, unknown> } | null
 }
 
-/** /api/safety-evidence: measured PSI evidence for the Safety Systems page. */
+/** /api/safety-evidence: measured PSI evidence for the Fire-safety insights page. */
 export interface CoverageEvidence {
   points: { group: string; investigation_id: string; o2_pct: number; psi: number; n_tests: number }[]
   n_tests: number
@@ -317,6 +320,13 @@ export interface SafetyEvidence {
     bass2_report: string
     gas_flame_o2_pct_range: [number, number] | null
     saffire_tests: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null; burned: boolean | null; spread_rate_mm_s: number | null }[]
+    gravity_bounds?: {
+      pairs: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null
+        sample_length_cm: number | null; ug_burn_as_reported: string | null; one_g_burn_as_reported: string | null; one_g_spread_as_reported: string | null
+        ug_burned_pct: number | null; one_g_burned_pct: number | null }[]
+      n_paired: number; n_one_g_at_least_ug: number; n_ug_longer: number
+      reading: string; limits: string[]; sources: EvidenceSource[]
+    }
     reading: string
     limits: string[]
     sources: EvidenceSource[]

@@ -17,11 +17,11 @@ const SafetySystems = dynamic(() => import('@/components/workspaces/SafetySystem
 const MethodsData = dynamic(() => import('@/components/workspaces/MethodsData'), { loading: Loading })
 
 const NAV: { id: Tab; name: string; subtitle: string }[] = [
-  { id: 'evidence', name: 'Explore evidence', subtitle: 'What did NASA investigate?' },
-  { id: 'ranking', name: 'Rank for a mission', subtitle: 'Which studies are relevant?' },
-  { id: 'scenario', name: 'Explore fire scenarios', subtitle: 'What is measured or predicted?' },
-  { id: 'data', name: 'Analyze data', subtitle: 'NASA PSI tables or your own file' },
-  { id: 'systems', name: 'Safety systems', subtitle: 'What informs next-gen equipment?' },
+  { id: 'evidence', name: 'Investigations', subtitle: 'What NASA tested, side by side' },
+  { id: 'systems', name: 'Fire-safety insights', subtitle: 'Prevention, detection, suppression' },
+  { id: 'ranking', name: 'Mission relevance', subtitle: 'Ranked for spacecraft, Moon, Mars' },
+  { id: 'data', name: 'Data for modeling', subtitle: 'Extract PSI tables or upload your own' },
+  { id: 'scenario', name: 'Fire scenarios', subtitle: 'Predictions checked against tests' },
 ]
 const LEGACY: Record<string, Tab> = {
   explore: 'evidence', envelope: 'scenario', sandbox: 'scenario',
@@ -70,19 +70,18 @@ export default function DashboardPage() {
       </header>
 
       <nav aria-label="Dashboard sections" className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        {NAV.map((item, index) => {
+        {NAV.map((item) => {
           const active = tab === item.id
           return <button type="button" key={item.id} onClick={() => navigate(item.id)} aria-current={active ? 'page' : undefined}
-            className={`min-h-[88px] rounded-xl border px-4 py-3 text-left transition-colors ${active ? 'border-orange-400 bg-orange-500/15' : 'border-slate-600/60 bg-panel hover:border-slate-400'}`}>
-            <span className="block text-xs font-bold text-orange-300">0{index + 1}</span>
-            <span className="mt-1 block text-base font-semibold text-white">{item.name}</span>
+            className={`min-h-[72px] rounded-xl border px-4 py-3 text-left transition-colors ${active ? 'border-orange-400 bg-orange-500/15' : 'border-slate-600/60 bg-panel hover:border-slate-400'}`}>
+            <span className="block text-base font-semibold text-white">{item.name}</span>
             <span className="mt-1 block text-xs text-slate-300">{item.subtitle}</span>
           </button>
         })}
       </nav>
 
       {tab === 'methods' ? <div className="mb-5"><button type="button" onClick={() => navigate('evidence')} className="text-sm font-semibold text-orange-300 hover:underline">← Back to evidence</button></div> : null}
-      {apiError && tab !== 'data' && <div className="mb-5"><Notice tone="warn">The server is unavailable ({apiError}). Investigation data cannot be loaded. You can still explore a local file under “Analyze data”.</Notice></div>}
+      {apiError && tab !== 'data' && <div className="mb-5"><Notice tone="warn">The server is unavailable ({apiError}). Investigation data cannot be loaded. You can still explore a local file under “Data for modeling”.</Notice></div>}
       {habitat?.assumption && tab === 'ranking' && <div className="mb-5"><Notice tone="warn">{habitat.note || 'The selected habitat atmosphere is an assumption, not a measured Mars atmosphere.'}</Notice></div>}
       {/* The safety-goal filter changes ranking scores; the evidence catalog shows each card's safety steps instead. */}
       {tab === 'ranking' && <SafetyFocusFilter />}

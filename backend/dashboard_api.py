@@ -138,7 +138,7 @@ def compare(test_a: str, test_b: str) -> dict:
 @router.get('/model-card')
 def models() -> list[dict]: return clean(model_card())
 
-# --- Cleaned NASA PSI test tables, offered in "Analyze data" --------------------------------------
+# --- Cleaned NASA PSI test tables, offered in "Data for modeling" --------------------------------------
 from functools import lru_cache as _lru_cache
 from fastapi.responses import PlainTextResponse
 from backend.config import DATA_DIR

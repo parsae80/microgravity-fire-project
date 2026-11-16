@@ -25,6 +25,7 @@ export const SOURCES = {
   samerPsi: { label: 'SAME-R PSI page', url: 'https://doi.org/10.60555/2np7-jv14' },
   daftPsi: { label: 'DAFT PSI page', url: 'https://doi.org/10.60555/ztgj-d202' },
   flexPsi: { label: 'FLEX PSI page', url: 'https://doi.org/10.60555/mbq8-0451' },
+  cfigPsi: { label: 'ACME CFI-G PSI page', url: 'https://doi.org/10.60555/cyt1-kh64' },
   flare: {
     label: 'FLARE page',
     url: 'https://www.nasa.gov/glenn/glenn-expertise-space-exploration/physical-sciences-program/combustion-science/flammability-limits-at-reduced-g-experiment-flare/',
@@ -113,6 +114,11 @@ export const PILLARS: Pillar[] = [
         text: 'ACME BRE, which burns gas to emulate materials such as PMMA and nylon, found these flames kept burning in still, oxygen-enriched air; its PSI page suggests NASA may want to use its cone-calorimeter flammability test (Test 2) more.',
         source: SOURCES.brePsi,
         implication: 'Material screening for oxygen-enriched cabins may need heat-release testing, not only the 1 g upward-burning test.',
+      },
+      {
+        text: 'The highest-oxygen microgravity flames in PSI (ACME CFI-G, up to 85% O₂) were “inside-out” flames: the chamber held nitrogen and fuel gas, and an oxygen–nitrogen mix flowed out of the spherical burner. Its ambient-oxygen tests reached about 40% O₂, but burned fuel gases, not cabin materials.',
+        implication: 'These tests show how gas flames behave where oxygen is fed locally, not how fabrics or plastics burn in a whole cabin at ≥30% O₂, so they cannot stand in for Moon-base material data. The ranking flags them as burner-fed oxygen.',
+        source: SOURCES.cfigPsi,
       },
       {
         text: 'On Earth (1 g), heat release rate is the best predictor of fire hazard. In a NIST HAZARD I room simulation, doubling a chair’s heat release rate cut the time to death from more than 600 s to 180 s; doubling material toxicity or halving the ignition delay left it above 600 s. The authors note the oxygen index (LOI) test has never been correlated to any aspect of full-scale fires.',

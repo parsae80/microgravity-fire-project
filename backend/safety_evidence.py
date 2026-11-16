@@ -1,4 +1,4 @@
-"""Measured-evidence summaries for the Safety Systems page (prevention, detection, suppression).
+"""Measured-evidence summaries for the Fire-safety insights page (prevention, detection, suppression).
 
 Every number is computed from the cleaned NASA PSI tests; nothing is modelled or estimated. Each block
 names its investigations, PSI IDs and the limits of what the data can support.
@@ -6,6 +6,7 @@ names its investigations, PSI IDs and the limits of what the data can support.
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
 
 import pandas as pd
@@ -184,9 +185,54 @@ def coverage(df: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def _length_cm(text, sample_cm):
+    """Burn length as reported in the Saffire tables -> cm ('Complete' = whole sample, '~ 0' = 0); None if unclear."""
+    if not isinstance(text, str) or not text.strip(): return None
+    t = text.strip().lower()
+    if '&' in t or 'n/a' in t: return None  # mixed samples (e.g. PMMA & Nomex) are not one number
+    if t.startswith('complete'): return sample_cm
+    m = re.search(r'(\d+(?:\.\d+)?)\s*cm', t) or re.fullmatch(r'~?\s*(0)', t)
+    return float(m.group(1)) if m else None
+
+
+def gravity_pairs(df: pd.DataFrame) -> dict[str, Any]:
+    """Saffire-II samples whose PSI table gives both a microgravity and a normal-gravity (1 g) burn length."""
+    rows = []
+    for _, r in df[df['investigation_id'].eq('Saffire-II')].iterrows():
+        sample_cm = float(r['length_mm']) / 10 if pd.notna(r.get('length_mm')) else None
+        ug_text, g_text = r.get('microgravity_burn_length_as_reported'), r.get('normal_gravity_burn_length_as_reported')
+        ug, one_g = _length_cm(ug_text, sample_cm), _length_cm(g_text, sample_cm)
+        rows.append({'test_id': r['test_id'], 'material': r['fuel_name'], 'thickness_mm': _num(r['thickness_mm']),
+                     'flow_cm_s': _num(r['flow_cm_s']), 'flow_direction': r['flow_direction'] if isinstance(r['flow_direction'], str) else None,
+                     'o2_pct': _num(r['x_o2'] * 100) if pd.notna(r['x_o2']) else None, 'sample_length_cm': sample_cm,
+                     'ug_burn_as_reported': ug_text if isinstance(ug_text, str) else None,
+                     'one_g_burn_as_reported': g_text if isinstance(g_text, str) else None,
+                     'one_g_spread_as_reported': r.get('normal_gravity_spread_rate_as_reported') if isinstance(r.get('normal_gravity_spread_rate_as_reported'), str) else None,
+                     'ug_burned_pct': _num(100 * ug / sample_cm) if ug is not None and sample_cm else None,
+                     'one_g_burned_pct': _num(100 * one_g / sample_cm) if one_g is not None and sample_cm else None})
+    paired = [r for r in rows if r['ug_burned_pct'] is not None and r['one_g_burned_pct'] is not None]
+    return {
+        'pairs': rows,
+        'n_paired': len(paired),
+        'n_one_g_at_least_ug': sum(r['one_g_burned_pct'] >= r['ug_burned_pct'] for r in paired),
+        'n_ug_longer': sum(r['ug_burned_pct'] > r['one_g_burned_pct'] for r in paired),
+        'reading': 'Saffire-II burned each sample in microgravity on the Cygnus vehicle; its PSI table also lists the burn length '
+                   'and spread of the same sample type in normal gravity (1 g). Burn length is shown as a share of the 29 cm sample.',
+        'limits': ['Only one pair per sample, at ~22% O₂ and 20 cm/s airflow in microgravity; how the 1 g tests were oriented '
+                   'and ventilated is not in the table.',
+                   'Microgravity and 1 g results may bound partial gravity only if gravity’s effect is steady between them; '
+                   'PSI has no Moon (0.17 g) or Mars (0.38 g) combustion data to check this. LUCI and FM2 are expected to add some.',
+                   'ACME E-FIELD mimicked partial gravity in gas flames by using an electric field to push on the ions in the flame; '
+                   'it did not burn solid materials.',
+                   'The PMMA microgravity value (~10 cm) is the length with significant visible damage; the flame stayed anchored at '
+                   'the base of the sample. Sample 2-7 (PMMA joined to Nomex) is left out of the chart because the table gives no single burn length.'],
+        'sources': _source('Saffire-II', 'ACME-E-FIELD'),
+    }
+
+
 def safety_evidence() -> dict[str, Any]:
     df = tests()
     if df.empty:
         return {'status': 'no_data'}
-    return {'status': 'ok', 'suppression': suppression(df), 'prevention': prevention(df), 'detection': detection(df),
+    return {'status': 'ok', 'suppression': suppression(df), 'prevention': {**prevention(df), 'gravity_bounds': gravity_pairs(df)}, 'detection': detection(df),
             'coverage': coverage(df)}
