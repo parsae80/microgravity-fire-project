@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / 'data' / 'processed' / 'tests'
+DATA_DIR = BASE_DIR / 'data' / 'nasa_psi' / 'experiments' / 'cleaned'
 ARTIFACTS_DIR = BASE_DIR / 'artifacts'
 PSI_TO_KPA = 6.894757
 ATM_TO_KPA = 101.325

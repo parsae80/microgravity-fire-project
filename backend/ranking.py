@@ -44,22 +44,31 @@ def rank(habitat_key: str, weights: dict | None = None, functions: list[str] | N
             dx = abs(mid_x-h.x_o2)/ATM_SCALES['x_o2']
             dp = abs(mid_p-h.pressure_kpa)/ATM_SCALES['pressure_kpa']
             atm = math.exp(-.5*(dx*dx + dp*dp))
+        # Smoke/aerosol detection tests have no flame atmosphere (O2, pressure) to match a habitat against,
+        # so for them the atmosphere factor is not applicable and the score is averaged over the other
+        # factors. Their data quality counts sourced tests with a recorded material and airflow.
+        detection = info.family == 'detection'
         usable = 0.
         if len(part):
-            usable = float((part['source_ref'].notna() & part['x_o2'].notna() & part['pressure_kpa'].notna()).mean())
-        breakdown = {'atmos':atm,'material':MATERIAL_RELEVANCE.get(info.material_class,0.),
+            needed = (part['fuel_name'].notna() & part['flow_cm_s'].notna()) if detection else \
+                     (part['x_o2'].notna() & part['pressure_kpa'].notna())
+            usable = float((part['source_ref'].notna() & needed).mean())
+        breakdown = {'atmos':None if detection else atm,'material':MATERIAL_RELEVANCE.get(info.material_class,0.),
                      'scale':SCALE_REALISM.get(info.family,0.), 'data':usable,
                      'function':len(focus.intersection(info.safety_functions))/max(1,len(focus)) if focus else 0.}
-        score=sum(w[key]*breakdown[key] for key in KEYS)
-        flags=[]
+        applicable = [key for key in KEYS if breakdown[key] is not None]
+        total = sum(w[key] for key in applicable)
+        score = sum(w[key]*breakdown[key] for key in applicable)/total if total > 0 else 0.
+        flags=['atmosphere_not_applicable_detection'] if detection else []
         if not len(part): flags.append('no_psi_tests_loaded')
         elif not usable: flags.append('no_sourced_usable_atmospheric_rows')
         if h.gravity_g is not None and .05 < h.gravity_g < .95: flags.append('no_direct_partial_gravity_data')
         if h.assumption: flags.append('habitat_atmosphere_assumption')
-        if info.oxygen_location=='burner_supplied': flags.append('burner_oxygen_not_ambient')
+        if len(part) and part['oxygen_location'].eq('burner_supplied').any(): flags.append('some_tests_burner_oxygen_not_ambient')
+        elif not len(part) and info.oxygen_location=='burner_supplied': flags.append('burner_oxygen_not_ambient')
         if info.status != 'archived': flags.append(f'{info.status}_experiment_no_psi_data_yet')
         results.append({'investigation_id':info.investigation_id,'title':info.title,'family':info.family,
-                        'hardware':info.hardware,'score':round(score,5),'breakdown':{k:round(v,5) for k,v in breakdown.items()},
+                        'hardware':info.hardware,'score':round(score,5),'breakdown':{k:(round(v,5) if v is not None else None) for k,v in breakdown.items()},
                         'weights':w,'safety_functions':list(info.safety_functions),'n_tests':int(len(part)),
                         'ranges':{'x_o2':xr,'pressure_kpa':pr,'flow_cm_s':fr}, 'flags':flags,
                         'notes':info.notes, 'status':info.status, 'objective':info.objective, 'evidence_level':'measured_tests' if len(part) else 'metadata_only',

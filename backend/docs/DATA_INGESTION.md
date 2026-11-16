@@ -2,7 +2,7 @@
 
 ## Input directory
 
-`data/processed/tests/*.csv`. Multiple files are loaded into one experiment table. Start with `data/templates/tests_template.csv` (header only). **There are no PSI measurements in this distribution.**
+`data/nasa_psi/experiments/cleaned/*.csv` (written from `data/nasa_psi/experiments/raw/` by `python -m backend.data.psi_import`). Multiple files are loaded into one experiment table. Start with `data/templates/tests_template.csv` (header only). **There are no PSI measurements in this distribution.**
 
 ### Required stable identifiers
 

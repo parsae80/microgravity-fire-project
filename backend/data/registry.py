@@ -212,8 +212,10 @@ REGISTRY = {item.investigation_id: item for item in [
        objective='Study cool flames with an inside-out spherical flame: an O2-N2 mixture of up to 85% oxygen flows '
                  'from a spherical burner into a chamber of nitrogen and a flammable gas such as propane.',
        fuels=['propane (example)'], sample_shape='Spherical porous burner (inside-out flame)',
-       design_conditions='Burner-supplied O2 up to 85% (highest O2 of any microgravity test in PSI).',
-       notes='Burner-supplied O2 is NOT ambient oxygen.', **_ACME),
+       design_conditions='Normal flames: ambient O2 18-40% at 0.5-3 bar. Inverse flames: burner-supplied O2 up to 85% '
+                         '(highest O2 of any microgravity test in PSI).',
+       notes='Normal flames burn fuel in an O2/N2 atmosphere (ambient oxygen). Inverse flames feed O2 from the burner '
+             'into a fuel atmosphere; that burner O2 is NOT cabin oxygen.', **_ACME),
     _i('ACME-E-FIELD', 'ACME Electric-Field Effects on Laminar Diffusion Flames', 'gaseous', 'ACME / CIR',
        ('prevention',), source_refs=[_CHALLENGE],
        objective='Use an electric field acting on the ions in flames to mimic partial gravity.',
@@ -228,7 +230,7 @@ REGISTRY = {item.investigation_id: item for item in [
        ('prevention',), notes='One of the six ACME experiments. ' + _VERIFY, **_ACME),
 
     # --- Smoke and aerosol detection --------------------------------------------------------------
-    _i('SAME', 'Smoke Aerosol Measurement Experiment', 'detection', 'SAME / MSG', ('detection',), material='none',
+    _i('SAME', 'Smoke Aerosol Measurement Experiment', 'detection', 'SAME / MSG', ('detection',), material='cabin_material',
        source_refs=[_SAME, _OVERVIEW, _CHALLENGE],
        objective='Measure the size distribution of smoke particles from spacecraft materials and evaluate the '
                  'ionization (Shuttle) and photoelectric (ISS) smoke detectors in microgravity.',
@@ -239,7 +241,7 @@ REGISTRY = {item.investigation_id: item for item in [
        varied_vars=['material', 'air flow rate', 'heating temperature', 'smoke aging time'],
        notes='Expedition 15. Most particle mass is in particles larger than 1 micron (except Teflon).'),
     _i('SAME-R', 'Smoke Aerosol Measurement Experiment Reflight', 'detection', 'SAME / MSG', ('detection',),
-       material='none', source_refs=[_SAME, _CHALLENGE],
+       material='cabin_material', source_refs=[_SAME, _CHALLENGE],
        objective='Reflight of SAME, with results compared against ground tests that used a reference '
                  'particle-sizing instrument.',
        fuels=['Teflon', 'Kapton', 'cotton', 'silicone rubber', 'Pyrell'],
