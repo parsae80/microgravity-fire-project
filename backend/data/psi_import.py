@@ -301,6 +301,17 @@ def _bass2_sample(text: str, report: Report, test_id: str) -> dict:
     return out
 
 
+def _bass2_date(r: pd.Series, report: Report, test_id: str) -> str | None:
+    """BASS-II flew in 2014; a 2018 date with a matching 2014 GMT day is a typing error."""
+    date = str(r['Date']).strip()
+    match = re.fullmatch(r'(\d+)/(\d+)/2018', date)
+    if match:
+        fixed = f'{match.group(1)}/{match.group(2)}/2014'
+        report.flag(test_id, 'Date', date, 'year 2018 is outside the 2014 BASS-II flights', f'read as {fixed}')
+        return fixed
+    return date or None
+
+
 def convert_bass2(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
     path = raw_dir / BASS2_FILE
     report = Report('BASS-II', 'PSI-25', BASS2_DOI, path.name)
@@ -340,14 +351,15 @@ def convert_bass2(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
         rows.append({
             'test_id': test_id,
             'investigation_id': 'BASS-II',
-            'series_id': f"{str(r['PI']).strip()} tests",
+            # Test date = session; models split train/test by series so same-day tests never straddle the split.
+            'series_id': _bass2_date(r, report, test_id) or f"{str(r['PI']).strip()} tests",
             'source_ref': f"PSI-25 (DOI {BASS2_DOI}), experimental table, BASS-II test {str(r['Test #']).strip()}",
             'fuel_name': sample.pop('fuel_name'),
             'x_o2': round(o2_initial / 100, 4) if o2_initial is not None else None,
             'thickness_mm': sample.pop('thickness_mm', None),
             # Extra BASS-II fields (ignored by the core loader).
             'principal_investigator': str(r['PI']).strip(),
-            'test_date': str(r['Date']).strip() or None,
+            'test_date': _bass2_date(r, Report('', '', '', ''), test_id),
             'sample_number': str(r['Sample #']).strip() or None,
             **sample,
             'final_o2_pct': o2_final,

@@ -9,7 +9,7 @@ import type {
   ModelCardEntry,
   PredictRequest,
   PredictResponse,
-  ProvenanceEntry,
+  ProvenanceResponse,
   RankedInvestigation,
   SafetyFunction,
   TelemetryResponse,
@@ -151,5 +151,5 @@ export const api = {
 
   modelCard: () => request<ModelCardEntry[]>('/api/model-card'),
 
-  provenance: () => request<ProvenanceEntry[]>('/api/provenance'),
+  provenance: () => request<ProvenanceResponse>('/api/provenance'),
 }

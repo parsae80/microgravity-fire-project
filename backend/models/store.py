@@ -32,7 +32,10 @@ def model_card() -> list[dict]:
     result=[]
     for spec in SPECS:
         entry=saved.get(spec.id, {})
-        result.append({'spec':asdict(spec),'status':'trained' if (ARTIFACTS_DIR / f'{spec.id}.joblib').is_file() else 'not_trained',
+        trained=(ARTIFACTS_DIR / f'{spec.id}.joblib').is_file()
+        # 'insufficient_skill': trained but failed grouped cross-validation, so no artifact is served.
+        status='trained' if trained else ('insufficient_skill' if entry.get('status')=='insufficient_skill' else 'not_trained')
+        result.append({'spec':asdict(spec),'status':status,'cross_validation':entry.get('cross_validation'),
                        'n_rows':entry.get('n_rows'), 'metrics':entry.get('metrics'), 'chosen_variant':entry.get('chosen_variant'),
                        'limitations':entry.get('limitations', ['No curated training data or validated model artifact installed.'])})
     return result

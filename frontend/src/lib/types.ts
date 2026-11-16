@@ -177,35 +177,34 @@ export interface CompareResponse {
   rows: Record<string, string | number | null>[]
 }
 
+/** /api/model-card: one entry per model spec (backend/models/store.py). */
 export interface ModelCardEntry {
-  spec: {
-    family: ModelFamily
-    target: string
-    kind: 'classification' | 'regression'
-    label: string
-    units: string | null
-    intended_use: string
-    known_failure_modes: string[]
-  }
-  status: string
-  n_rows: number
-  n_groups?: number
-  groups?: string[]
-  alpha: number | null
-  chosen_variant?: 'raw' | 'physics'
-  metrics?: Partial<Record<'raw' | 'physics', Record<string, number>>>
-  q?: number
-  numeric_features?: string[]
-  categorical_features?: string[]
+  spec: { id: string; label: string; family: ModelFamily; kind: 'classification' | 'regression'; target: string; units: string | null }
+  /** trained = served; insufficient_skill = trained but failed grouped cross-validation, not served. */
+  status: 'trained' | 'insufficient_skill' | 'not_trained' | string
+  n_rows: number | null
+  cross_validation: {
+    scheme: string; n_sessions: number; passed: boolean; rule: string
+    roc_auc?: number | null; mae?: number; baseline_mae?: number
+  } | null
+  metrics: { grouped_holdout?: Record<string, number | null> } | null
+  chosen_variant: string | null
+  limitations: string[]
 }
 
+/** /api/provenance: audit log of CSV ingestion (backend/data/loader.py). */
 export interface ProvenanceEntry {
-  source: string
-  column: string
-  issue: string
+  source_file: string
   action: string
-  n_rows: number
-  examples: string[]
+  detail: string
+  affected_rows: number
+}
+export interface ProvenanceResponse {
+  status: 'loaded' | 'no_data'
+  loaded_rows: number
+  source_files: string[]
+  actions: ProvenanceEntry[]
+  note: string
 }
 
 export interface ChatTurn {

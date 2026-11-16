@@ -2,124 +2,88 @@
 
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
-import type { ModelCardEntry, ProvenanceEntry } from '@/lib/types'
-import { fmt } from '@/lib/units'
-import { Card, Notice, Pill } from './ui'
+import type { ModelCardEntry, ProvenanceResponse } from '@/lib/types'
+import { Card, Notice } from './ui'
 
-function MetricTable({ metrics }: { metrics: NonNullable<ModelCardEntry['metrics']> }) {
-  const keys = Array.from(new Set(Object.values(metrics).flatMap((m) => Object.keys(m ?? {}))))
-  return (
-    <table className="mt-3 w-full text-sm">
-      <thead>
-        <tr className="text-left text-xs text-muted">
-          <th className="py-1">Metric</th>
-          <th>Raw features</th>
-          <th>Physics features</th>
-        </tr>
-      </thead>
-      <tbody>
-        {keys.map((k) => (
-          <tr key={k} className="border-t border-line">
-            <td className="py-1 text-muted">{k}</td>
-            <td className="tabular-nums">{fmt(metrics.raw?.[k] ?? null, 3)}</td>
-            <td className="tabular-nums">{fmt(metrics.physics?.[k] ?? null, 3)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
+const STATUS: Record<string, { label: string; cls: string }> = {
+  trained: { label: 'Trained · served', cls: 'bg-emerald-500/15 text-emerald-300' },
+  insufficient_skill: { label: 'Insufficient skill · not served', cls: 'bg-amber-500/15 text-amber-300' },
+  not_trained: { label: 'Not trained', cls: 'bg-slate-500/20 text-slate-300' },
+}
+const n = (value: number | null | undefined, digits = 3) => (value == null || !Number.isFinite(value) ? '—' : value.toFixed(digits))
+const fileName = (path: string) => path.split('/').pop() ?? path
+
+function CrossValidation({ cv, kind }: { cv: NonNullable<ModelCardEntry['cross_validation']>; kind: ModelCardEntry['spec']['kind'] }) {
+  return <div className="mt-3 rounded-lg border border-line/70 p-3 text-sm">
+    <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">Grouped cross-validation</p>
+    <p className="mt-1 text-slate-200">
+      {kind === 'classification'
+        ? <>ROC-AUC <span className="font-semibold tabular-nums">{n(cv.roc_auc, 2)}</span> (0.5 = chance)</>
+        : <>Mean error <span className="font-semibold tabular-nums">{n(cv.mae)}</span> vs <span className="tabular-nums">{n(cv.baseline_mae)}</span> for always predicting the average</>}
+    </p>
+    <p className="mt-1 text-xs text-slate-400">{cv.scheme}, {cv.n_sessions} sessions · publish rule: {cv.rule} · <span className={cv.passed ? 'text-emerald-300' : 'text-amber-300'}>{cv.passed ? 'passed' : 'not met'}</span></p>
+  </div>
 }
 
 export default function ModelCard() {
   const [entries, setEntries] = useState<ModelCardEntry[]>([])
-  const [provenance, setProvenance] = useState<ProvenanceEntry[]>([])
+  const [provenance, setProvenance] = useState<ProvenanceResponse | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     Promise.all([api.modelCard(), api.provenance()])
-      .then(([m, p]) => {
-        setEntries(m)
-        setProvenance(p)
-      })
+      .then(([models, log]) => { setEntries(models); setProvenance(log) })
       .catch((e) => setError((e as Error).message))
   }, [])
 
-  return (
-    <div className="space-y-5">
-      {error && <Notice tone="error">{error}</Notice>}
-      <Notice tone="info">
-        One model per hardware family. Validation: group k-fold by test series (or investigation). Baselines: majority
-        class (classification), training mean and d² law (regression). Intervals: split conformal on out-of-fold errors.
-        Research decision support only, not a certified safety rating.
-      </Notice>
+  return <div className="space-y-5">
+    {error && <Notice tone="error">{error}</Notice>}
+    <Notice tone="info">
+      Simple linear models trained only on loaded NASA PSI tests in microgravity with ambient oxygen. Tests from the same
+      session are never split between training and testing. A model is served only if grouped cross-validation shows real
+      skill; predictions outside the tested ranges are withheld. Research decision support, not a certified safety rating.
+    </Notice>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        {entries.map((e) => (
-          <Card key={`${e.spec.family}-${e.spec.target}`}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-semibold">{e.spec.label}</h3>
-                <p className="text-xs text-muted">
-                  {e.spec.family} · {e.spec.kind}
-                </p>
-              </div>
-              <Pill tone={e.status === 'ok' ? 'accent' : 'warn'}>{e.status.replace('_', ' ')}</Pill>
+    <div className="grid gap-5 lg:grid-cols-2">
+      {entries.map((e) => {
+        const status = STATUS[e.status] ?? STATUS.not_trained
+        const holdout = e.metrics?.grouped_holdout
+        return <Card key={e.spec.id}>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="font-semibold text-white">{e.spec.label}</h3>
+              <p className="text-xs text-slate-400">{e.spec.family.replace('_', ' ')} · {e.spec.kind}{e.spec.units ? ` · ${e.spec.units}` : ''}</p>
             </div>
-            <dl className="mt-3 grid grid-cols-[150px_1fr] gap-y-1 text-sm">
-              <dt className="text-muted">Training tests</dt>
-              <dd>{e.n_rows}</dd>
-              <dt className="text-muted">Test series</dt>
-              <dd>
-                {e.n_groups ?? '—'}
-                {e.groups ? ` (${e.groups.join(', ')})` : ''}
-              </dd>
-              <dt className="text-muted">Chosen variant</dt>
-              <dd>{e.chosen_variant ?? '—'}</dd>
-              <dt className="text-muted">Conformal q</dt>
-              <dd>{fmt(e.q ?? null, 3)}</dd>
-              <dt className="text-muted">Intended use</dt>
-              <dd>{e.spec.intended_use}</dd>
-            </dl>
-            {e.metrics && <MetricTable metrics={e.metrics} />}
-            <ul className="mt-3 list-disc pl-5 text-xs text-muted">
-              {e.spec.known_failure_modes.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-          </Card>
-        ))}
-      </div>
-
-      <Card title="Data provenance log">
-        {provenance.length === 0 ? (
-          <p className="text-sm text-muted">No data issues logged (or no data loaded).</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted">
-                <th className="py-1">File</th>
-                <th>Column</th>
-                <th>Issue</th>
-                <th>Action</th>
-                <th>Rows</th>
-                <th>Examples</th>
-              </tr>
-            </thead>
-            <tbody>
-              {provenance.map((p, i) => (
-                <tr key={i} className="border-t border-line">
-                  <td className="py-1">{p.source}</td>
-                  <td>{p.column}</td>
-                  <td>{p.issue}</td>
-                  <td>{p.action}</td>
-                  <td className="tabular-nums">{p.n_rows}</td>
-                  <td className="text-muted">{p.examples.join(', ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+            <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${status.cls}`}>{status.label}</span>
+          </div>
+          <dl className="mt-3 grid grid-cols-[140px_1fr] gap-y-1 text-sm">
+            <dt className="text-slate-400">Training tests</dt><dd className="tabular-nums text-slate-100">{e.n_rows ?? '—'}</dd>
+            <dt className="text-slate-400">Predicts</dt><dd className="text-slate-100">{e.spec.target.replace(/_/g, ' ')}</dd>
+          </dl>
+          {e.cross_validation && <CrossValidation cv={e.cross_validation} kind={e.spec.kind} />}
+          {holdout && <p className="mt-2 text-xs text-slate-400">
+            Single held-out split: {Object.entries(holdout).map(([k, v]) => `${k.replace(/_/g, ' ')} ${typeof v === 'number' && !Number.isInteger(v) ? n(v) : v}`).join(' · ')}
+          </p>}
+          {e.limitations.length > 0 && <ul className="mt-3 list-disc pl-5 text-xs text-slate-400">{e.limitations.map((l) => <li key={l}>{l}</li>)}</ul>}
+        </Card>
+      })}
     </div>
-  )
+
+    <Card title="Data provenance log">
+      {!provenance || provenance.actions.length === 0
+        ? <p className="text-sm text-slate-400">No data issues logged (or no data loaded).</p>
+        : <>
+          <p className="text-sm text-slate-300">{provenance.loaded_rows} rows loaded from {provenance.source_files.length} cleaned NASA PSI files. {provenance.note}</p>
+          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
+            <thead><tr className="text-left text-xs text-slate-400"><th className="py-1">File</th><th>Action</th><th>Detail</th><th className="text-right">Rows</th></tr></thead>
+            <tbody>{provenance.actions.map((a, i) => <tr key={i} className="border-t border-line">
+              <td className="py-1 pr-3 text-slate-200">{fileName(a.source_file)}</td>
+              <td className="pr-3 text-slate-300">{a.action.replace(/_/g, ' ')}</td>
+              <td className="pr-3 text-slate-400">{a.detail}</td>
+              <td className="text-right tabular-nums text-slate-200">{a.affected_rows}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </>}
+    </Card>
+  </div>
 }

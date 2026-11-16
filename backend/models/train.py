@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.model_selection import GroupShuffleSplit
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit, LeaveOneGroupOut, cross_val_predict
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import roc_auc_score, average_precision_score, mean_absolute_error
@@ -27,6 +27,13 @@ FEATURE_CANDIDATES={
     'spacecraft_scale':['x_o2','pressure_kpa','flow_cm_s','thickness_mm'],
 }
 
+# Per-model inputs where a model needs fewer than its family. The burned/not-burned BASS-II tests include SIBAL
+# fabric, which has no thickness in the data; requiring thickness would leave only PMMA tests, which all burned.
+SPEC_FEATURES={'flow_burned':['x_o2','pressure_kpa','flow_cm_s']}
+
+def _features(spec: ModelSpec) -> list[str]:
+    return SPEC_FEATURES.get(spec.id, FEATURE_CANDIDATES[spec.family])
+
 def _conformal_quantile(scores: np.ndarray, alpha: float) -> float:
     n=len(scores)
     if n==0: raise ValueError('No calibration examples')
@@ -36,10 +43,31 @@ def _conformal_quantile(scores: np.ndarray, alpha: float) -> float:
 def _groups(rows: pd.DataFrame):
     return rows['series_id'].fillna(rows['investigation_id']).astype(str).to_numpy()
 
+# A model is only published when grouped cross-validation shows real skill: regression must beat always predicting
+# the training mean by MIN_REGRESSION_GAIN; classification needs ROC-AUC >= MIN_CLASSIFIER_AUC.
+MIN_REGRESSION_GAIN=0.10
+MIN_CLASSIFIER_AUC=0.70
+
+
+def _grouped_cv(spec: ModelSpec, X: np.ndarray, y: np.ndarray, groups: np.ndarray, make_model) -> dict:
+    n_groups=len(set(groups))
+    cv=LeaveOneGroupOut() if n_groups<=20 else GroupKFold(n_splits=5)
+    scheme='leave-one-session-out' if n_groups<=20 else '5-fold grouped by session'
+    if spec.kind=='classification':
+        p=cross_val_predict(make_model(),X,y,groups=groups,cv=cv,method='predict_proba')[:,1]
+        auc=float(roc_auc_score(y,p)) if len(set(y))==2 else None
+        return {'scheme':scheme,'n_sessions':n_groups,'roc_auc':auc,'passed':auc is not None and auc>=MIN_CLASSIFIER_AUC,
+                'rule':f'ROC-AUC >= {MIN_CLASSIFIER_AUC}'}
+    p=cross_val_predict(make_model(),X,y,groups=groups,cv=cv)
+    mae=float(mean_absolute_error(y,p)); base=float(mean_absolute_error(y,np.full(len(y),np.mean(y))))
+    return {'scheme':scheme,'n_sessions':n_groups,'mae':mae,'baseline_mae':base,
+            'passed':mae<=(1-MIN_REGRESSION_GAIN)*base,'rule':f'MAE at least {int(MIN_REGRESSION_GAIN*100)}% below the always-mean baseline'}
+
+
 def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DIR) -> dict:
     card={'spec':asdict(spec),'status':'not_trained','n_rows':0,'metrics':None,
           'chosen_variant':None,'limitations':[]}
-    needed=FEATURE_CANDIDATES[spec.family]+[spec.target,'investigation_id','test_id','source_ref','gravity_g','oxygen_location']
+    needed=_features(spec)+[spec.target,'investigation_id','test_id','source_ref','gravity_g','oxygen_location']
     part=tests[(tests['family']==spec.family) & (tests['oxygen_location']=='ambient') & tests['gravity_g'].le(.05)].copy()
     # Require at least a real source reference per training row.
     part=part.dropna(subset=needed)
@@ -50,7 +78,7 @@ def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DI
     if len(part)<MIN_ROWS_TO_TRAIN:
         card['limitations'].append(f'Fewer than {MIN_ROWS_TO_TRAIN} sourced complete microgravity rows.')
         return card
-    features=FEATURE_CANDIDATES[spec.family]
+    features=_features(spec)
     groups=_groups(part)
     if len(set(groups))<3:
         card['limitations'].append('Need at least three independent test series for train/calibration/evaluation split.')
@@ -70,9 +98,18 @@ def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DI
         if len(set(y[train_idx]))<2:
             card['limitations'].append('Training split lacks both outcome classes.')
             return card
-        model=Pipeline([('scale',StandardScaler()),('model',LogisticRegression(class_weight='balanced',max_iter=1000,random_state=42))])
+        make_model=lambda: Pipeline([('scale',StandardScaler()),('model',LogisticRegression(class_weight='balanced',max_iter=1000,random_state=42))])
     else:
-        model=Pipeline([('scale',StandardScaler()),('model',Ridge(alpha=1.0))])
+        make_model=lambda: Pipeline([('scale',StandardScaler()),('model',Ridge(alpha=1.0))])
+    cv=_grouped_cv(spec,X,y,groups,make_model)
+    card['cross_validation']=cv
+    stale=out_dir/f'{spec.id}.joblib'
+    if not cv['passed']:
+        if stale.exists(): stale.unlink()
+        card.update(status='insufficient_skill')
+        card['limitations'].append(f"Grouped cross-validation did not meet the publication rule ({cv['rule']}); no model is served.")
+        return card
+    model=make_model()
     model.fit(X[train_idx],y[train_idx])
     if spec.kind=='classification':
         pred_cal=model.predict_proba(X[calib_idx])[:,1]
@@ -88,7 +125,7 @@ def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DI
         test_pred=model.predict(X[test_idx]);metrics={'test_n':len(test_idx),'calibration_n':len(calib_idx),
                                                         'test_mae':float(mean_absolute_error(y[test_idx],test_pred)),
                                                         'baseline_mae':float(mean_absolute_error(y[test_idx],np.full(len(test_idx),np.mean(y[train_idx]))))}
-    card.update(status='trained',metrics={'grouped_holdout':metrics},chosen_variant='raw_initial_conditions',
+    card.update(status='trained',metrics={'grouped_holdout':metrics,'grouped_cross_validation':cv},chosen_variant='raw_initial_conditions',
                 limitations=['Simple linear baseline; validate scientific appropriateness before operational use.',
                              'Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.',
                              'No external independent experimental validation performed.'])
