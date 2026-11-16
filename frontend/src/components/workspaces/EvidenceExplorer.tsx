@@ -75,6 +75,7 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
   const { openChat } = useAppStore()
   const objective = e.objective || e.psi_page?.objective
   const measured = conditions(e)
+  const [open, setOpen] = useState(false)
   return <Card className={selected ? 'ring-2 ring-orange-400/70' : ''}>
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
@@ -88,6 +89,11 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
       <DataBadge e={e} />
     </div>
 
+    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      {STEPS.filter((s) => e.safety_functions.includes(s)).map((s) => <span key={s} className="rounded-full bg-orange-500/15 px-2 py-0.5 text-xs capitalize text-orange-200">{s}</span>)}
+    </div>
+
+    {open && <>
     <p className={`mt-3 text-sm leading-relaxed ${objective ? 'text-slate-200' : 'text-slate-500'}`}>{objective || 'Objective not yet documented; see the PSI page when available.'}</p>
 
     <dl className="mt-3 grid gap-x-4 gap-y-2.5 rounded-xl border border-line/70 bg-black/10 p-3 sm:grid-cols-2">
@@ -97,10 +103,6 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
         measured={!list(e.varied_vars) && !!list(e.measured_variation?.varied)} />
       <Attribute label="Sensors & measurements" value={list(e.sensors) || list(e.measurement_types)} />
     </dl>
-
-    <div className="mt-3 flex flex-wrap items-center gap-1.5">
-      {STEPS.filter((s) => e.safety_functions.includes(s)).map((s) => <span key={s} className="rounded-full bg-orange-500/15 px-2 py-0.5 text-xs capitalize text-orange-200">{s}</span>)}
-    </div>
 
     <details className="mt-3 border-t border-line/60 pt-3 text-sm">
       <summary className="cursor-pointer font-semibold text-orange-300">More details & sources</summary>
@@ -125,8 +127,11 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
         {e.source_refs.length > 0 && <p><span className="font-semibold text-slate-100">Sources: </span>{e.source_refs.map((ref, i) => <span key={ref}>{i > 0 && ', '}{ref.startsWith('http') ? <a href={ref} target="_blank" rel="noopener noreferrer" className="text-orange-300 underline underline-offset-2">{ref.includes('/wp-content/') ? 'NASA fact sheet' : 'NASA page'}</a> : ref}</span>)}</p>}
       </div>
     </details>
+    </>}
 
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        className="mr-auto text-xs font-semibold text-orange-300 hover:underline">{open ? 'Hide details ▴' : 'Show details ▾'}</button>
       <button type="button" onClick={onCompare} disabled={compareDisabled && !selected} aria-pressed={selected}
         className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${selected ? 'border-orange-400 bg-orange-500 text-black' : 'border-line text-slate-200 hover:border-orange-400'}`}>
         {selected ? '✓ Comparing' : '+ Compare'}
@@ -272,7 +277,7 @@ export default function EvidenceExplorer() {
           <h3 id={`group-${g.id}`} className="font-display text-lg font-semibold text-white">{g.name}</h3>
           <p className="text-sm text-slate-400">{g.blurb}</p>
         </div>
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid items-start gap-3 lg:grid-cols-2">
           {items.map((e) => <InvestigationCard key={e.investigation_id} e={e} selected={compare.includes(e.investigation_id)}
             onCompare={() => toggleCompare(e.investigation_id)} compareDisabled={false} />)}
         </div>

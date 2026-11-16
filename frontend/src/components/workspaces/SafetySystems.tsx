@@ -21,10 +21,11 @@ function PillarIcon({ id, className = 'h-6 w-6' }: { id: SafetyFunction | 'prote
 }
 
 function SourceTag({ source }: { source: Source }) {
-  const cls = 'whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300'
+  const cls = 'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]'
+  const prefix = <span className="text-[10px] uppercase tracking-wider text-slate-500">Source</span>
   return source.url
-    ? <a href={source.url} target="_blank" rel="noopener noreferrer" className={`${cls} hover:border-orange-400 hover:text-orange-200`}>{source.label} ↗</a>
-    : <span className={cls}>{source.label}</span>
+    ? <a href={source.url} target="_blank" rel="noopener noreferrer" className={`${cls} border-sky-400/30 bg-sky-400/[0.06] text-sky-300 hover:border-sky-300 hover:text-sky-200`}>{prefix}{source.label} ↗</a>
+    : <span className={`${cls} border-line text-slate-300`}>{prefix}{source.label}</span>
 }
 
 const CONTEXT_KEY = 'fif-safety-context'
@@ -85,36 +86,6 @@ export default function SafetySystems() {
       </p>
     </header>
 
-    {/* Shared context, shown once: why a Moon base changes fire safety, and where the PSI tests sit. */}
-    <Card>
-      <button type="button" onClick={toggleContext} aria-expanded={contextOpen} aria-controls="safety-context"
-        className="flex w-full flex-wrap items-center justify-between gap-2 text-left">
-        <span>
-          <span className="block text-xs font-semibold uppercase tracking-widest text-orange-300">Why the Moon base changes the picture</span>
-          <span className="mt-1 block text-sm text-slate-200">{contextSummary}</span>
-        </span>
-        <span className="text-sm font-semibold text-orange-300">{contextOpen ? 'Hide' : 'Show'} details {contextOpen ? '▴' : '▾'}</span>
-      </button>
-      {contextOpen && <div id="safety-context" className="mt-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {ATMOSPHERES.map((item, index) => <div key={item.name} className={`rounded-xl border p-3 ${index === 1 ? 'border-orange-400/70 bg-orange-500/10' : 'border-line/70'}`}>
-            <p className="text-xs text-slate-300">{item.name}</p>
-            <p className="mt-1 font-display text-2xl font-semibold text-white">{item.o2} <span className="text-sm font-normal text-slate-300">O₂</span></p>
-            <p className="text-sm text-slate-300">{item.pressure}</p>
-          </div>)}
-        </div>
-        <p className="mt-3 text-sm leading-relaxed text-slate-300">
-          A Moon base at 30% oxygen is more than a 40% increase over Earth’s air, making materials much more flammable. All three steps need data at these conditions.
-          NASA has also considered 26.5% O₂ at 10.2 psia and 34% O₂ at 8.2 psia for exploration vehicles.
-        </p>
-        <div className="mt-2 flex flex-wrap gap-1.5"><SourceTag source={{ label: 'Space Apps challenge' }} /><SourceTag source={SOURCES.brePsi} /></div>
-        {evidence?.coverage && <div className="mt-5 border-t border-line/70 pt-4">
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-300">Where the PSI tests sit vs these atmospheres</h4>
-          <CoverageMap data={evidence.coverage} highlight={COVERAGE_FOCUS[pillar.id]} focusLabel={pillar.name} />
-        </div>}
-      </div>}
-    </Card>
-
     {/* Prevent → Detect → Suppress */}
     <div role="tablist" aria-label="Fire-safety steps" className="grid gap-3 md:grid-cols-3">
       {PILLARS.map((item, index) => {
@@ -147,15 +118,19 @@ export default function SafetySystems() {
         <div className="flex items-center gap-2 text-orange-300"><PillarIcon id={pillar.id} className="h-5 w-5" /><h3 className="text-xs font-semibold uppercase tracking-widest">What the research shows</h3></div>
         <p className="mt-2 text-sm text-slate-200">{pillar.summary}</p>
         {([
-          ['Measured · NASA PSI test data', measuredFindings(pillar.id, evidence), 'border-emerald-400/60'],
-          ['Reported · NASA fact sheets', pillar.findings, 'border-orange-500/50'],
-        ] as [string, Finding[], string][]).filter(([, items]) => items.length).map(([label, items, border]) => <div key={label} className="mt-4">
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">{label}</p>
-          <ul className="mt-2 space-y-3">
-            {items.map((finding) => <li key={finding.text} className={`border-l-2 ${border} pl-3`}>
-              <p className="text-sm leading-relaxed text-slate-100">{finding.text}</p>
-              {finding.implication && <p className="mt-1 text-sm leading-relaxed text-slate-300"><span className="font-semibold text-slate-200">Why it matters: </span>{finding.implication}</p>}
-              <div className="mt-1.5"><SourceTag source={finding.source} /></div>
+          ['Measured', 'NASA PSI test data', measuredFindings(pillar.id, evidence), 'border-l-emerald-400 bg-emerald-400/[0.04]', 'text-emerald-300'],
+          ['Reported', 'NASA fact sheets & fire-science literature', pillar.findings, 'border-l-orange-400 bg-orange-400/[0.04]', 'text-orange-300'],
+        ] as [string, string, Finding[], string, string][]).filter(([, , items]) => items.length).map(([kind, label, items, box, accent]) => <div key={kind} className="mt-5">
+          <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest">
+            <span className={accent}>{kind}</span><span className="text-slate-500">·</span><span className="text-slate-400">{label}</span>
+            <span className="ml-auto rounded-full bg-white/5 px-2 py-0.5 text-[10px] tracking-normal text-slate-400">{items.length}</span>
+          </p>
+          <ul className="mt-2 space-y-2.5">
+            {items.map((finding) => <li key={finding.text} className={`rounded-lg border border-line/60 border-l-[3px] ${box} px-3 py-2.5`}>
+              <p className="text-sm font-medium leading-relaxed text-white">{finding.text}</p>
+              {finding.implication && <p className="mt-2 border-t border-white/5 pt-2 text-[13px] leading-relaxed text-slate-400">
+                <span className={`mr-1 text-[10px] font-semibold uppercase tracking-widest ${accent}`}>Why it matters</span>{finding.implication}</p>}
+              <div className="mt-2"><SourceTag source={finding.source} /></div>
             </li>)}
           </ul>
         </div>)}
@@ -214,6 +189,36 @@ export default function SafetySystems() {
       <p className="mt-3 text-xs text-slate-400">Test counts show loaded NASA PSI test rows. Amber = current, future or not in PSI.</p>
     </Card>
     </div>
+
+    {/* Shared context, shown once below the steps: why a Moon base changes fire safety, and where the PSI tests sit. */}
+    <Card>
+      <button type="button" onClick={toggleContext} aria-expanded={contextOpen} aria-controls="safety-context"
+        className="flex w-full flex-wrap items-center justify-between gap-2 text-left">
+        <span>
+          <span className="block text-xs font-semibold uppercase tracking-widest text-orange-300">Why the Moon base changes the picture</span>
+          <span className="mt-1 block text-sm text-slate-200">{contextSummary}</span>
+        </span>
+        <span className="text-sm font-semibold text-orange-300">{contextOpen ? 'Hide' : 'Show'} details {contextOpen ? '▴' : '▾'}</span>
+      </button>
+      {contextOpen && <div id="safety-context" className="mt-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {ATMOSPHERES.map((item, index) => <div key={item.name} className={`rounded-xl border p-3 ${index === 1 ? 'border-orange-400/70 bg-orange-500/10' : 'border-line/70'}`}>
+            <p className="text-xs text-slate-300">{item.name}</p>
+            <p className="mt-1 font-display text-2xl font-semibold text-white">{item.o2} <span className="text-sm font-normal text-slate-300">O₂</span></p>
+            <p className="text-sm text-slate-300">{item.pressure}</p>
+          </div>)}
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-slate-300">
+          A Moon base at 30% oxygen is more than a 40% increase over Earth’s air, making materials much more flammable. All three steps need data at these conditions.
+          NASA has also considered 26.5% O₂ at 10.2 psia and 34% O₂ at 8.2 psia for exploration vehicles.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1.5"><SourceTag source={{ label: 'Space Apps challenge' }} /><SourceTag source={SOURCES.brePsi} /></div>
+        {evidence?.coverage && <div className="mt-5 border-t border-line/70 pt-4">
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-300">Where the PSI tests sit vs these atmospheres</h4>
+          <CoverageMap data={evidence.coverage} highlight={COVERAGE_FOCUS[pillar.id]} focusLabel={pillar.name} />
+        </div>}
+      </div>}
+    </Card>
 
     <section aria-labelledby="spinoffs-title" className="border-t border-line/70 pt-6">
       <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Beyond the three steps</p>

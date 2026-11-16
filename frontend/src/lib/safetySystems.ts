@@ -36,6 +36,9 @@ export const SOURCES = {
   detector: { label: 'NASA technical report', url: 'http://hdl.handle.net/hdl:2060/20070018916' },
   fireAttire: { label: 'NASA spinoff: New Technology for Fire Attire' },
   airTanks: { label: 'NASA spinoff: Fireman’s air tanks' },
+  hrr: { label: 'Babrauskas & Peacock 1992 (NIST)', url: 'https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=913061' },
+  coneCal: { label: 'NBSIR 82-2611 cone calorimeter (NBS)', url: 'https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nbsir82-2611.pdf' },
+  nistMfd: { label: 'NIST Material Flammability Database', url: 'https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=956810' },
 } satisfies Record<string, Source>
 
 export interface Finding {
@@ -110,6 +113,21 @@ export const PILLARS: Pillar[] = [
         text: 'ACME BRE, which burns gas to emulate materials such as PMMA and nylon, found these flames kept burning in still, oxygen-enriched air; its PSI page suggests NASA may want to use its cone-calorimeter flammability test (Test 2) more.',
         source: SOURCES.brePsi,
         implication: 'Material screening for oxygen-enriched cabins may need heat-release testing, not only the 1 g upward-burning test.',
+      },
+      {
+        text: 'On Earth (1 g), heat release rate is the best predictor of fire hazard. In a NIST HAZARD I room simulation, doubling a chair’s heat release rate cut the time to death from more than 600 s to 180 s; doubling material toxicity or halving the ignition delay left it above 600 s. The authors note the oxygen index (LOI) test has never been correlated to any aspect of full-scale fires.',
+        implication: 'Ranking cabin materials by oxygen limit or ignition alone can miss the hazard; heat release rate should be part of the screen, and its microgravity behavior still needs flight data.',
+        source: SOURCES.hrr,
+      },
+      {
+        text: 'The cone calorimeter (later ASTM E1354 / ISO 5660) measures heat release rate from oxygen depletion, with mass loss, under radiant heating from 0 to over 100 kW/m². Its developer reported linearity within 5% (2% over most of the range).',
+        implication: 'This is the bench test behind NASA-STD-6001 Test 2, which ACME BRE’s PSI page suggests using more; its data are measured in 1 g, so they need checking against low-gravity results.',
+        source: SOURCES.coneCal,
+      },
+      {
+        text: 'NIST’s Material Flammability Database calibrates pyrolysis properties (kinetics, heats of combustion, conductivity, emissivity) from milligram- and bench-scale tests, then validates fire-model predictions against flame spread tests up to 2.44 m panels of 18 solids.',
+        implication: 'A comparable open, version-controlled property database for spacecraft materials would let fire-growth models be calibrated before flight, which BASS-II showed is needed.',
+        source: SOURCES.nistMfd,
       },
       {
         text: 'Before Saffire-I, the largest fire experiment in space was about the size of an index card. Saffire-I burned a 0.4 m × 1 m fabric sample.',
