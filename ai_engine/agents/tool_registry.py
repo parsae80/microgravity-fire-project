@@ -25,6 +25,15 @@ class SearchArgs(BaseModel):
     limit: int = Field(default=5, ge=1, description="Maximum results to return; values above 10 are capped")
 
 
+MAX_DOCUMENT_RESULTS = 4
+
+
+class DocumentSearchArgs(BaseModel):
+    query: str = Field(min_length=3, description="Natural-language scientific query")
+    limit: int = Field(default=MAX_DOCUMENT_RESULTS, ge=1,
+                       description=f"Top-k passages to return; values above {MAX_DOCUMENT_RESULTS} are capped")
+
+
 class FilteredSearchArgs(SearchArgs):
     metadata_filters: dict[str, Any] | None = Field(default=None, description="Optional exact metadata filters")
 
@@ -69,10 +78,19 @@ def build_tool_registry(retriever: ScientificRetriever | None = None, services: 
     retriever = retriever or MockScientificRetriever()
     services = services or {}
 
-    async def search_documents(query: str, limit: int = 5, metadata_filters: dict[str, Any] | None = None) -> dict[str, Any]:
-        limit = min(max(limit, 1), 10)
+    async def search_documents(query: str, limit: int = MAX_DOCUMENT_RESULTS,
+                               metadata_filters: dict[str, Any] | None = None) -> tuple[str, dict[str, Any]]:
+        limit = min(max(limit, 1), MAX_DOCUMENT_RESULTS)
         result = await asyncio.wait_for(retriever.aretrieve(query, metadata_filters, limit), timeout=TOOL_TIMEOUT_SECONDS)
-        return result.model_dump(mode="json")
+        full = result.model_dump(mode="json")
+        # The model sees only text, file and section; the full result (URL, provenance) is kept as
+        # the tool artifact for verification and citation rewriting.
+        compact = {
+            "records": [{"source_id": r.source_id, "section": r.section, "text": r.text} for r in result.records],
+            "insufficient_evidence": result.insufficient_evidence,
+            "errors": result.errors,
+        }
+        return json.dumps(compact, ensure_ascii=False), full
 
     async def search_investigations(query: str, limit: int = 5) -> dict[str, Any]:
         limit = min(max(limit, 1), 10)
@@ -109,12 +127,13 @@ def build_tool_registry(retriever: ScientificRetriever | None = None, services: 
         return verify_claim(claim, evidence or []).model_dump(mode="json")
 
     specs = [
-        (search_documents, "search_documents", "Search scientific documents using LlamaIndex retrieval; return source IDs, sections, relevance, and provenance.", SearchArgs),
+        (search_documents, "search_documents", "Search the research documents; returns the top-k passages with their source file (source_id) and section.", DocumentSearchArgs),
         (search_investigations, "search_investigations", "Search investigation records. An unavailable result must not be treated as a NASA finding.", SearchArgs),
         (query_experimental_data, "query_experimental_data", "Query measured experimental data; never infer missing measurement values.", FilteredSearchArgs),
         (compare_experiments, "compare_experiments", "Compare two experiment identifiers using the configured deterministic comparison service.", ComparisonArgs),
         (run_scientific_analysis, "run_scientific_analysis", "Run deterministic scientific analysis on supplied evidence; do not calculate through language generation.", AnalysisArgs),
         (verify_evidence, "verify_evidence", "Check whether a claim has supplied source identifiers and whether its numeric tokens appear in the evidence. This is not scientific validation.", VerificationArgs),
     ]
-    return [StructuredTool.from_function(coroutine=fn, name=name, description=description, args_schema=schema)
+    return [StructuredTool.from_function(coroutine=fn, name=name, description=description, args_schema=schema,
+                                         **({"response_format": "content_and_artifact"} if fn is search_documents else {}))
             for fn, name, description, schema in specs]
