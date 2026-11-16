@@ -1,8 +1,8 @@
 /** All parsing is local to the browser; no uploaded measurements are sent to NASA or our API. */
 export type Cell = string | number | boolean | null
 export type DataRow = Record<string, Cell>
-export type InvestigationType = 'ACME-CFI-G' | 'ACME-BRE' | 'ACME-E-FIELD' | 'FLEX' | 'FLEX-2' | 'CFI' | 'BASS' | 'BASS-II' | 'SPICE' | 'SLICE' | 'Saffire-I' | 'Saffire-II' | 'Saffire-III' | 'SAME' | 'SAME-R' | 'DAFT' | 'DAFT-2' | 'Other / unknown'
-export const INVESTIGATIONS: InvestigationType[] = ['ACME-CFI-G','ACME-BRE','ACME-E-FIELD','FLEX','FLEX-2','CFI','BASS','BASS-II','SPICE','SLICE','Saffire-I','Saffire-II','Saffire-III','SAME','SAME-R','DAFT','DAFT-2','Other / unknown']
+export type InvestigationType = 'ACME-CFI-G' | 'ACME-BRE' | 'ACME-E-FIELD' | 'FLEX' | 'FLEX-2' | 'CFI' | 'BASS' | 'BASS-II' | 'SPICE' | 'SLICE' | 'Saffire-I' | 'Saffire-II' | 'Saffire-III' | 'SAME' | 'SAME-R' | 'DAFT' | 'DAFT-2' | 'BASS-M' | 'Saffire-IV' | 'Saffire-V' | 'Saffire-VI' | 'ACME-CLD' | 'Other / unknown'
+export const INVESTIGATIONS: InvestigationType[] = ['ACME-CFI-G','ACME-BRE','ACME-E-FIELD','FLEX','FLEX-2','CFI','BASS','BASS-II','SPICE','SLICE','Saffire-I','Saffire-II','Saffire-III','SAME','SAME-R','DAFT','DAFT-2','BASS-M','Saffire-IV','Saffire-V','Saffire-VI','ACME-CLD','Other / unknown']
 export interface ParsedData { columns: string[]; rows: DataRow[]; filename: string }
 export interface Mapping { experiment: string; time: string; x: string; y: string; z: string; regime: string; source: string; fuel: string }
 export const EMPTY_MAPPING: Mapping = { experiment:'',time:'',x:'',y:'',z:'',regime:'',source:'',fuel:'' }

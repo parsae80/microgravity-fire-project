@@ -57,10 +57,11 @@ def rank(habitat_key: str, weights: dict | None = None, functions: list[str] | N
         if h.gravity_g is not None and .05 < h.gravity_g < .95: flags.append('no_direct_partial_gravity_data')
         if h.assumption: flags.append('habitat_atmosphere_assumption')
         if info.oxygen_location=='burner_supplied': flags.append('burner_oxygen_not_ambient')
+        if info.status != 'archived': flags.append(f'{info.status}_experiment_no_psi_data_yet')
         results.append({'investigation_id':info.investigation_id,'title':info.title,'family':info.family,
                         'hardware':info.hardware,'score':round(score,5),'breakdown':{k:round(v,5) for k,v in breakdown.items()},
                         'weights':w,'safety_functions':list(info.safety_functions),'n_tests':int(len(part)),
                         'ranges':{'x_o2':xr,'pressure_kpa':pr,'flow_cm_s':fr}, 'flags':flags,
-                        'notes':info.notes, 'evidence_level':'measured_tests' if len(part) else 'metadata_only',
+                        'notes':info.notes, 'status':info.status, 'objective':info.objective, 'evidence_level':'measured_tests' if len(part) else 'metadata_only',
                         'source_refs':list(info.source_refs)})
     return sorted(results,key=lambda r:(-r['score'],r['investigation_id']))
