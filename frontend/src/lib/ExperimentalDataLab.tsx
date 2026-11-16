@@ -8,10 +8,12 @@ import {
   EMPTY_MAPPING, INVESTIGATIONS, MAX_FILE_BYTES, detectStepChanges, inferMapping,
   num, numericColumns, parseSpreadsheetGrid, parseUserData, plotRecords,
   selectedMeasurements, suggestHeaderRow, telemetryGroups,
-  buildScientificCharts, scientificCoverage, scientificProfile,
+  scientificCoverage, scientificProfile,
   scientificSeriesInsights, scientificStatistics, scientificGroupSummary,
   scientificDerivedFeatures,
-  type DataRow, type InvestigationType, type Mapping, type ParsedData,
+  buildInsightCharts, INSIGHT_SECTIONS, engineeredDatasetStatistics, engineerRecordFeatures,
+  engineerSelectedTimeSeries, extractionPriorityStatus,
+  type DataRow, type InsightChart, type InvestigationType, type Mapping, type ParsedData,
 } from '@/lib/experimentUpload'
 
 const Plot = dynamic(() => import('@/components/Plot'), {
@@ -62,10 +64,20 @@ function summarizeForAgent(data: ParsedData, mapping: Mapping, kind: Investigati
     return `${column}: ${values.length}/${data.rows.length} nonempty, min ${compact(Math.min(...values))}, max ${compact(Math.max(...values))}.`
   }).filter(Boolean)
   const testColumn = mapping.experiment ? `Test identifiers: column '${mapping.experiment}'.` : 'No verified test identifier column.'
+  const insights = buildInsightCharts(data,kind,mapping).filter(c=>c.insight).slice(0,10).map(c=>`${c.title}: ${c.insight}`)
   return [`Uploaded file: ${data.filename}. User-supplied; not independently verified.`,
     `${data.rows.length} table rows, ${data.columns.length} columns. ${testColumn}`,
     'Observed numerical ranges (never infer regime, conditions or trends beyond these statistics):',
-    ...numeric, ...scientificStatistics(data,kind).map(s => `${s.label}: ${s.value}. ${s.note}`),scientificProfile(kind).cautions].join('\n').slice(0,3800)
+    ...numeric, ...scientificStatistics(data,kind).map(s => `${s.label}: ${s.value}. ${s.note}`),
+    ...(insights.length?['Locally computed chart insights (descriptive only):',...insights]:[]),
+    scientificProfile(kind).cautions].join('\n').slice(0,3800)
+}
+
+const SECTION_HINT: Record<string,string> = {
+  'Summary statistics':'Recommended PSI summary statistics computed from your rows',
+  'Measured relationships':'Two source-recorded variables plotted against each other',
+  'Engineered features':'Values derived from uploaded columns with explicit units',
+  'Time-resolved behaviour':'Per-test curves; needs an elapsed-time column mapped',
 }
 
 export default function ExperimentalDataLab() {
@@ -90,6 +102,7 @@ export default function ExperimentalDataLab() {
   const [selectedSeriesId,setSelectedSeriesId] = useState('')
   const [seriesCursor,setSeriesCursor] = useState<{time:number; value:number}|null>(null)
   const [insightChoice,setInsightChoice] = useState('')
+  const [odThreshold,setOdThreshold] = useState('')
 
   function adopt(parsed:ParsedData, reference:InvestigationType) {
     setData(parsed)
@@ -138,9 +151,19 @@ export default function ExperimentalDataLab() {
   const numeric=useMemo(()=>data?numericColumns(data):[],[data])
   const profile=useMemo(()=>scientificProfile(kind),[kind])
   const coverage=useMemo(()=>data?scientificCoverage(data,kind):[],[data,kind])
-  const scienceCharts=useMemo(()=>data?buildScientificCharts(data,kind,mapping):[],[data,kind,mapping])
+  const odValue=Number(odThreshold)
+  const scienceCharts=useMemo<InsightChart[]>(()=>data?buildInsightCharts(data,kind,mapping,{opticalDensityThreshold:odValue>0?odValue:undefined}):[],[data,kind,mapping,odValue])
   const currentScienceChart=useMemo(()=>scienceCharts.find(chart=>chart.key===insightChoice)??scienceCharts[0]??null,[scienceCharts,insightChoice])
-  const scienceStats=useMemo(()=>data?scientificStatistics(data,kind):[],[data,kind])
+  const sectionCounts=useMemo(()=>INSIGHT_SECTIONS.map(section=>({section,charts:scienceCharts.filter(c=>c.section===section)})).filter(s=>s.charts.length>0),[scienceCharts])
+  const scienceStats=useMemo(()=>{
+    if(!data)return []
+    const base=scientificStatistics(data,kind)
+    const engineered=engineeredDatasetStatistics(data,kind).map(f=>({key:`eng-${f.key}`,label:`${f.label}: median`,value:`${compact(f.value)} ${f.unit}`,
+      note:`Median of ${f.n} valid rows. ${f.method}.`,provenance:'computed_from_uploaded_rows' as const}))
+    return [...base,...engineered]
+  },[data,kind])
+  const extraction=useMemo(()=>data?extractionPriorityStatus(data,kind):[],[data,kind])
+  const hasOpticalDensity=useMemo(()=>coverage.some(item=>item.key==='opticalDensity'&&item.columns.length>0),[coverage])
   const groupSummary=useMemo(()=>data?scientificGroupSummary(data,kind,mapping):null,[data,kind,mapping])
   const seriesInsights=useMemo(()=>data?scientificSeriesInsights(data):[],[data])
   const currentSeriesInsights=useMemo(()=>seriesInsights.filter(item=>data?.series?.some(s=>s.id===item.seriesId&&s.metric===seriesMetric)),[seriesInsights,data,seriesMetric])
@@ -154,7 +177,14 @@ export default function ExperimentalDataLab() {
     return candidate&&selected.rows.includes(candidate)?candidate:selected.primary
   },[selected,data,selectedSourceRow])
   const cards=useMemo(()=>selectedRow?selectedMeasurements(selectedRow,mapping):[],[selectedRow,mapping])
-  const derived=useMemo(()=>selectedRow&&data?scientificDerivedFeatures(selectedRow,data):[],[selectedRow,data])
+  const derived=useMemo(()=>{
+    if(!selectedRow||!data)return []
+    const base=scientificDerivedFeatures(selectedRow,data)
+    const duplicate=new Set([...(base.some(b=>b.key==='oxygen-before-after')?['oxygen-drop']:[]),...(base.some(b=>b.key==='length-diameter')?['length-over-diameter']:[])])
+    const record=engineerRecordFeatures(selectedRow,data,kind).filter(f=>!duplicate.has(f.key))
+    const series=selected&&selected.rows.length>2?engineerSelectedTimeSeries(selected.rows,data,kind,mapping):[]
+    return [...base,...[...record,...series].map(f=>({key:f.key,label:f.label,value:`${compact(f.value)} ${f.unit}`,note:f.method}))]
+  },[selectedRow,data,kind,selected,mapping])
   const metrics=useMemo(()=>[...new Set(data?.series?.map((s)=>s.metric)??[])],[data])
   const visibleSeries=useMemo(()=>data?.series?.filter((s)=>s.metric===seriesMetric)??[],[data,seriesMetric])
   const selectedSeries=useMemo(()=>data?.series?.find((s)=>s.id===selectedSeriesId)??visibleSeries[0],[data,selectedSeriesId,visibleSeries])
@@ -353,16 +383,56 @@ export default function ExperimentalDataLab() {
           {data&&<Card title="Scientific measurement views">
             <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
               <div><p className="text-sm font-semibold text-white">{profile.title}</p>
-                <p className="mt-1 text-xs text-slate-300">Charts are suggested from available column names and use only uploaded numeric pairs. They are descriptive, not predictive models.</p>
+                <p className="mt-1 text-xs text-slate-300">Charts follow the PSI key-measurement guide for this investigation family and use only uploaded values. They are descriptive, not predictive models.</p>
               </div>
               <span className="rounded-full border border-slate-600 px-3 py-1 text-xs font-medium text-slate-200">{scienceCharts.length} available chart{scienceCharts.length===1?'':'s'}</span>
             </div>
+            {sectionCounts.length>0&&<div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Chart categories">
+              {sectionCounts.map(({section,charts},index)=>{
+                const active=currentScienceChart?.section===section
+                const tone=cardPalette[index%cardPalette.length]
+                return <button type="button" key={section} title={SECTION_HINT[section]} onClick={()=>setInsightChoice(charts[0].key)}
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300 ${active?`${tone.border} ${tone.bg} ${tone.text}`:'border-slate-600 text-slate-300 hover:border-slate-400'}`}>
+                  {section} · {charts.length}</button>
+              })}
+            </div>}
+            {profile.summaryStatistics.length>0&&<details className="mb-3 rounded-lg border border-slate-700 bg-slate-900/40 p-3 text-xs text-slate-200">
+              <summary className="cursor-pointer font-semibold text-orange-200">Recommended summary statistics for this family</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-5">{profile.summaryStatistics.map(item=><li key={item}>{item}</li>)}</ul>
+              <p className="mt-2 text-slate-400">Each is charted under “Summary statistics” when the needed columns (and outcome labels or time column) exist in your file.</p>
+            </details>}
+            {profile.family==='detection'&&hasOpticalDensity&&<label className="mb-3 block text-xs text-slate-100">Optical-density threshold for “time to threshold” (optional, same units as your column)
+              <input className="lab-input mt-1" type="number" min="0" step="any" value={odThreshold} onChange={e=>setOdThreshold(e.target.value)} placeholder="e.g. 0.4"/>
+              <span className="mt-1 block text-[11px] text-slate-400">No threshold is assumed. Requires a mapped elapsed-time column.</span>
+            </label>}
             {currentScienceChart?<>
-              <label className="mb-3 block text-sm font-semibold text-white">Choose a scientific relationship
+              <label className="mb-3 block text-sm font-semibold text-white">Choose a scientific insight
                 <select className="lab-input mt-2" value={currentScienceChart.key} onChange={e=>setInsightChoice(e.target.value)}>
-                  {scienceCharts.map(chart=><option key={chart.key} value={chart.key}>{chart.title}</option>)}
+                  {sectionCounts.map(({section,charts})=><optgroup key={section} label={section}>
+                    {charts.map(chart=><option key={chart.key} value={chart.key}>{chart.title}</option>)}
+                  </optgroup>)}
                 </select>
               </label>
+              {currentScienceChart.insight&&<p className="mb-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2 text-xs text-emerald-100"><strong className="text-emerald-200">Insight: </strong>{currentScienceChart.insight}</p>}
+              {currentScienceChart.kind==='bar'?<>
+                <Plot data={currentScienceChart.series.map((s,i)=>({type:'bar',name:s.name,x:currentScienceChart.categories,y:s.values,
+                  text:s.n.map(n=>n?`n=${n}`:''),textposition:'auto',marker:{color:COLORS[i%COLORS.length]},
+                  hovertemplate:`%{x}<br>${escapeText(s.name)}: %{y}<br>%{text}<extra>Uploaded data</extra>`}))}
+                  layout={{...PLOT_STYLE,autosize:true,height:380,barmode:currentScienceChart.barmode,margin:{l:72,r:20,t:18,b:110},
+                    showlegend:currentScienceChart.series.length>1,legend:{orientation:'h',y:-0.38},
+                    xaxis:{...AXIS,title:currentScienceChart.xLabel,type:'category',automargin:true,tickangle:-20},
+                    yaxis:{...AXIS,title:currentScienceChart.yLabel}}}
+                  config={{responsive:true,displaylogo:false}} useResizeHandler style={{width:'100%'}}/>
+                <p className="mt-2 text-xs text-slate-200">{currentScienceChart.categories.length} group{currentScienceChart.categories.length===1?'':'s'}; n on each bar is the number of uploaded rows behind it.</p>
+              </>:currentScienceChart.kind==='line'?<>
+                <Plot data={currentScienceChart.traces.map((t,i)=>{const color=COLORS[(t.colorIndex??i)%COLORS.length];return {type:'scattergl',mode:t.markersOnly?'markers':'lines+markers',name:t.name,x:t.x,y:t.y,
+                  line:{color,width:2,dash:t.dash?'dash':'solid'},marker:{color,size:t.markersOnly?7:4},
+                  hovertemplate:`${escapeText(t.name)}<br>%{x}<br>%{y}<extra></extra>`}})}
+                  layout={{...PLOT_STYLE,autosize:true,height:380,legend:{orientation:'h',y:-0.3},uirevision:currentScienceChart.key,
+                    xaxis:{...AXIS,title:currentScienceChart.xLabel},yaxis:{...AXIS,title:currentScienceChart.yLabel}}}
+                  config={{responsive:true,displaylogo:false,scrollZoom:true}} useResizeHandler style={{width:'100%'}}/>
+                <p className="mt-2 text-xs text-slate-200">{currentScienceChart.traces.length} curve{currentScienceChart.traces.length===1?'':'s'} from source-recorded samples; no interpolation.</p>
+              </>:<>
               <Plot data={[...[...new Set(currentScienceChart.points.map(p=>p.grouping))].map((group,index)=>{
                 const matches=currentScienceChart.points.filter(p=>p.grouping===group)
                 return {type:'scattergl',mode:'markers',name:group,
@@ -382,8 +452,10 @@ export default function ExperimentalDataLab() {
                   if(Array.isArray(info)&&typeof info[0]==='string'&&typeof info[1]==='number'){setSelectedId(info[0]);setSelectedSourceRow(info[1])}
                 }}/>
               <p className="mt-2 text-xs text-slate-200">{currentScienceChart.points.length} source-row pairs plotted; {currentScienceChart.omitted} rows without both variables excluded. Click a point to inspect its source record.</p>
-              <p className="mt-1 text-xs text-amber-200">{currentScienceChart.method} Fuel/material colors indicate source values, not independently verified regimes.</p>
-            </>:<Notice tone="info">No two compatible scientific measurement columns are available for this investigation type. Choose other primary axes above, or upload records containing the listed measurements below.</Notice>}
+              </>}
+              <p className="mt-1 text-xs text-amber-200">{currentScienceChart.method}{currentScienceChart.kind==='scatter'?' Colors indicate uploaded labels, not independently verified regimes.':''}</p>
+              {!mapping.time&&<p className="mt-1 text-xs text-slate-400">Map an elapsed-time column under “Advanced column mapping” to unlock time-resolved charts (growth, rise rates, decay, d² fits).</p>}
+            </>:<Notice tone="info">No compatible scientific measurement columns are available for this investigation type. Choose other primary axes above, or upload records containing the listed measurements below.</Notice>}
             {groupSummary&&<div className="mt-5 border-t border-slate-700 pt-4">
               <h4 className="text-sm font-semibold text-white">Median by uploaded {groupSummary.categoryField}</h4>
               <p className="mt-1 text-xs text-slate-300">{groupSummary.field} — descriptive medians across uploaded rows; experimental conditions are not controlled between groups.</p>
@@ -470,6 +542,13 @@ export default function ExperimentalDataLab() {
               {item.columns.length>0?<p className="mt-1 break-words text-xs text-sky-200">{item.columns.join(' · ')}</p>:<p className="mt-1 text-xs text-slate-400">Useful if uploaded: {item.potentialFeature}</p>}
             </div>)}</div>
           </details>
+          {extraction.length>0&&<div className="mt-3 rounded-lg border border-slate-700 bg-slate-900/40 p-3">
+            <p className="text-sm font-semibold text-white">Extraction priority (if time is limited)</p>
+            <ol className="mt-2 space-y-1 text-xs">{extraction.map(item=><li key={item.rank} className="flex flex-wrap items-baseline gap-2">
+              <span className="font-semibold text-slate-200">{item.rank}. {item.label}</span>
+              <span className={item.complete?'text-emerald-300':'text-amber-200'}>{item.complete?`Found: ${item.columns.join(' · ')}`:item.columns.length?`Partial: ${item.columns.join(' · ')}`:'Not in file'}</span>
+            </li>)}</ol>
+          </div>}
           <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-100">{profile.cautions}</p>
           <p className="mt-2 text-xs text-slate-300">Column-name matches are suggestions, not proof of measurement quality. Source units, sensor positions, time alignment, experiment identity, and ambient-versus-burner oxygen must still be verified.</p>
         </Card>}
