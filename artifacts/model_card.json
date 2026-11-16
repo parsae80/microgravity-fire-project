@@ -1,0 +1,123 @@
+[
+  {
+    "spec": {
+      "id": "droplet_extinguished",
+      "label": "Droplet extinction outcome",
+      "family": "droplet",
+      "kind": "classification",
+      "target": "outcome_extinguished",
+      "units": null
+    },
+    "status": "trained",
+    "n_rows": 206,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 39,
+        "calibration_n": 47,
+        "test_accuracy": 0.6153846153846154,
+        "test_roc_auc": 0.6814516129032259,
+        "test_average_precision": 0.9098281223025859
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ]
+  },
+  {
+    "spec": {
+      "id": "droplet_k",
+      "label": "Droplet d\u00b2-law K",
+      "family": "droplet",
+      "kind": "regression",
+      "target": "k_mm2_s",
+      "units": "mm\u00b2/s"
+    },
+    "status": "trained",
+    "n_rows": 257,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 49,
+        "calibration_n": 52,
+        "test_mae": 0.05040783467695494,
+        "baseline_mae": 0.13867608581894295
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ]
+  },
+  {
+    "spec": {
+      "id": "flow_burned",
+      "label": "Flow-duct burned outcome",
+      "family": "flow_duct",
+      "kind": "classification",
+      "target": "outcome_burned",
+      "units": null
+    },
+    "status": "not_trained",
+    "n_rows": 20,
+    "metrics": null,
+    "chosen_variant": null,
+    "limitations": [
+      "Need at least three independent test series for train/calibration/evaluation split."
+    ]
+  },
+  {
+    "spec": {
+      "id": "flow_spread",
+      "label": "Flow-duct spread rate",
+      "family": "flow_duct",
+      "kind": "regression",
+      "target": "spread_rate_mm_s",
+      "units": "mm/s"
+    },
+    "status": "not_trained",
+    "n_rows": 18,
+    "metrics": null,
+    "chosen_variant": null,
+    "limitations": [
+      "Need at least three independent test series for train/calibration/evaluation split."
+    ]
+  },
+  {
+    "spec": {
+      "id": "gaseous_burned",
+      "label": "Gaseous burned outcome",
+      "family": "gaseous",
+      "kind": "classification",
+      "target": "outcome_burned",
+      "units": null
+    },
+    "status": "not_trained",
+    "n_rows": 0,
+    "metrics": null,
+    "chosen_variant": null,
+    "limitations": [
+      "Fewer than 12 sourced complete microgravity rows."
+    ]
+  },
+  {
+    "spec": {
+      "id": "spacecraft_spread",
+      "label": "Spacecraft-scale spread rate",
+      "family": "spacecraft_scale",
+      "kind": "regression",
+      "target": "spread_rate_mm_s",
+      "units": "mm/s"
+    },
+    "status": "not_trained",
+    "n_rows": 0,
+    "metrics": null,
+    "chosen_variant": null,
+    "limitations": [
+      "Fewer than 12 sourced complete microgravity rows."
+    ]
+  }
+]

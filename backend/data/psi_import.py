@@ -131,8 +131,10 @@ def convert_flex(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
         rows.append({
             'test_id': test_id,
             'investigation_id': 'FLEX',
-            'series_id': identifier,
+            # Test day = session; models split train/test by series so same-day tests never straddle the split.
+            'series_id': str(r['test_date']).strip() or identifier,
             'source_ref': f'PSI-69 (DOI {report.doi}), experimental table, FLEX test {r["flex_test"]}',
+            'flex_identifier': identifier,
             'fuel_name': str(r['fuel']).strip().lower() or None,
             'x_o2': values['x_o2'], 'x_n2': values['x_n2'], 'x_co2': values['x_co2'], 'x_he': values['x_he'],
             'pressure_kpa': round(pressure * MMHG_TO_KPA, 3) if pressure is not None else None,

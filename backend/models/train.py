@@ -17,10 +17,11 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import roc_auc_score, average_precision_score, mean_absolute_error
 from backend.config import ARTIFACTS_DIR, MIN_ROWS_TO_TRAIN, CONFORMAL_ALPHA
 from backend.data.loader import load_tests
-from .specs import SPECS,ModelSpec
+from .specs import SPECS,ModelSpec,add_derived_features
 
 FEATURE_CANDIDATES={
-    'droplet':['x_o2','pressure_kpa','d0_mm'],
+    # FLEX extinction depends strongly on the suppressant (CO2, He) and on the fuel, not only on O2 and pressure.
+    'droplet':['x_o2','x_co2','x_he','pressure_kpa','d0_mm','fuel_is_heptane'],
     'flow_duct':['x_o2','pressure_kpa','flow_cm_s','thickness_mm'],
     'gaseous':['x_o2','pressure_kpa','flow_cm_s'],
     'spacecraft_scale':['x_o2','pressure_kpa','flow_cm_s','thickness_mm'],
@@ -113,7 +114,7 @@ def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DI
     return card
 
 def main():
-    tests=load_tests().tests
+    tests=add_derived_features(load_tests().tests)
     cards=[train_one(spec,tests) for spec in SPECS]
     ARTIFACTS_DIR.mkdir(parents=True,exist_ok=True)
     (ARTIFACTS_DIR/'model_card.json').write_text(json.dumps(cards,indent=2),encoding='utf-8')

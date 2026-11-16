@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import numpy as np
 from typing import Any
-from .specs import ModelSpec
+from .specs import FUEL_FEATURES, ModelSpec, derive_inputs
 from backend.science_tools.physics import classify_gravity, finite
 
 
@@ -15,8 +15,13 @@ def predict_target(artifact: dict[str,Any], inputs: dict, spec: ModelSpec | None
     label = spec.label if spec else artifact.get('spec_id','model')
     kind = spec.kind if spec else artifact.get('kind','regression')
     units = spec.units if spec else artifact.get('units')
+    inputs = derive_inputs(artifact['features'], inputs)
     missing = [f for f in artifact['features'] if inputs.get(f) is None]
-    if missing: return {'label':label,'kind':kind,'units':units,'status':'missing_inputs','missing_inputs':missing}
+    if missing:
+        # Report fuel features as the fuel the user must choose, e.g. 'fuel_name (heptane or methanol)'.
+        missing = [f"fuel_name ({' or '.join(sorted({k for k in FUEL_FEATURES[f] if '-' not in k}))})" if f in FUEL_FEATURES else f
+                   for f in missing]
+        return {'label':label,'kind':kind,'units':units,'status':'missing_inputs','missing_inputs':missing}
     if inputs.get('gravity_g') is None:
         return {'label':label,'kind':kind,'status':'missing_inputs','missing_inputs':['gravity_g']}
     if inputs.get('oxygen_location') == 'burner_supplied':
