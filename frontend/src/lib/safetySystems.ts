@@ -1,4 +1,4 @@
-import type { SafetyFunction } from '@/lib/types'
+import type { SafetyEvidence, SafetyFunction } from '@/lib/types'
 
 /**
  * Content for the "Safety Systems" section. Every finding is taken from the NASA fact sheets in
@@ -36,6 +36,8 @@ export const SOURCES = {
 export interface Finding {
   text: string
   source: Source
+  /** What the finding means for equipment or testing (our interpretation, shown as "Why it matters"). */
+  implication?: string
 }
 
 export interface Equipment {
@@ -81,18 +83,22 @@ export const PILLARS: Pillar[] = [
     findings: [
       {
         text: 'Materials in microgravity, with adequate ventilation, may burn as well as or better than in normal gravity under otherwise identical conditions (the hypothesis BASS and BASS-II tested).',
+        implication: 'Ground flammability results may not be conservative for a ventilated spacecraft, so materials need checking in microgravity flows.',
         source: SOURCES.bass,
       },
       {
         text: 'NASA screens materials with a 1 g upward-burning test (NASA-STD-6001 Test 1) that does not consider low-gravity effects.',
+        implication: 'A screening method that accounts for low gravity (the aim of FLARE) is needed before choosing cabin materials.',
         source: SOURCES.bass,
       },
       {
         text: 'BASS-II measured thin and thick fuel spread rates; models predicted higher spread rates than observed, so they need improvement.',
+        implication: 'Fire-growth models used to plan detection and suppression need calibrating against flight data.',
         source: SOURCES.bass,
       },
       {
         text: 'Before Saffire-I, the largest fire experiment in space was about the size of an index card. Saffire-I burned a 0.4 m × 1 m fabric sample.',
+        implication: 'Saffire is the only spacecraft-scale fire-growth evidence; small-sample results should be checked against it.',
         source: SOURCES.saffire,
       },
     ],
@@ -132,18 +138,22 @@ export const PILLARS: Pillar[] = [
     findings: [
       {
         text: 'Smoke particles that form in microgravity can be larger than those formed on Earth, and smoke detectors are tuned to certain particle sizes.',
+        implication: 'Detector size ranges tuned on Earth smoke may need retuning for microgravity smoke.',
         source: SOURCES.daft,
       },
       {
         text: 'In SAME, most smoke mass was in particles larger than 1 micron, except for Teflon smoke, which was mostly smaller.',
+        implication: 'Detectors should cover both sub-micron particle counts and larger-particle mass, not a single size band.',
         source: SOURCES.same,
       },
       {
         text: 'All SAME samples produced many sub-micron particles that an ionization detector sees better, but a light-scattering detector would work well in most cases.',
+        implication: 'Detector choice is a trade-off between sensing methods; covering more smoke types may need more than one.',
         source: SOURCES.same,
       },
       {
         text: 'Spacecraft detectors should target early pre-fire heating products rather than soot from established flames.',
+        implication: 'Detection should aim at early overheating, before a flame is established.',
         source: SOURCES.same,
       },
     ],
@@ -182,14 +192,17 @@ export const PILLARS: Pillar[] = [
     findings: [
       {
         text: 'FLEX quantified how well inert-gas suppressants (carbon dioxide and helium) work in microgravity, and the limiting oxygen index for steady burning.',
+        implication: 'Gives measured oxygen and diluent levels at which flames stop, for sizing inert-gas suppression.',
         source: SOURCES.flex,
       },
       {
         text: 'In microgravity the best point to aim a suppressant is not obvious; a badly aimed stream can make the flame worse by pulling in oxygen.',
+        implication: 'Extinguisher nozzles and procedures need microgravity-specific aiming guidance.',
         source: SOURCES.bass,
       },
       {
         text: 'One way to fight a fire is to isolate and vent the cabin, so FLEX tested suppressants at pressures from 0.5 to 1.0 atm.',
+        implication: 'Suppressant data at reduced pressure support isolate-and-vent procedures.',
         source: SOURCES.flex,
       },
     ],
@@ -251,3 +264,65 @@ export const SPINOFFS: Spinoff[] = [
     sources: [SOURCES.challenge, SOURCES.fireAttire, SOURCES.airTanks],
   },
 ]
+
+/** Findings computed from the measured PSI data (/api/safety-evidence); every number comes from that response. */
+export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidence | null): Finding[] {
+  if (!evidence || evidence.status !== 'ok') return []
+  const material = (name: string) => name.replace(/\b(sibal|pmma)\b/g, (m) => m.toUpperCase())
+    .replace(/\b(nomex|silicone|kapton|teflon)\b/g, (m) => m[0].toUpperCase() + m.slice(1))
+  const psi = (id: string, psiId: string, doiUrl?: string | null): Source => ({ label: `${id} · ${psiId} data`, url: doiUrl ?? undefined })
+  const out: Finding[] = []
+  if (pillar === 'suppression' && evidence.suppression) {
+    const s = evidence.suppression
+    const flex = psi('FLEX', 'PSI-69', s.sources.find((x) => x.investigation_id === 'FLEX')?.doi_url)
+    const pts = s.flex_extinction_by_oxygen
+    const reliable = pts.filter((p) => !p.few_tests)
+    const co2 = reliable.filter((p) => p.agent === 'CO₂').sort((a, b) => a.o2_pct - b.o2_pct)[0]
+    if (co2) out.push({ source: flex,
+      text: `With CO₂ added, ${co2.n_extinguished} of ${co2.n_known} FLEX flames at ~${co2.o2_pct}% O₂ went out before the droplet burned away.`,
+      implication: 'Diluting the atmosphere with CO₂ stopped most droplet flames at reduced oxygen in these tests.' })
+    const none = pts.filter((p) => p.agent === 'No suppressant').sort((a, b) => a.o2_pct - b.o2_pct)
+    if (none.length > 1) {
+      const lo = none[0], hi = none[none.length - 1]
+      out.push({ source: flex,
+        text: `With no suppressant, the share that went out fell from ${Math.round(lo.share * 100)}% at ~${lo.o2_pct}% O₂ (${lo.n_known} tests) to ${Math.round(hi.share * 100)}% at ~${hi.o2_pct}% O₂ (${hi.n_known} tests${hi.few_tests ? ', too few for a firm trend' : ''}).`,
+        implication: 'Flames were harder to put out at higher oxygen, which matters for ≥30% O₂ Moon-base and rover atmospheres.' })
+    }
+    const shared = reliable.filter((p) => p.agent === 'CO₂').map((p) => [p, reliable.find((q) => q.agent === 'Helium' && q.o2_pct === p.o2_pct)] as const).find(([, he]) => he)
+    if (shared) {
+      const [c, h] = shared
+      out.push({ source: flex,
+        text: `At ~${c.o2_pct}% O₂, CO₂ and helium gave similar results: ${c.n_extinguished} of ${c.n_known} and ${h!.n_extinguished} of ${h!.n_known} flames went out.`,
+        implication: 'Both inert gases worked in these droplet tests, so the choice between them can weigh other engineering factors.' })
+    }
+  }
+  if (pillar === 'prevention' && evidence.prevention) {
+    const p = evidence.prevention
+    if (p.max_solid_o2_pct != null) out.push({ source: psi('BASS-II + Saffire', 'PSI-25/98/99'),
+      text: `None of the ${p.solid_tests_by_oxygen.length} loaded solid-material tests ran above ${p.max_solid_o2_pct}% O₂.`,
+      implication: 'Cabin-material flammability at ≥30% O₂ has to be tested before Moon-base materials are chosen.' })
+    const tested = p.saffire_tests.filter((t) => t.burned != null)
+    const byMaterial = new Map<string, { yes: number; n: number }>()
+    tested.forEach((t) => { const m = byMaterial.get(t.material) ?? { yes: 0, n: 0 }; m.n += 1; if (t.burned) m.yes += 1; byMaterial.set(t.material, m) })
+    if (byMaterial.size > 1) out.push({ source: psi('Saffire-I/II', 'PSI-98/99'),
+      text: `At ~22% O₂ and 20 cm/s airflow in Saffire, ${[...byMaterial].map(([m, c]) => `${material(m)} burned in ${c.yes} of ${c.n}`).join('; ')}.`,
+      implication: 'At spacecraft scale, the material decided whether a fire took hold.' })
+    const spread = p.saffire_tests.map((t) => t.spread_rate_mm_s).filter((v): v is number => v != null)
+    if (spread.length) out.push({ source: psi('Saffire-II', 'PSI-99'),
+      text: `Saffire-II SIBAL flames spread at ${Math.min(...spread)}–${Math.max(...spread)} mm/s with the 20 cm/s airflow.`,
+      implication: 'A measured spacecraft-scale growth rate that can inform how quickly detection and suppression must act.' })
+  }
+  if (pillar === 'detection' && evidence.detection) {
+    const d = evidence.detection
+    const col = (name: string) => d.samer_test_matrix.conditions.indexOf(name)
+    const total = (name: string) => (col(name) < 0 ? 0 : d.samer_test_matrix.counts.reduce((sum, row) => sum + row[col(name)], 0))
+    const src = psi('SAME-R', 'PSI-101')
+    out.push({ source: src,
+      text: `SAME-R ran ${total('no airflow')} smoke tests with no airflow and ${total('low airflow')} with low airflow, across all ${d.samer_test_matrix.materials.length} materials.`,
+      implication: 'Covers smoke in still or slow air, which is relevant to placing detectors in poorly ventilated areas.' })
+    out.push({ source: src,
+      text: `${d.samer_counts.aging_measurements} of ${d.samer_counts.tests} SAME-R measurements re-sampled smoke after it had aged.`,
+      implication: 'Smoke changes on its way to a detector (in SAME, particle numbers fell while mass stayed steady), so transport time and placement matter.' })
+  }
+  return out
+}

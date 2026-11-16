@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
 import type { InvestigationSummary, SafetyEvidence as Evidence, SafetyFunction } from '@/lib/types'
-import { ATMOSPHERES, PILLARS, SPINOFFS, type Source } from '@/lib/safetySystems'
+import { ATMOSPHERES, PILLARS, SPINOFFS, measuredFindings, type Finding, type Source } from '@/lib/safetySystems'
 import { useAppStore } from '@/store/useAppStore'
 import { Card, Notice } from '@/components/ui'
 import SafetyEvidence from './SafetyEvidence'
@@ -95,12 +95,19 @@ export default function SafetySystems() {
       <Card>
         <div className="flex items-center gap-2 text-orange-300"><PillarIcon id={pillar.id} className="h-5 w-5" /><h3 className="text-xs font-semibold uppercase tracking-widest">What the research shows</h3></div>
         <p className="mt-2 text-sm text-slate-200">{pillar.summary}</p>
-        <ul className="mt-4 space-y-3">
-          {pillar.findings.map((finding) => <li key={finding.text} className="border-l-2 border-orange-500/50 pl-3">
-            <p className="text-sm leading-relaxed text-slate-100">{finding.text}</p>
-            <div className="mt-1.5"><SourceTag source={finding.source} /></div>
-          </li>)}
-        </ul>
+        {([
+          ['Measured · NASA PSI test data', measuredFindings(pillar.id, evidence), 'border-emerald-400/60'],
+          ['Reported · NASA fact sheets', pillar.findings, 'border-orange-500/50'],
+        ] as [string, Finding[], string][]).filter(([, items]) => items.length).map(([label, items, border]) => <div key={label} className="mt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">{label}</p>
+          <ul className="mt-2 space-y-3">
+            {items.map((finding) => <li key={finding.text} className={`border-l-2 ${border} pl-3`}>
+              <p className="text-sm leading-relaxed text-slate-100">{finding.text}</p>
+              {finding.implication && <p className="mt-1 text-sm leading-relaxed text-slate-300"><span className="font-semibold text-slate-200">Why it matters: </span>{finding.implication}</p>}
+              <div className="mt-1.5"><SourceTag source={finding.source} /></div>
+            </li>)}
+          </ul>
+        </div>)}
         <button type="button" onClick={() => openChat(pillar.ask)} className="mt-5 inline-flex items-center gap-2 rounded-full border border-orange-400/60 px-3 py-1.5 text-sm font-medium text-orange-200 hover:bg-orange-500/10">
           <span aria-hidden className="h-2 w-2 rounded-full bg-orange-400" />Ask Freefall AI about {pillar.name.toLowerCase()}
         </button>
