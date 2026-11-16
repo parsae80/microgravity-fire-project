@@ -137,7 +137,8 @@ def detection(df: pd.DataFrame) -> dict[str, Any]:
         'samer_counts': {'tests': int(len(same)), 'aging_measurements': int(same['aging_measurement'].astype('boolean').fillna(False).sum()),
                          'flow_cm_s_range': [_num(same['flow_cm_s'].min()), _num(same['flow_cm_s'].max())]},
         'reading': 'Which smoke conditions SAME-R measured: each material was heated at several levels and airflows, '
-                   'and much of the smoke was re-measured after aging.',
+                   'and much of the smoke was re-measured after aging. The PSI page reports 66 flight test points '
+                   '(July 16 – September 9, 2010); the table also lists the aging re-measurements.',
         'limits': ['The PSI table lists test conditions only; particle-size measurements are in the raw data files, '
                    'which are not loaded, so particle sizes below come from the SAME fact sheet.',
                    'No detection times or false-alarm rates were measured; those would need detector tests.'],
@@ -145,8 +146,47 @@ def detection(df: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+PSI_TO_KPA = 6.894757
+COVERAGE_GROUPS = {
+    'BASS-II': 'Solid materials', 'FLEX': 'Fuel droplets', 'CFI': 'Fuel droplets',
+    'ACME-CFI-G': 'Gas flames', 'ACME-Flame-Design': 'Gas flames',
+}
+# Habitat atmospheres: the Moon-base / rover numbers are from the Space Apps challenge; the "considered" options
+# are the NASA exploration atmospheres listed in the ACME BRE PSI objective (PSI-20).
+ATMOSPHERE_MARKERS = [
+    {'label': 'ISS / Earth', 'o2_pct': 21.0, 'psi': 14.7, 'source': 'Space Apps challenge'},
+    {'label': 'Moon base / rover (expected)', 'o2_pct': 30.0, 'psi': 10.2, 'source': 'Space Apps challenge'},
+    {'label': 'NASA option 26.5% / 10.2 psia', 'o2_pct': 26.5, 'psi': 10.2, 'source': 'ACME BRE PSI page (PSI-20)'},
+    {'label': 'NASA option 34% / 8.2 psia', 'o2_pct': 34.0, 'psi': 8.2, 'source': 'ACME BRE PSI page (PSI-20)'},
+]
+
+
+def coverage(df: pd.DataFrame) -> dict[str, Any]:
+    """Every ambient-oxygen test with both O2 and pressure, as (O2 %, psi) points per evidence group."""
+    t = df[df['record_type'].eq('test') & df['oxygen_location'].eq('ambient') & df['x_o2'].notna()
+           & df['pressure_kpa'].notna() & df['investigation_id'].isin(list(COVERAGE_GROUPS))].copy()
+    t['o2_pct'] = (t['x_o2'] * 100).round(1)
+    t['psi'] = (t['pressure_kpa'] / PSI_TO_KPA).round(1)
+    t['group'] = t['investigation_id'].map(COVERAGE_GROUPS)
+    points = [{'group': g, 'investigation_id': i, 'o2_pct': float(o), 'psi': float(p), 'n_tests': int(n)}
+              for (g, i, o, p), n in t.groupby(['group', 'investigation_id', 'o2_pct', 'psi']).size().items()]
+    near = t[(t['o2_pct'] >= 25) & (t['psi'] <= 11.5)]
+    near_moon = [{'investigation_id': i, 'group': COVERAGE_GROUPS[i], 'n_tests': int(len(g)),
+                  'o2_pct_range': [float(g['o2_pct'].min()), float(g['o2_pct'].max())],
+                  'psi_range': [float(g['psi'].min()), float(g['psi'].max())]} for i, g in near.groupby('investigation_id')]
+    return {
+        'points': points, 'n_tests': int(len(t)), 'by_group': t['group'].value_counts().to_dict(),
+        'markers': ATMOSPHERE_MARKERS, 'near_moon': near_moon,
+        'near_moon_definition': 'ambient O₂ ≥ 25% and pressure ≤ 11.5 psi',
+        'reading': 'Each dot is a set of tests at that ambient O₂ and pressure. Saffire records no pressure and burner-fed '
+                   'O₂ tests are excluded, so they are not shown.',
+        'sources': _source('BASS-II', 'FLEX', 'CFI', 'ACME-CFI-G', 'ACME-Flame-Design', 'ACME-BRE'),
+    }
+
+
 def safety_evidence() -> dict[str, Any]:
     df = tests()
     if df.empty:
         return {'status': 'no_data'}
-    return {'status': 'ok', 'suppression': suppression(df), 'prevention': prevention(df), 'detection': detection(df)}
+    return {'status': 'ok', 'suppression': suppression(df), 'prevention': prevention(df), 'detection': detection(df),
+            'coverage': coverage(df)}

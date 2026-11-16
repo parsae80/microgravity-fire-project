@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
 import type { InvestigationSummary, SafetyEvidence as Evidence, SafetyFunction } from '@/lib/types'
-import { ATMOSPHERES, PILLARS, SPINOFFS, keyPublications, measuredFindings, type Finding, type Source } from '@/lib/safetySystems'
+import { ATMOSPHERES, PILLARS, SOURCES, SPINOFFS, keyPublications, measuredFindings, type Finding, type Source } from '@/lib/safetySystems'
 import { useAppStore } from '@/store/useAppStore'
 import { Card, Notice } from '@/components/ui'
-import SafetyEvidence from './SafetyEvidence'
+import SafetyEvidence, { CoverageMap } from './SafetyEvidence'
 
 function PillarIcon({ id, className = 'h-6 w-6' }: { id: SafetyFunction | 'protection'; className?: string }) {
   const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
@@ -175,8 +175,13 @@ export default function SafetySystems() {
       </div>
       <p className="mt-3 text-sm leading-relaxed text-slate-300">
         A Moon base at 30% oxygen is more than a 40% increase over Earth’s air, making materials much more flammable. All three steps need data at these conditions.
+        NASA has also considered 26.5% O₂ at 10.2 psia and 34% O₂ at 8.2 psia for exploration vehicles.
       </p>
-      <div className="mt-2"><SourceTag source={{ label: 'Space Apps challenge' }} /></div>
+      <div className="mt-2 flex flex-wrap gap-1.5"><SourceTag source={{ label: 'Space Apps challenge' }} /><SourceTag source={SOURCES.brePsi} /></div>
+      {evidence?.coverage && <div className="mt-5 border-t border-line/70 pt-4">
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-300">Where the PSI tests sit vs these atmospheres</h4>
+        <CoverageMap data={evidence.coverage} />
+      </div>}
     </Card>
 
     <section aria-labelledby="spinoffs-title">

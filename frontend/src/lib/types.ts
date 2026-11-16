@@ -279,6 +279,16 @@ export interface TelemetryResponse {
 }
 
 /** /api/safety-evidence: measured PSI evidence for the Safety Systems page. */
+export interface CoverageEvidence {
+  points: { group: string; investigation_id: string; o2_pct: number; psi: number; n_tests: number }[]
+  n_tests: number
+  by_group: Record<string, number>
+  markers: { label: string; o2_pct: number; psi: number; source: string }[]
+  near_moon: { investigation_id: string; group: string; n_tests: number; o2_pct_range: [number, number]; psi_range: [number, number] }[]
+  near_moon_definition: string
+  reading: string
+  sources: EvidenceSource[]
+}
 export interface EvidenceSource {
   investigation_id: string
   psi_id: string | null
@@ -286,6 +296,7 @@ export interface EvidenceSource {
 }
 export interface SafetyEvidence {
   status: 'ok' | 'no_data'
+  coverage?: CoverageEvidence
   suppression?: {
     flex_extinction_by_oxygen: { agent: string; o2_pct: number; n_known: number; n_extinguished: number; share: number; few_tests: boolean }[]
     flex_counts: { tests: number; known_outcome: number; by_agent: Record<string, number> }

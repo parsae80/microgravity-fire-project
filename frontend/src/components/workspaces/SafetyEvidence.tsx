@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
-import type { EvidenceSource, SafetyEvidence as Evidence, SafetyFunction } from '@/lib/types'
+import type { CoverageEvidence, EvidenceSource, SafetyEvidence as Evidence, SafetyFunction } from '@/lib/types'
 import { SOURCES } from '@/lib/safetySystems'
 
 const Plot = dynamic(() => import('../Plot'), { ssr: false, loading: () => <p className="p-4 text-sm text-slate-300">Loading chart…</p> })
@@ -232,6 +232,49 @@ function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
       <a href={SOURCES.same.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{SOURCES.same.label} ↗</a>
     </div>
     <Limits items={data.limits} />
+    <Sources sources={data.sources} />
+  </div>
+}
+
+const GROUP_COLOR: Record<string, string> = { 'Solid materials': '#d95926', 'Fuel droplets': '#3987e5', 'Gas flames': '#199e70' }
+
+/** Where the PSI tests sit relative to habitat atmospheres (O₂ vs pressure). */
+export function CoverageMap({ data }: { data: CoverageEvidence }) {
+  const groups = ['Solid materials', 'Fuel droplets', 'Gas flames'].filter((g) => data.points.some((p) => p.group === g))
+  const nearTotal = data.near_moon.reduce((sum, n) => sum + n.n_tests, 0)
+  const nearSolid = data.near_moon.filter((n) => n.group === 'Solid materials').reduce((sum, n) => sum + n.n_tests, 0)
+  return <div className="space-y-3">
+    <Headline>
+      Of {data.n_tests} tests with a measured O₂ and pressure, {nearTotal} sit near a Moon-base atmosphere ({data.near_moon_definition}){nearSolid === 0 ? ', and none of them burned a solid cabin material' : ''}.
+    </Headline>
+    <p className="text-sm text-slate-300">{data.reading}</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <Plot
+        data={[
+          ...groups.map((group) => {
+            const pts = data.points.filter((p) => p.group === group)
+            return { type: 'scatter', mode: 'markers', name: `${group} (${data.by_group[group] ?? 0} tests)`, x: pts.map((p) => p.o2_pct), y: pts.map((p) => p.psi),
+              customdata: pts.map((p) => [p.investigation_id, p.n_tests]),
+              marker: { size: pts.map((p) => Math.min(14, 6 + Math.sqrt(p.n_tests) * 2)), color: GROUP_COLOR[group], opacity: 0.85, line: { color: SURFACE, width: 1.5 } },
+              hovertemplate: `<b>%{customdata[0]}</b> · ${group}<br>%{x:.1f}% O₂ · %{y:.1f} psi<br>%{customdata[1]} test(s)<extra></extra>` }
+          }),
+          { type: 'scatter', mode: 'markers+text', name: 'Habitat atmospheres', x: data.markers.map((m) => m.o2_pct), y: data.markers.map((m) => m.psi),
+            text: data.markers.map((m) => m.label), textposition: data.markers.map((m) => (m.o2_pct === 26.5 ? 'top left' : m.o2_pct === 34 ? 'bottom right' : 'top right')),
+            textfont: { color: '#f8fafc', size: 11 }, customdata: data.markers.map((m) => m.source),
+            marker: { size: 15, symbol: 'star', color: '#fbbf24', line: { color: SURFACE, width: 1.5 } },
+            hovertemplate: '<b>%{text}</b><br>%{x}% O₂ · %{y} psi<br>Source: %{customdata}<extra></extra>' },
+        ]}
+        layout={{ ...LAYOUT, autosize: true, height: 420, margin: { l: 64, r: 16, t: 12, b: 92 },
+          legend: { orientation: 'h', y: -0.24, x: 0, font: { color: '#e2e8f0' } },
+          xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%)', font: { color: '#cbd5e1' } }, range: [10, 46], ticksuffix: '%' },
+          yaxis: { ...AXIS, title: { text: 'Pressure (psi)', font: { color: '#cbd5e1' } }, range: [0, 47] },
+          shapes: [{ type: 'rect', xref: 'x', yref: 'y', x0: 25, x1: 46, y0: 0, y1: 11.5, fillcolor: 'rgba(251,191,36,0.07)', line: { color: 'rgba(251,191,36,0.4)', width: 1, dash: 'dot' } }] }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      <p className="px-2 pb-1 text-xs text-slate-400">Shaded box: near Moon-base conditions. Larger dots = more tests at that condition. The spacesuit (100% O₂, 4.3 psi) is off the chart.</p>
+    </div>
+    {data.near_moon.length > 0 && <ul className="space-y-1 text-sm text-slate-200">
+      {data.near_moon.map((n) => <li key={n.investigation_id}>• <span className="font-semibold">{n.investigation_id}</span> ({n.group.toLowerCase()}): {n.n_tests} tests at {n.o2_pct_range[0]}–{n.o2_pct_range[1]}% O₂, {n.psi_range[0] === n.psi_range[1] ? n.psi_range[0] : `${n.psi_range[0]}–${n.psi_range[1]}`} psi</li>)}
+    </ul>}
     <Sources sources={data.sources} />
   </div>
 }

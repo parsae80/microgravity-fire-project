@@ -21,6 +21,10 @@ export const SOURCES = {
   saffire: { label: 'Saffire fact sheet', url: `${PDF}spacecraft-fire-safety-demonstration-saffire.pdf` },
   spice: { label: 'SPICE fact sheet', url: `${PDF}smoke-point-in-co-flow-experiment-spice.pdf` },
   saffirePsi: { label: 'Saffire-I PSI page', url: 'https://doi.org/10.60555/0t15-1z43' },
+  brePsi: { label: 'ACME BRE PSI page', url: 'https://doi.org/10.60555/vb93-3y72' },
+  samerPsi: { label: 'SAME-R PSI page', url: 'https://doi.org/10.60555/2np7-jv14' },
+  daftPsi: { label: 'DAFT PSI page', url: 'https://doi.org/10.60555/ztgj-d202' },
+  flexPsi: { label: 'FLEX PSI page', url: 'https://doi.org/10.60555/mbq8-0451' },
   flare: {
     label: 'FLARE page',
     url: 'https://www.nasa.gov/glenn/glenn-expertise-space-exploration/physical-sciences-program/combustion-science/flammability-limits-at-reduced-g-experiment-flare/',
@@ -103,6 +107,11 @@ export const PILLARS: Pillar[] = [
         implication: 'Equipment for exploration vehicles needs low-gravity fire data, not only ground-test ratings.',
       },
       {
+        text: 'ACME BRE, which burns gas to emulate materials such as PMMA and nylon, found these flames kept burning in still, oxygen-enriched air; its PSI page suggests NASA may want to use its cone-calorimeter flammability test (Test 2) more.',
+        source: SOURCES.brePsi,
+        implication: 'Material screening for oxygen-enriched cabins may need heat-release testing, not only the 1 g upward-burning test.',
+      },
+      {
         text: 'Before Saffire-I, the largest fire experiment in space was about the size of an index card. Saffire-I burned a 0.4 m × 1 m fabric sample.',
         implication: 'Saffire is the only spacecraft-scale fire-growth evidence; small-sample results should be checked against it.',
         source: SOURCES.saffire,
@@ -158,6 +167,16 @@ export const PILLARS: Pillar[] = [
         source: SOURCES.same,
       },
       {
+        text: 'SAME’s particle-collection grids came back contaminated, so SAME-R added Pyrell foam, hotter and no-flow heating and a new instrument (M-pass), completing 66 test points in 2010.',
+        source: SOURCES.samerPsi,
+        implication: 'Smoke data in space is hard to collect; detector qualification needs redundant instruments and ground validation.',
+      },
+      {
+        text: 'DAFT showed the P-Trak particle counter, which relies on gravity to recycle its alcohol, had to be redesigned with capillary forces to work in microgravity.',
+        source: SOURCES.daftPsi,
+        implication: 'Detectors and air-quality sensors designed for Earth cannot be assumed to work in microgravity without redesign and testing.',
+      },
+      {
         text: 'Spacecraft detectors should target early pre-fire heating products rather than soot from established flames.',
         implication: 'Detection should aim at early overheating, before a flame is established.',
         source: SOURCES.same,
@@ -197,7 +216,7 @@ export const PILLARS: Pillar[] = [
     summary: 'Choose the suppressant and how to apply it, for flames that behave differently without buoyancy.',
     findings: [
       {
-        text: 'FLEX quantified how well inert-gas suppressants (carbon dioxide and helium) work in microgravity, and the limiting oxygen index for steady burning.',
+        text: 'FLEX quantified how well inert-gas suppressants work in microgravity (carbon dioxide and helium in the test table; the PSI page also lists SF₆) and the limiting oxygen index for steady burning.',
         implication: 'Gives measured oxygen and diluent levels at which flames stop, for sizing inert-gas suppression.',
         source: SOURCES.flex,
       },
@@ -205,6 +224,11 @@ export const PILLARS: Pillar[] = [
         text: 'In microgravity the best point to aim a suppressant is not obvious; a badly aimed stream can make the flame worse by pulling in oxygen.',
         implication: 'Extinguisher nozzles and procedures need microgravity-specific aiming guidance.',
         source: SOURCES.bass,
+      },
+      {
+        text: 'Shutting off ventilation is an established step in fighting spacecraft fires, but in ACME BRE, flames emulating PMMA and nylon kept burning without any airflow in oxygen-enriched atmospheres, while at 21% O₂ they self-extinguished quickly.',
+        source: SOURCES.brePsi,
+        implication: 'In a ≥30% O₂ Moon-base atmosphere, stopping the airflow alone may not put a fire out; active suppressants and procedures must be planned for.',
       },
       {
         text: 'One way to fight a fire is to isolate and vent the cabin, so FLEX tested suppressants at pressures from 0.5 to 1.0 atm.',
@@ -231,6 +255,7 @@ export const PILLARS: Pillar[] = [
     ],
     gaps: [
       { text: 'There is no partial-gravity suppression data in PSI; microgravity and 1 g results can only bound Moon and Mars conditions.', source: SOURCES.challenge },
+      { text: 'Near Moon-base conditions, the only suppression-relevant tests are FLEX droplets (about 25–34% O₂ at 10.4 psi); none used a cabin material or a full-scale extinguisher.', source: SOURCES.flexPsi },
     ],
     ask: 'How effective were CO₂, helium and nitrogen at putting out flames in microgravity, and how should an extinguisher be aimed?',
   },
@@ -324,7 +349,7 @@ export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidenc
       const flows = quenched.map((f) => f.flow_end_cm_s as number), o2s = quenched.map((f) => f.o2_pct as number)
       out.push({ source: b2,
         text: `${quenched.length} BASS-II SIBAL fabric flames went out when the airflow was slowed to ${Math.min(...flows)}–${Math.max(...flows)} cm/s, at ${Math.min(...o2s).toFixed(1)}–${Math.max(...o2s).toFixed(1)}% O₂.`,
-        implication: 'In microgravity a fabric fire depends on airflow to keep burning; slowing the airflow can starve it, and the report uses these tests to map that quenching limit against oxygen level.' })
+        implication: 'At these sub-21% O₂ levels the fabric fire needed airflow to keep burning; ACME BRE found that in oxygen-enriched air flames can survive with no airflow, so this limit does not carry over to a Moon base.' })
     }
     const spread = p.saffire_tests.map((t) => t.spread_rate_mm_s).filter((v): v is number => v != null)
     if (spread.length) out.push({ source: psi('Saffire-II', 'PSI-99'),
