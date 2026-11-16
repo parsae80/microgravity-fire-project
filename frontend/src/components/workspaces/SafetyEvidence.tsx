@@ -1,0 +1,191 @@
+'use client'
+
+import dynamic from 'next/dynamic'
+import { useState } from 'react'
+import type { EvidenceSource, SafetyEvidence as Evidence, SafetyFunction } from '@/lib/types'
+import { SOURCES } from '@/lib/safetySystems'
+
+const Plot = dynamic(() => import('../Plot'), { ssr: false, loading: () => <p className="p-4 text-sm text-slate-300">Loading chart…</p> })
+
+// Categorical slots 1-3 of the dataviz reference palette, dark steps, validated against the panel (#121826).
+const SERIES: Record<string, string> = { 'No suppressant': '#3987e5', 'CO₂': '#d95926', Helium: '#199e70' }
+const OUTCOME_COLOR: Record<string, string> = { Burned: '#d95926', 'Did not burn': '#3987e5', 'Outcome not in table': '#64748b' }
+const SURFACE = '#121826'
+const AXIS = { gridcolor: 'rgba(255,255,255,0.08)', zerolinecolor: 'rgba(255,255,255,0.16)', linecolor: 'rgba(255,255,255,0.2)',
+  tickfont: { color: '#cbd5e1' } }
+const LAYOUT = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e2e8f0', size: 12 },
+  hoverlabel: { bgcolor: '#0a0d16', bordercolor: '#334155', font: { color: '#f1f5f9' } } }
+const CONFIG = { displayModeBar: false, responsive: true }
+
+function Sources({ sources }: { sources: EvidenceSource[] }) {
+  return <div className="flex flex-wrap gap-1.5">{sources.map((s) => {
+    const label = `${s.investigation_id}${s.psi_id ? ` · ${s.psi_id}` : ''}`
+    const cls = 'whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300'
+    return s.doi_url
+      ? <a key={label} href={s.doi_url} target="_blank" rel="noopener noreferrer" className={`${cls} hover:border-orange-400 hover:text-orange-200`}>{label} ↗</a>
+      : <span key={label} className={cls}>{label}</span>
+  })}</div>
+}
+
+function Limits({ items }: { items: string[] }) {
+  return <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+    <p className="text-xs font-semibold uppercase tracking-widest text-amber-300">What this data cannot show</p>
+    <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-100/90">{items.map((item) => <li key={item}>{item}</li>)}</ul>
+  </div>
+}
+
+function Headline({ children }: { children: React.ReactNode }) {
+  return <p className="font-display text-lg font-semibold leading-snug text-white">{children}</p>
+}
+
+function Suppression({ data }: { data: NonNullable<Evidence['suppression']> }) {
+  const [table, setTable] = useState(false)
+  const points = data.flex_extinction_by_oxygen
+  const agents = ['No suppressant', 'CO₂', 'Helium'].filter((a) => points.some((p) => p.agent === a))
+  const solid = (p: (typeof points)[number]) => !p.few_tests
+  const co2Low = points.filter((p) => p.agent === 'CO₂' && solid(p)).sort((a, b) => a.o2_pct - b.o2_pct)[0]
+  const noneHigh = points.filter((p) => p.agent === 'No suppressant').sort((a, b) => b.o2_pct - a.o2_pct)[0]
+  return <div className="space-y-4">
+    {co2Low && noneHigh && <Headline>
+      With CO₂ added, {co2Low.n_extinguished} of {co2Low.n_known} FLEX flames at ~{co2Low.o2_pct}% O₂ went out; with no suppressant at ~{noneHigh.o2_pct}% O₂, only {noneHigh.n_extinguished} of {noneHigh.n_known} did.
+    </Headline>}
+    <p className="text-sm text-slate-300">{data.reading}</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <Plot
+        data={agents.map((agent) => {
+          const series = points.filter((p) => p.agent === agent).sort((a, b) => a.o2_pct - b.o2_pct)
+          return {
+            type: 'scatter', mode: 'lines+markers', name: agent, x: series.map((p) => p.o2_pct), y: series.map((p) => p.share * 100),
+            line: { color: SERIES[agent], width: 2 },
+            marker: { size: 10, color: series.map((p) => (p.few_tests ? SURFACE : SERIES[agent])),
+              line: { color: series.map((p) => (p.few_tests ? SERIES[agent] : SURFACE)), width: 2 } },
+            customdata: series.map((p) => [p.n_extinguished, p.n_known, p.few_tests ? ' · few tests' : '']),
+            hovertemplate: `<b>${agent}</b> · ~%{x}% O₂<br>%{customdata[0]} of %{customdata[1]} went out (%{y:.0f}%)%{customdata[2]}<extra></extra>`,
+          }
+        })}
+        layout={{ ...LAYOUT, autosize: true, height: 340, margin: { l: 56, r: 16, t: 12, b: 52 },
+          legend: { orientation: 'h', y: 1.12, x: 0, font: { color: '#e2e8f0' } },
+          xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%, grouped)', font: { color: '#cbd5e1' } }, ticksuffix: '%' },
+          yaxis: { ...AXIS, title: { text: 'Flames that went out', font: { color: '#cbd5e1' } }, range: [0, 105], ticksuffix: '%' } }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      <p className="px-2 pb-1 text-xs text-slate-400">Filled markers: 5 or more tests. Hollow markers: fewer than 5 tests, not a reliable trend.</p>
+    </div>
+    <button type="button" onClick={() => setTable(!table)} aria-expanded={table} className="text-sm font-semibold text-orange-300 hover:underline">{table ? 'Hide' : 'Show'} data table</button>
+    {table && <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm">
+      <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Suppressant</th><th className="p-2">O₂ group</th><th className="p-2">Went out</th><th className="p-2">Share</th></tr></thead>
+      <tbody>{points.map((p) => <tr key={`${p.agent}-${p.o2_pct}`} className="border-b border-line/50">
+        <td className="p-2 text-slate-100">{p.agent}</td><td className="p-2 tabular-nums">~{p.o2_pct}%</td>
+        <td className="p-2 tabular-nums">{p.n_extinguished} / {p.n_known}</td>
+        <td className="p-2 tabular-nums">{Math.round(p.share * 100)}%{p.few_tests ? ' (few tests)' : ''}</td></tr>)}</tbody>
+    </table></div>}
+    <p className="text-sm text-slate-300">
+      Supporting: ACME CFI-G gas flames in {data.cfig_self_extinguished.o2_pct_range.map((v) => Math.round(v)).join('–')}% ambient O₂ self-extinguished in {data.cfig_self_extinguished.n_yes} of {data.cfig_self_extinguished.tests} tests with a recorded ending.
+    </p>
+    <Limits items={data.limits} />
+    <Sources sources={data.sources} />
+  </div>
+}
+
+function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
+  const rows = ['BASS-II', 'Saffire-I', 'Saffire-II']
+  const outcomes = ['Burned', 'Did not burn', 'Outcome not in table'].filter((o) => data.solid_tests_by_oxygen.some((p) => p.outcome === o))
+  // Deterministic jitter so dots in a row don't sit on top of each other.
+  const jitter = (id: string) => ((Array.from(id).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) / 997) - 0.5) * 0.5
+  return <div className="space-y-4">
+    {data.max_solid_o2_pct != null && <Headline>
+      Every loaded solid-material test ran at or below {data.max_solid_o2_pct}% O₂. No cabin material in PSI was tested at the ≥30% O₂ expected for a Moon base.
+    </Headline>}
+    <p className="text-sm text-slate-300">{data.reading}</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <Plot
+        data={outcomes.map((outcome) => {
+          const pts = data.solid_tests_by_oxygen.filter((p) => p.outcome === outcome)
+          return { type: 'scatter', mode: 'markers', name: outcome, x: pts.map((p) => p.o2_pct),
+            y: pts.map((p) => rows.indexOf(p.investigation_id) + jitter(p.test_id)),
+            marker: { size: 9, color: OUTCOME_COLOR[outcome], line: { color: SURFACE, width: 2 } },
+            customdata: pts.map((p) => [p.test_id, p.material]),
+            hovertemplate: `<b>%{customdata[0]}</b><br>%{customdata[1]} · %{x:.1f}% O₂<br>${outcome}<extra></extra>` }
+        })}
+        layout={{ ...LAYOUT, autosize: true, height: 330, margin: { l: 80, r: 16, t: 24, b: 92 },
+          legend: { orientation: 'h', y: -0.32, x: 0, font: { color: '#e2e8f0' } },
+          xaxis: { ...AXIS, title: { text: 'Measured ambient O₂ (%)', font: { color: '#cbd5e1' } }, range: [12, 42], ticksuffix: '%' },
+          yaxis: { ...AXIS, tickmode: 'array', tickvals: rows.map((_, i) => i), ticktext: rows, range: [-0.6, rows.length - 0.4], zeroline: false },
+          shapes: [
+            { type: 'rect', xref: 'x', yref: 'paper', x0: 30, x1: 42, y0: 0, y1: 1, fillcolor: 'rgba(251,191,36,0.08)', line: { width: 0 } },
+            { type: 'line', xref: 'x', yref: 'paper', x0: 21, x1: 21, y0: 0, y1: 1, line: { color: '#94a3b8', width: 1, dash: 'dot' } },
+            { type: 'line', xref: 'x', yref: 'paper', x0: 30, x1: 30, y0: 0, y1: 1, line: { color: '#fbbf24', width: 1, dash: 'dot' } },
+          ],
+          annotations: [
+            { x: 21, y: 1, xref: 'x', yref: 'paper', yanchor: 'bottom', text: 'ISS 21%', showarrow: false, font: { color: '#cbd5e1', size: 11 } },
+            { x: 36, y: 0.5, xref: 'x', yref: 'paper', text: 'Moon base ≥30%<br>no solid-material data', showarrow: false, font: { color: '#fcd34d', size: 11 } },
+          ] }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+    </div>
+    {data.gas_flame_o2_pct_range && <p className="text-sm text-slate-300">
+      Supporting: ACME CFI-G gas flames reached {data.gas_flame_o2_pct_range.map((v) => Math.round(v)).join('–')}% ambient O₂, but they burned fuel gases, not cabin materials.
+    </p>}
+    <div className="overflow-x-auto">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-300">Saffire spacecraft-scale tests</p>
+      <table className="w-full min-w-[560px] text-left text-sm">
+        <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Test</th><th className="p-2">Material</th><th className="p-2">Thickness</th><th className="p-2">Airflow</th><th className="p-2">O₂</th><th className="p-2">Burned?</th><th className="p-2">Spread rate</th></tr></thead>
+        <tbody>{data.saffire_tests.map((t) => <tr key={t.test_id} className="border-b border-line/50">
+          <td className="p-2 text-slate-100">{t.test_id}</td><td className="p-2">{t.material}</td>
+          <td className="p-2 tabular-nums">{t.thickness_mm != null ? `${t.thickness_mm} mm` : '—'}</td>
+          <td className="p-2 tabular-nums">{t.flow_cm_s != null ? `${t.flow_cm_s} cm/s ${t.flow_direction ?? ''}` : '—'}</td>
+          <td className="p-2 tabular-nums">{t.o2_pct != null ? `${t.o2_pct.toFixed(1)}%` : '—'}</td>
+          <td className="p-2">{t.burned == null ? 'Not recorded' : t.burned ? 'Yes' : 'No'}</td>
+          <td className="p-2 tabular-nums">{t.spread_rate_mm_s != null ? `${t.spread_rate_mm_s} mm/s` : '—'}</td></tr>)}</tbody>
+      </table>
+    </div>
+    <Limits items={data.limits} />
+    <Sources sources={data.sources} />
+  </div>
+}
+
+const SAME_FINDINGS = [
+  'Arithmetic mean smoke-particle diameters were all in the 100–200 nm range.',
+  'Silicone rubber: mean diameter 227 nm, yet almost half the particle mass was in particles larger than 1000 nm.',
+  'Teflon smoke was mostly particles smaller than 1 micron; for most materials, much of the mass was above 1 micron.',
+  'All samples produced many sub-micron particles, which ionization detectors sense better; light-scattering detectors would still work in most cases.',
+]
+
+function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
+  const { materials, conditions, counts } = data.samer_test_matrix
+  const max = Math.max(1, ...counts.flat())
+  return <div className="space-y-4">
+    <Headline>
+      SAME-R measured smoke from {materials.length} spacecraft materials across {conditions.length} heating and airflow conditions ({data.samer_counts.tests} tests, {data.samer_counts.aging_measurements} of them re-measured after aging).
+    </Headline>
+    <p className="text-sm text-slate-300">{data.reading}</p>
+    <div className="overflow-x-auto rounded-xl border border-line/70 bg-black/10 p-3">
+      <table className="w-full min-w-[520px] text-left text-sm">
+        <caption className="mb-2 text-left text-xs text-slate-400">Number of SAME-R tests per material and condition. Darker = more tests.</caption>
+        <thead><tr className="text-slate-300"><th className="p-2">Material</th>{conditions.map((c) => <th key={c} className="p-2 text-center capitalize">{c === 'low' || c === 'mid' || c === 'high' || c === 'baseline' ? `${c} heat` : c}</th>)}</tr></thead>
+        <tbody>{materials.map((m, i) => <tr key={m} className="border-t border-line/50">
+          <th className="p-2 font-medium capitalize text-slate-100">{m}</th>
+          {counts[i].map((n, j) => <td key={conditions[j]} className="p-1 text-center">
+            <span className="block rounded-md py-1.5 tabular-nums text-slate-100" title={`${m}, ${conditions[j]}: ${n} tests`}
+              style={{ backgroundColor: n ? `rgba(57,135,229,${0.15 + 0.6 * (n / max)})` : 'transparent' }}>{n || '–'}</span>
+          </td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <div className="rounded-xl border border-line/70 p-3">
+      <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Measured particle findings (SAME)</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-200">{SAME_FINDINGS.map((f) => <li key={f}>{f}</li>)}</ul>
+      <a href={SOURCES.same.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{SOURCES.same.label} ↗</a>
+    </div>
+    <Limits items={data.limits} />
+    <Sources sources={data.sources} />
+  </div>
+}
+
+export default function SafetyEvidence({ pillar, data, error }: { pillar: SafetyFunction; data: Evidence | null; error: string }) {
+  if (error) return <p className="text-sm text-red-200">Measured evidence is unavailable: {error}</p>
+  if (!data) return <p role="status" className="text-sm text-slate-300">Loading measured evidence…</p>
+  if (data.status !== 'ok') return <p className="text-sm text-slate-300">No PSI test data is loaded.</p>
+  if (pillar === 'suppression' && data.suppression) return <Suppression data={data.suppression} />
+  if (pillar === 'prevention' && data.prevention) return <Prevention data={data.prevention} />
+  if (pillar === 'detection' && data.detection) return <Detection data={data.detection} />
+  return null
+}

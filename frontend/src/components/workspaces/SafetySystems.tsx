@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
-import type { InvestigationSummary, SafetyFunction } from '@/lib/types'
+import type { InvestigationSummary, SafetyEvidence as Evidence, SafetyFunction } from '@/lib/types'
 import { ATMOSPHERES, PILLARS, SPINOFFS, type Source } from '@/lib/safetySystems'
 import { useAppStore } from '@/store/useAppStore'
 import { Card, Notice } from '@/components/ui'
+import SafetyEvidence from './SafetyEvidence'
 
 function PillarIcon({ id, className = 'h-6 w-6' }: { id: SafetyFunction | 'protection'; className?: string }) {
   const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
@@ -31,21 +32,24 @@ export default function SafetySystems() {
   const [active, setActive] = useState<SafetyFunction>('prevention')
   const [entries, setEntries] = useState<InvestigationSummary[]>([])
   const [error, setError] = useState('')
+  const [evidence, setEvidence] = useState<Evidence | null>(null)
+  const [evidenceError, setEvidenceError] = useState('')
 
   useEffect(() => {
     api.investigations().then((value) => { setEntries(value); setError('') })
       .catch((reason) => setError((reason as Error).message))
+    api.safetyEvidence().then((value) => { setEvidence(value); setEvidenceError('') })
+      .catch((reason) => setEvidenceError((reason as Error).message))
   }, [])
 
   const byId = useMemo(() => new Map(entries.map((entry) => [entry.investigation_id, entry])), [entries])
-  const countFor = (id: SafetyFunction) => entries.filter((entry) => entry.safety_functions.includes(id)).length
   const pillar = PILLARS.find((item) => item.id === active) ?? PILLARS[0]
-  const related = entries.filter((entry) => entry.safety_functions.includes(active))
+  const withData = (ids: string[]) => ids.filter((id) => (byId.get(id)?.n_tests ?? 0) > 0).length
 
   const openInvestigation = (id: string) => { setEvidenceQuery(id); setTab('evidence') }
   const chip = (id: string) => {
     const entry = byId.get(id)
-    const future = entry?.status && entry.status !== 'archived'
+    const future = (entry?.status && entry.status !== 'archived') || (entry && !entry.psi_id)
     return <button key={id} type="button" onClick={() => openInvestigation(id)} title={entry?.title ?? id}
       className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors hover:border-orange-400 hover:text-white ${future ? 'border-amber-500/40 text-amber-200' : 'border-line text-slate-100'}`}>
       {id}{entry && entry.n_tests > 0 ? ` · ${entry.n_tests} tests` : ''}
@@ -72,12 +76,20 @@ export default function SafetySystems() {
             <span className="block text-xs font-bold text-orange-300">Step {index + 1}</span>
             <span className="block text-base font-semibold text-white">{item.name}</span>
             <span className="mt-0.5 block text-sm text-slate-300">{item.question}</span>
-            <span className="mt-1 block text-xs text-slate-400">{entries.length ? `${countFor(item.id)} investigations` : ' '}</span>
+            <span className="mt-1 block text-xs text-slate-400">{entries.length ? `${item.tiers.direct.length} direct · ${withData(item.tiers.direct)} with PSI test data` : ' '}</span>
           </span>
           {index < PILLARS.length - 1 && <span aria-hidden className="absolute -right-3 top-1/2 z-10 hidden -translate-y-1/2 text-lg text-orange-300 md:block">→</span>}
         </button>
       })}
     </div>
+
+    <Card>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Measured evidence · {pillar.name}</h3>
+        <span className="text-xs text-slate-400">Computed from the loaded NASA PSI test tables</span>
+      </div>
+      <SafetyEvidence pillar={pillar.id} data={evidence} error={evidenceError} />
+    </Card>
 
     <div id="safety-panel" role="tabpanel" aria-label={pillar.name} className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <Card>
@@ -118,12 +130,20 @@ export default function SafetySystems() {
     </div>
 
     <Card>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">All {pillar.name.toLowerCase()} investigations</h3>
-        <span className="text-xs text-slate-400">Amber = current or future experiment, no PSI data yet</span>
-      </div>
+      <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">How strong is the evidence?</h3>
       {error ? <div className="mt-3"><Notice tone="error">Could not load investigations: {error}</Notice></div>
-        : <div className="mt-3 flex flex-wrap gap-1.5">{related.length ? related.map((entry) => chip(entry.investigation_id)) : <span className="text-sm text-slate-400">Loading…</span>}</div>}
+        : <div className="mt-3 grid gap-4 md:grid-cols-3">
+          {([
+            ['direct', 'Direct evidence', `Studies ${pillar.name.toLowerCase()} with real materials, smoke or suppressants.`],
+            ['supporting', 'Supporting evidence', 'Combustion science (model fuels, gas flames) that informs it indirectly.'],
+            ['unavailable', 'Future or not in PSI', 'Current, planned or non-PSI experiments: no measurements to analyse yet.'],
+          ] as const).map(([tier, title, help]) => <div key={tier} className="rounded-xl border border-line/70 bg-black/10 p-3">
+            <p className="font-semibold text-white">{title}</p>
+            <p className="mt-0.5 text-xs text-slate-400">{help}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">{pillar.tiers[tier].length ? pillar.tiers[tier].map(chip) : <span className="text-sm text-slate-500">None</span>}</div>
+          </div>)}
+        </div>}
+      <p className="mt-3 text-xs text-slate-400">Test counts show loaded NASA PSI test rows. Amber = current, future or not in PSI.</p>
     </Card>
 
     {/* Why this matters for the Moon: the atmosphere numbers from the challenge statement. */}
