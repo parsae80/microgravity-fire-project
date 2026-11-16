@@ -14,6 +14,7 @@ import type {
   SafetyFunction,
   TelemetryResponse,
   Weights,
+  SafetyEvidence,
 } from './types'
 
 // Same-origin by default: Next.js proxies /api to the FastAPI service.
@@ -49,6 +50,8 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 }
 
 export const api = {
+  safetyEvidence: () => request<SafetyEvidence>('/api/safety-evidence'),
+
   habitats: () => request<Habitat[]>('/api/habitats'),
 
   investigations: async (family?: string): Promise<InvestigationSummary[]> => {

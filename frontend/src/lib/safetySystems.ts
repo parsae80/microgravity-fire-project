@@ -45,8 +45,19 @@ export interface Equipment {
   investigations: string[]
 }
 
+/** Investigations split by how directly their evidence bears on this step. */
+export interface EvidenceTiers {
+  /** Directly study this step with real materials or detectors. */
+  direct: string[]
+  /** Combustion studies that inform the step indirectly (model fuels, gas flames). */
+  supporting: string[]
+  /** Current/future experiments or ones not in PSI: no measurements to analyse yet. */
+  unavailable: string[]
+}
+
 export interface Pillar {
   id: SafetyFunction
+  tiers: EvidenceTiers
   name: string
   question: string
   summary: string
@@ -59,6 +70,11 @@ export interface Pillar {
 export const PILLARS: Pillar[] = [
   {
     id: 'prevention',
+    tiers: {
+      direct: ['BASS', 'BASS-II', 'Saffire-I', 'Saffire-II', 'Saffire-III', 'ACME-BRE'],
+      supporting: ['FLEX', 'ACME-CFI-G', 'SPICE', 'SLICE', 'CFI'],
+      unavailable: ['BASS-M', 'Saffire-IV', 'Saffire-V', 'Saffire-VI', 'SoFIE', 'FLARE', 'FM2', 'LUCI'],
+    },
     name: 'Prevention',
     question: 'Will this material burn in this cabin?',
     summary: 'Control ignition sources and choose materials that will not sustain a flame in the planned atmosphere.',
@@ -105,6 +121,11 @@ export const PILLARS: Pillar[] = [
   },
   {
     id: 'detection',
+    tiers: {
+      direct: ['SAME', 'SAME-R', 'DAFT', 'DAFT-2'],
+      supporting: ['SPICE'],
+      unavailable: ['Saffire-VI'],
+    },
     name: 'Detection',
     question: 'Will we notice the fire early?',
     summary: 'Detect the earliest signs of fire — pre-fire heating products — while ignoring normal cabin dust.',
@@ -150,6 +171,11 @@ export const PILLARS: Pillar[] = [
   },
   {
     id: 'suppression',
+    tiers: {
+      direct: ['FLEX', 'FLEX-2', 'BASS', 'BASS-II'],
+      supporting: ['CFI', 'ACME-CFI-G'],
+      unavailable: ['SoFIE', 'Saffire-VI'],
+    },
     name: 'Suppression',
     question: 'Can we put it out?',
     summary: 'Choose the suppressant and how to apply it, for flames that behave differently without buoyancy.',

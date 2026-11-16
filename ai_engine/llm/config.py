@@ -11,7 +11,7 @@ class LLMConfig(BaseModel):
     temperature: float = Field(default=0, ge=0, le=2)
     max_retries: int = Field(default=2, ge=0, le=10)
     request_timeout: float = Field(default=60, gt=0, le=600)
-    agent_max_steps: int = Field(default=6, ge=1, le=20)
+    agent_max_steps: int = Field(default=10, ge=1, le=20)
     api_key: str | None = None
 
     @classmethod
@@ -29,7 +29,7 @@ class LLMConfig(BaseModel):
             temperature=float(os.getenv("LLM_TEMPERATURE", "0")),
             max_retries=int(os.getenv("LLM_MAX_RETRIES", "2")),
             request_timeout=float(os.getenv("LLM_TIMEOUT", "60")),
-            agent_max_steps=int(os.getenv("AGENT_MAX_STEPS", "6")),
+            agent_max_steps=int(os.getenv("AGENT_MAX_STEPS", "10")),
             api_key=(os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or os.getenv("GROQ_API_KEY")
                      or os.getenv("OPENROUTER_API_KEY") or os.getenv("DASHSCOPE_API_KEY") or None),
         )

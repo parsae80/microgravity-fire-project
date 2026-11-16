@@ -34,6 +34,8 @@ export interface InvestigationSummary {
   fixed_vars: string[]
   // Optional sourced fields. The UI displays "not provided" when absent.
   title?: string
+  psi_id?: string | null
+  doi?: string | null
   /** archived = flown (data may be in PSI); current/future = no PSI data yet. */
   status?: 'archived' | 'current' | 'future'
   gravity?: string
@@ -260,4 +262,38 @@ export interface TelemetryResponse {
   summary: string
   relative_severity: { label: string; score: number | null; note: string }
   figure: { data: unknown[]; layout: Record<string, unknown> } | null
+}
+
+/** /api/safety-evidence: measured PSI evidence for the Safety Systems page. */
+export interface EvidenceSource {
+  investigation_id: string
+  psi_id: string | null
+  doi_url: string | null
+}
+export interface SafetyEvidence {
+  status: 'ok' | 'no_data'
+  suppression?: {
+    flex_extinction_by_oxygen: { agent: string; o2_pct: number; n_known: number; n_extinguished: number; share: number; few_tests: boolean }[]
+    flex_counts: { tests: number; known_outcome: number; by_agent: Record<string, number> }
+    cfig_self_extinguished: { tests: number; n_yes: number; o2_pct_range: [number, number] }
+    reading: string
+    limits: string[]
+    sources: EvidenceSource[]
+  }
+  prevention?: {
+    solid_tests_by_oxygen: { investigation_id: string; test_id: string; material: string; o2_pct: number; outcome: string }[]
+    max_solid_o2_pct: number | null
+    gas_flame_o2_pct_range: [number, number] | null
+    saffire_tests: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null; burned: boolean | null; spread_rate_mm_s: number | null }[]
+    reading: string
+    limits: string[]
+    sources: EvidenceSource[]
+  }
+  detection?: {
+    samer_test_matrix: { materials: string[]; conditions: string[]; counts: number[][] }
+    samer_counts: { tests: number; aging_measurements: number; flow_cm_s_range: [number, number] }
+    reading: string
+    limits: string[]
+    sources: EvidenceSource[]
+  }
 }
