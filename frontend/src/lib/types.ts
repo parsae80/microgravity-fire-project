@@ -32,6 +32,11 @@ export interface InvestigationSummary {
   fuels: string[]
   varied_vars: string[]
   fixed_vars: string[]
+  // Optional sourced fields. The UI displays "not provided" when absent.
+  sample_shape?: string | null
+  sample_size_mm?: number | null
+  sensors?: string[]
+  measurement_types?: string[]
 }
 
 export type ScoreKey = 'S_atm' | 'S_mat' | 'S_scale' | 'S_data' | 'S_func'

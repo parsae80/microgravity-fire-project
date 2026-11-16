@@ -16,7 +16,8 @@ import type {
   Weights,
 } from './types'
 
-const BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:8000'
+// Same-origin by default: Next.js proxies /api to the FastAPI service.
+const BASE = process.env.NEXT_PUBLIC_API_BASE || ''
 
 async function parseError(res: Response): Promise<never> {
   let detail = `Request failed (${res.status})`
@@ -50,13 +51,45 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 export const api = {
   habitats: () => request<Habitat[]>('/api/habitats'),
 
-  investigations: (family?: string) =>
-    request<InvestigationSummary[]>(`/api/investigations${qs({ family })}`),
+  investigations: async (family?: string): Promise<InvestigationSummary[]> => {
+    const items = await request<Partial<InvestigationSummary>[]>(`/api/investigations${qs({ family })}`)
+    if (!Array.isArray(items)) throw new Error('Investigation service returned an unexpected response.')
+    return items.map((item) => ({
+      ...item,
+      investigation_id: String(item.investigation_id ?? ''),
+      family: (item.family ?? 'unknown') as InvestigationSummary['family'],
+      hardware: String(item.hardware ?? 'Not reported'),
+      platform: item.platform ?? null,
+      fuel_phase: item.fuel_phase ?? null,
+      safety_functions: Array.isArray(item.safety_functions) ? item.safety_functions : [],
+      material_class: item.material_class ?? '',
+      oxygen_location: item.oxygen_location ?? null,
+      objective: item.objective ?? null,
+      notes: item.notes ?? '',
+      source_refs: Array.isArray(item.source_refs) ? item.source_refs : [],
+      n_tests: typeof item.n_tests === 'number' ? item.n_tests : 0,
+      usable_fraction: item.usable_fraction ?? null,
+      ranges: item.ranges ?? { x_o2: null, pressure_kpa: null, flow_cm_s: null },
+      fuels: Array.isArray(item.fuels) ? item.fuels : [],
+      varied_vars: Array.isArray(item.varied_vars) ? item.varied_vars : [],
+      fixed_vars: Array.isArray(item.fixed_vars) ? item.fixed_vars : [],
+    }))
+  },
 
-  rank: (habitat: string, weights: Weights, functions: SafetyFunction[]) =>
-    request<RankedInvestigation[]>(
-      `/api/rank${qs({ habitat, weights: JSON.stringify(weights), functions: functions.join(',') })}`,
-    ),
+  rank: async (habitat: string, weights: Weights, functions: SafetyFunction[]) => {
+    const records = await request<Array<RankedInvestigation & { title?: string; breakdown: Record<string, number>; weights: Record<string, number> }>>(
+      `/api/rank${qs({ habitat, weights: JSON.stringify({ atmos: weights.S_atm, material: weights.S_mat, scale: weights.S_scale, data: weights.S_data, function: weights.S_func }), functions: functions.join(',') })}`,
+    )
+    const keys = { S_atm: 'atmos', S_mat: 'material', S_scale: 'scale', S_data: 'data', S_func: 'function' } as const
+    return records.map((item) => ({
+      ...item,
+      n_tests: item.n_tests ?? 0,
+      flags: Array.isArray(item.flags) ? item.flags : [],
+      safety_functions: Array.isArray(item.safety_functions) ? item.safety_functions : [],
+      breakdown: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, item.breakdown?.[v] ?? item.breakdown?.[k] ?? null])) as Weights,
+      weights: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, item.weights?.[v] ?? item.weights?.[k] ?? null])) as Weights,
+    })) as RankedInvestigation[]
+  },
 
   predict: (body: PredictRequest) =>
     request<PredictResponse>('/api/predict', { method: 'POST', body: JSON.stringify(body) }),

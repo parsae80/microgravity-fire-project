@@ -292,9 +292,9 @@ export default function ChatWidget() {
     }
   }, [chatOpen, isDesktop])
 
-  // Sandbox conditions are included by default while on the sandbox tab.
+  // Scenario conditions are included by default while on the scenarios tab.
   useEffect(() => {
-    setIncludeInputs(context.section === 'sandbox')
+    setIncludeInputs(context.section === 'scenario')
   }, [context.section])
 
   // The page header doesn't load habitats on the story page; fetch them for the context label.
@@ -716,7 +716,7 @@ export default function ChatWidget() {
                     <div key={m.id} className="flex justify-end">
                       <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-accent/15 px-4 py-2.5 text-[1rem] text-ink">
                         {m.content}
-                        {m.includedInputs && <p className="mt-1 text-xs text-muted">with sandbox conditions</p>}
+                        {m.includedInputs && <p className="mt-1 text-xs text-muted">with scenario conditions</p>}
                       </div>
                     </div>
                   ) : m.role === 'assistant' ? (
@@ -772,7 +772,7 @@ export default function ChatWidget() {
               <form onSubmit={onSubmit} className="border-t border-line/70 p-3">
                 <label className="mb-2 flex items-center gap-2 text-sm text-muted">
                   <input type="checkbox" checked={includeInputs} onChange={(e) => setIncludeInputs(e.target.checked)} />
-                  Use my sandbox conditions ({FAMILY_LABELS[family]})
+                  Use my scenario conditions ({FAMILY_LABELS[family]})
                 </label>
                 <div className="flex items-end gap-2 rounded-xl border border-line bg-base px-3 py-2 transition-colors focus-within:border-accent">
                   <label htmlFor="fire-agent-input" className="sr-only">
