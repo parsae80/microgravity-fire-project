@@ -49,7 +49,7 @@ Output index: `artifacts/research.sqlite`. On a missing index or no matches, all
 ### Implementation details
 
 - PDFs: PyMuPDF extracts text per page (which is not guaranteed perfect for formulas/tables). `.txt` and `.md` are also supported.
-- Chunks: approximately 1,900 characters, with 150-character overlap, preserving source and page.
+- Chunks: approximately 800 characters, with 100-character overlap, within each Markdown section or PDF page.
 - Figures: index exactly the supplied `original_caption`, source, image path, page, verified metadata; no automatic vision-generated replacement.
 - Retrieval: simple lexical token overlap with exact metadata filtering; this is an MVP for a small trusted corpus only. It is **not semantic** and does not use image pixel vectors.
 - Assets: `/api/figures/{id}/asset` serves only manifest-enumerated local PNG/JPG/WEBP/GIF paths within the data directory.

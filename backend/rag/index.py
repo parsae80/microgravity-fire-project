@@ -9,6 +9,7 @@ title, source or metadata. See backend/docs/RAG_INGESTION.md for the Markdown fo
 """
 from __future__ import annotations
 import json
+import math
 import re
 import sqlite3
 from pathlib import Path
@@ -39,11 +40,15 @@ def _stem(word: str) -> str:
     return word
 
 
+def _tokens(text: str) -> list[str]:
+    return [_stem(w) for w in re.findall(r'[a-z0-9]+',text.casefold()) if w not in _STOPWORDS]
+
+
 def _terms(text: str) -> set[str]:
-    return {_stem(w) for w in re.findall(r'[a-z0-9]+',text.casefold()) if w not in _STOPWORDS}
+    return set(_tokens(text))
 
 
-def _chunks(text: str, length: int = 1900, overlap: int = 150):
+def _chunks(text: str, length: int = 800, overlap: int = 100):
     text=' '.join(text.split())
     if not text: return []
     chunks=[]; start=0
@@ -259,30 +264,61 @@ def _matches(data: dict, filters: dict | None) -> bool:
     return True
 
 
+# BM25 parameters: K1 limits how much repeating a word helps; B controls length normalization.
+BM25_K1=1.5
+BM25_B=0.75
+_cache: dict[tuple, tuple] = {}
+
+
+def _load(index_path: Path, kind: str):
+    """Rows plus BM25 statistics for one table, cached until the index file changes."""
+    path=Path(index_path).resolve(); stat=path.stat()
+    key=(str(path),stat.st_mtime_ns,stat.st_size,kind)
+    if key not in _cache:
+        conn=sqlite3.connect(f'file:{path}?mode=ro',uri=True)
+        conn.row_factory=sqlite3.Row
+        try:
+            rows=[dict(r) for r in conn.execute(f'SELECT * FROM {kind}').fetchall()]  # small-corpus search, not a vector index
+        finally: conn.close()
+        counts=[]; df={}
+        for row in rows:
+            tf={}
+            for tok in _tokens(row.get('text') or row.get('original_caption') or ''):
+                tf[tok]=tf.get(tok,0)+1
+            counts.append((tf,sum(tf.values())))
+            for tok in tf: df[tok]=df.get(tok,0)+1
+        avg_len=sum(n for _,n in counts)/max(1,len(counts))
+        _cache.clear()  # keep only the current index in memory
+        _cache[key]=(rows,counts,df,avg_len)
+    return _cache[key]
+
+
 def search(query: str, *, kind: str='passages', limit: int=5, metadata_filters: dict | None = None, index_path: Path = DEFAULT_INDEX) -> list[dict]:
+    """Top-k BM25 keyword search: rare query words weigh more than common ones, and long
+    passages are length-normalized so they do not win just by repeating words."""
     if not Path(index_path).is_file(): return []
     qterms=_terms(query)
     if not qterms: return []
     if kind not in ('passages','figures'): raise ValueError('Unknown index kind')
-    conn=sqlite3.connect(f'file:{Path(index_path).resolve()}?mode=ro',uri=True)
-    conn.row_factory=sqlite3.Row
-    try:
-        rows=conn.execute(f'SELECT * FROM {kind}').fetchall()  # small-corpus fallback; not a production-scale vector search
-    finally: conn.close()
+    rows,counts,df,avg_len=_load(Path(index_path),kind)
+    n_docs=len(rows)
+    idf={t:math.log(1+(n_docs-df.get(t,0)+0.5)/(df.get(t,0)+0.5)) for t in qterms}
     results=[]
-    for row in rows:
-        data=dict(row); meta=json.loads(data.pop('metadata') or '{}')
+    for row,(tf,length) in zip(rows,counts):
+        matched=[t for t in qterms if t in tf]
+        if not matched: continue
+        meta=json.loads(row.get('metadata') or '{}')
         if not _matches(meta,metadata_filters): continue
-        overlap=len(qterms & _terms(data.get('text') or data.get('original_caption') or ''))
-        if not overlap: continue
-        data['metadata']=meta; data['score']=overlap / max(1,len(qterms))
+        norm=BM25_K1*(1-BM25_B+BM25_B*length/max(avg_len,1e-9))
+        score=sum(idf[t]*tf[t]*(BM25_K1+1)/(tf[t]+norm) for t in matched)
+        data={k:v for k,v in row.items() if k!='metadata'}
+        data['metadata']=meta; data['score']=round(score,4)
         # Answers cite the source file name; section/page are kept for later, finer citations.
         data['source_id']=data.get('source_file') or data['document_id']
         data['is_mock']=False
         results.append(data)
     results.sort(key=lambda x:(-x['score'],str(x.get('page'))))
     return results[:max(1,min(limit,50))]
-
 
 if __name__=='__main__':
     print(json.dumps(build_index(),indent=2))

@@ -159,7 +159,9 @@ class AgentOrchestrator:
         events: list[ToolEvent] = []
         for message in messages:
             if getattr(message, "type", "") == "tool":
-                parsed = _parse_json(getattr(message, "content", ""))
+                # Tools that send the model a compact view keep their full result as the artifact.
+                artifact = getattr(message, "artifact", None)
+                parsed = artifact if isinstance(artifact, dict) else _parse_json(getattr(message, "content", ""))
                 tool_name = getattr(message, "name", "unknown")
                 output = parsed if isinstance(parsed, dict) else {"content": _content_text(message)}
                 events.append(ToolEvent(tool=tool_name, status="error" if "error" in output else "completed", output=output))
@@ -177,10 +179,9 @@ class AgentOrchestrator:
         if not evidence or not has_source:
             verification = VerificationResult(
                 passed=False, status="insufficient_evidence", checked_claims=0,
-                notes=["No non-mock scientific source was retrieved. Mock content is not scientific evidence."],
+                notes=["No research source was retrieved, so this answer is not grounded in the documents."],
             )
-            answer = ("Insufficient evidence: no real scientific source is connected to the agent yet. "
-                      "The available retrieval example is mock content and cannot support a NASA experimental finding.")
+            # The model's draft is still returned; the verification status marks it as unverified.
         else:
             tool_text = json.dumps([e.output for e in events], ensure_ascii=False)
             numeric_claims = [n for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", answer)
@@ -191,12 +192,12 @@ class AgentOrchestrator:
             if numeric_claims or not cited:
                 verification = VerificationResult(
                     passed=False, status="unsupported", checked_claims=1,
-                    unsupported_claims=["numeric claims not present in tool output" if numeric_claims else
-                                        "answer does not cite a retrieved source file"],
-                    notes=["The draft was withheld because deterministic grounding checks failed."],
+                    unsupported_claims=([f"numbers not found in the sources: {', '.join(sorted(set(numeric_claims)))}"]
+                                        if numeric_claims else []) +
+                                       ([] if cited else ["answer does not cite a retrieved source file"]),
+                    notes=["Not verified: the answer failed the grounding checks. Check it against the sources."],
                 )
-                answer = ("I found source material, but could not verify the draft against its tool evidence. "
-                          "Please retry after checking the returned source records.")
+                # The model's draft is still returned; the verification status marks it as unverified.
             else:
                 verification = VerificationResult(
                     passed=True, status="source_presence_checked", checked_claims=0,
