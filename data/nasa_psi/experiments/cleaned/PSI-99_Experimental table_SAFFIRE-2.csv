@@ -1,0 +1,10 @@
+test_id,investigation_id,series_id,source_ref,fuel_name,material_as_reported,x_o2,flow_cm_s,flow_direction,thickness_mm,outcome_burned,spread_rate_mm_s,length_mm,width_mm,ignition_power_w,ignition_time_s,burn_time_s,burn_time_as_reported,microgravity_burn_length_as_reported,normal_gravity_burn_length_as_reported,normal_gravity_spread_rate_as_reported
+Saffire-II-2-1,Saffire-II,Saffire-II,"PSI-99, experimental table, Saffire-II sample 2-1",silicone,Silicone,0.215,20.0,concurrent,0.27,0,,290.0,50.0,80.0,9.2,,Insignificant,~ 0,Complete,Acceleratory
+Saffire-II-2-2,Saffire-II,Saffire-II,"PSI-99, experimental table, Saffire-II sample 2-2",silicone,Silicone,0.221,20.0,concurrent,0.61,0,,290.0,50.0,80.0,9.2,,Insignificant,~ 0,7.6 cm,1.2 mm/s
+Saffire-II-2-3,Saffire-II,Saffire-II,"PSI-99, experimental table, Saffire-II sample 2-3",silicone,Silicone,0.221,20.0,concurrent,1.03,0,,290.0,50.0,80.0,9.2,,Insignificant,~ 0,~ 0,n/a
+Saffire-II-2-4,Saffire-II,Saffire-II,"PSI-99, experimental table, Saffire-II sample 2-4",silicone,Silicone,0.221,20.0,opposed,0.37,0,,290.0,50.0,80.0,9.2,,Insignificant,~ 0,Complete,0.6 mm/s
+Saffire-II-2-5,Saffire-II,Saffire-II,"PSI-99, experimental table, Saffire-II sample 2-5",sibal,Cotton-Fiberglass (SIBAL),0.221,20.0,concurrent,0.37,1,2.1,290.0,50.0,80.0,9.2,145.0,145 s,29 cm,Complete,Acceleratory
+Saffire-II-2-6,Saffire-II,Saffire-II,"PSI-99, experimental table, Saffire-II sample 2-6",sibal,Cotton-Fiberglass (SIBAL),0.221,20.0,concurrent,0.37,1,2.6,290.0,50.0,80.0,9.2,115.0,115 s,29 cm,Complete,Acceleratory
+Saffire-II-2-7,Saffire-II,Saffire-II,"PSI-99, experimental table, Saffire-II sample 2-7",pmma & nomex,PMMA & Nomex,0.221,20.0,concurrent,0.85,1,,50.0,50.0,80.0,9.2,140.0,140 s,5 cm & 0 (note 2),~ 0 (Nomex),n/a (Nomex)
+Saffire-II-2-8,Saffire-II,Saffire-II,"PSI-99, experimental table, Saffire-II sample 2-8",pmma,PMMA,0.221,20.0,concurrent,,1,,290.0,50.0,97.0,30.0,600.0,600 s,~ 10 cm (note 3),Complete,Acceleratory
+Saffire-II-2-9,Saffire-II,Saffire-II,"PSI-99, experimental table, Saffire-II sample 2-9",pmma,PMMA,0.22,20.0,concurrent,10.0,1,,290.0,50.0,97.0,30.0,900.0,900 s,~ 10 cm (note 4),Complete,Acceleratory

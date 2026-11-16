@@ -1,0 +1,3 @@
+test_id,investigation_id,series_id,source_ref,fuel_name,material_as_reported,x_o2,flow_cm_s,flow_direction,thickness_mm,outcome_burned,spread_rate_mm_s,length_mm,width_mm,ignition_power_w,ignition_time_s,burn_time_s,burn_time_as_reported,microgravity_burn_length_as_reported,normal_gravity_burn_length_as_reported,normal_gravity_spread_rate_as_reported
+Saffire-III-S1,Saffire-III,Saffire-III,"PSI-100, experimental table, Saffire-III sample S1",sibal,SIBAL Fabric,,30.0,concurrent,3.3,,,940.0,406.0,,,,,,,
+Saffire-III-S2,Saffire-III,Saffire-III,"PSI-100, experimental table, Saffire-III sample S2",sibal,SIBAL Fabric,,30.0,opposed,3.3,,,940.0,406.0,,,,,,,
