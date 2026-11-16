@@ -302,5 +302,7 @@ PSI_IDS = {
 }
 DOIS = {'FLEX': '10.60555/mbq8-0451', 'FLEX-2': '10.60555/byp8-h018', 'CFI': '10.60555/m6pj-a914',
         'BASS': '10.60555/58h4-dy80', 'BASS-II': '10.60555/4qc4-de67', 'Saffire-I': '10.60555/0t15-1z43',
-        'Saffire-II': '10.60555/2chp-m469', 'Saffire-III': '10.60555/040q-4h36'}
+        'Saffire-II': '10.60555/2chp-m469', 'Saffire-III': '10.60555/040q-4h36', 'ACME-BRE': '10.60555/vb93-3y72',
+        'ACME-CFI-G': '10.60555/cyt1-kh64', 'SAME': '10.60555/gd4k-8h62', 'SAME-R': '10.60555/2np7-jv14',
+        'DAFT': '10.60555/ztgj-d202', 'DAFT-2': '10.60555/ztgj-d202'}
 REGISTRY = {key: replace(info, psi_id=PSI_IDS.get(key), doi=DOIS.get(key)) for key, info in REGISTRY.items()}
