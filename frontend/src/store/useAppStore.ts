@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { AgentResponse, Habitat, Inputs, ModelFamily, SafetyFunction, ScoreKey, Weights } from '@/lib/types'
 import { psiToKpa } from '@/lib/units'
 
-export type Tab = 'evidence' | 'ranking' | 'scenario' | 'data' | 'methods'
+export type Tab = 'evidence' | 'ranking' | 'scenario' | 'data' | 'systems' | 'methods'
 export type GravityView = 'micro' | 'moon' | 'mars' | 'earth'
 export type Audience = 'engineer' | 'student'
 

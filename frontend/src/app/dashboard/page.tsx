@@ -13,6 +13,7 @@ const EvidenceExplorer = dynamic(() => import('@/components/workspaces/EvidenceE
 const MissionRanking = dynamic(() => import('@/components/workspaces/MissionRanking'), { loading: Loading })
 const ScenarioLab = dynamic(() => import('@/components/workspaces/ScenarioLab'), { loading: Loading })
 const ExperimentalDataLab = dynamic(() => import('@/components/workspaces/ExperimentalDataLab'), { loading: Loading })
+const SafetySystems = dynamic(() => import('@/components/workspaces/SafetySystems'), { loading: Loading })
 const MethodsData = dynamic(() => import('@/components/workspaces/MethodsData'), { loading: Loading })
 
 const NAV: { id: Tab; name: string; subtitle: string }[] = [
@@ -20,6 +21,7 @@ const NAV: { id: Tab; name: string; subtitle: string }[] = [
   { id: 'ranking', name: 'Rank for a mission', subtitle: 'Which studies are relevant?' },
   { id: 'scenario', name: 'Explore fire scenarios', subtitle: 'What is measured or predicted?' },
   { id: 'data', name: 'Analyze my file', subtitle: 'Upload and plot your data' },
+  { id: 'systems', name: 'Safety systems', subtitle: 'What informs next-gen equipment?' },
 ]
 const LEGACY: Record<string, Tab> = {
   explore: 'evidence', envelope: 'scenario', sandbox: 'scenario',
@@ -67,7 +69,7 @@ export default function DashboardPage() {
         <button type="button" onClick={() => navigate('methods')} className="rounded-lg border border-line bg-panel px-4 py-2 text-sm font-medium text-slate-100 hover:border-accent focus-visible:outline-accent">Methods &amp; sources</button>
       </header>
 
-      <nav aria-label="Dashboard sections" className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <nav aria-label="Dashboard sections" className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {NAV.map((item, index) => {
           const active = tab === item.id
           return <button type="button" key={item.id} onClick={() => navigate(item.id)} aria-current={active ? 'page' : undefined}
@@ -89,6 +91,7 @@ export default function DashboardPage() {
         {tab === 'ranking' && <MissionRanking />}
         {tab === 'scenario' && <ScenarioLab />}
         {tab === 'data' && <ExperimentalDataLab />}
+        {tab === 'systems' && <SafetySystems />}
         {tab === 'methods' && <MethodsData />}
       </section>
       <footer className="mt-12 border-t border-line/70 pt-6 text-xs leading-relaxed text-slate-400">
