@@ -89,6 +89,7 @@ const ICONS = {
 
 const VERIFICATION_LABELS: Record<string, string> = {
   source_presence_checked: 'From sources',
+  calculated: 'Calculated',
   insufficient_evidence: 'General answer',
   unsupported: 'Worth a check',
   not_verified: 'Worth a check',

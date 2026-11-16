@@ -36,6 +36,36 @@ def _parse_json(content: Any) -> Any:
     return content
 
 
+_NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?")
+
+
+def _unsupported_numbers(answer: str, *sources: str) -> list[str]:
+    """Numbers in the answer that no tool output (or the question) supports.
+
+    A number is supported when a source number rounds to it at the answer's precision ('0.20' and '0.2',
+    '3.087' from 3.0861), when it is that number as a percentage ('91.67' from 0.9167, '30' from 0.30), or
+    when it is one sum, difference or product of two source numbers ('27' = 123 - 96, '65' = 70 x 0.9286).
+    """
+    known = sorted({float(n) for text in sources for n in _NUMBER.findall(text)})[:400]
+    derived: set[float] | None = None
+
+    def close(value: float, candidates: Any, tolerance: float) -> bool:
+        return any(abs(k - value) <= tolerance or abs(k * 100 - value) <= tolerance for k in candidates)
+
+    def supported(token: str) -> bool:
+        nonlocal derived
+        value = float(token)
+        decimals = len(token.split(".")[1]) if "." in token else 0
+        tolerance = 0.5 * 10 ** -decimals + 1e-9
+        if close(value, known, tolerance):
+            return True
+        if derived is None:  # one arithmetic step, computed only when needed
+            derived = {op for i, x in enumerate(known) for y in known[i:] for op in (x + y, abs(x - y), x * y)}
+        return close(value, derived, tolerance)
+
+    return [n for n in _NUMBER.findall(answer) if not supported(n)]
+
+
 def _cite_urls(answer: str, evidence: list[EvidenceRecord]) -> str:
     """Replace each cited source file name with the `url:` written in that file, if it has one.
 
@@ -51,11 +81,14 @@ class AgentOrchestrator:
     """Single research agent with deterministic routing and typed tool outputs."""
 
     def __init__(self, config: LLMConfig | None = None, retriever: ScientificRetriever | None = None,
-                 services: dict[str, Any] | None = None, model: Any = None, checkpointer: Any = None):
+                 services: dict[str, Any] | None = None, model: Any = None, checkpointer: Any = None,
+                 extra_tools: list[Any] | None = None):
         self.config = config or LLMConfig.from_env()
         self.provider = LLMProvider(self.config)
         self.retriever = retriever
         self.services = services or {}
+        # Additional ready-made LangChain tools (e.g. the combustion toolkit), selected by name like the rest.
+        self.extra_tools = list(extra_tools or [])
         self.model_override = model
         if checkpointer is None:
             try:
@@ -76,7 +109,8 @@ class AgentOrchestrator:
             model = self.provider.as_langchain_model()
         else:
             model = self.model_override
-        tools = [t for t in build_tool_registry(self.retriever, self.services) if t.name in selected_names]
+        tools = [t for t in [*build_tool_registry(self.retriever, self.services), *self.extra_tools]
+                 if t.name in selected_names]
         system = "\n\n".join((SYSTEM_PROMPT, RETRIEVAL_GUIDANCE, VERIFICATION_GUIDANCE))
         return create_agent(model=model, tools=tools, system_prompt=system)
 
@@ -176,7 +210,18 @@ class AgentOrchestrator:
                                             input=call.get("args", {})))
         errors = [e.error or str(e.output.get("error")) for e in events if e.status == "error"]
         has_source = any(not item.is_mock for item in evidence)
-        if not evidence or not has_source:
+        extra_names = {t.name for t in self.extra_tools}
+        calculated = [e for e in events if e.tool in extra_names and e.status == "completed"
+                      and e.output.get("status") == "success"]
+        if (not evidence or not has_source) and calculated:
+            tool_text = json.dumps([e.output for e in events], ensure_ascii=False)
+            missing = _unsupported_numbers(answer, tool_text, req.question)
+            verification = VerificationResult(
+                passed=not missing, status="calculated" if not missing else "unsupported", checked_claims=1,
+                unsupported_claims=[f"numbers not found in the calculation: {', '.join(sorted(set(missing)))}"] if missing else [],
+                notes=["Calculated with the Microgravity Combustion Toolkit."],
+            )
+        elif not evidence or not has_source:
             verification = VerificationResult(
                 passed=False, status="insufficient_evidence", checked_claims=0,
                 notes=["No matching documents were found, so this answer comes from general knowledge."],
@@ -184,8 +229,7 @@ class AgentOrchestrator:
             # The model's draft is still returned; the verification status marks it as unverified.
         else:
             tool_text = json.dumps([e.output for e in events], ensure_ascii=False)
-            numeric_claims = [n for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", answer)
-                              if n not in tool_text]
+            numeric_claims = _unsupported_numbers(answer, tool_text, req.question)
             # Simple file-level citation: the answer must name at least one retrieved source file.
             source_ids = {item.source_id for item in evidence if not item.is_mock}
             cited = [source_id for source_id in source_ids if source_id in answer]

@@ -7,7 +7,7 @@ locally yet and must be filled from PSI, not guessed. `design_conditions` are pl
 ranges, not measured values; measured ranges come only from loaded PSI test files.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 # Sources (the URL written in each corpus file).
 _CHALLENGE = 'NASA Space Apps 2026 challenge: Flame in Freefall'
@@ -51,6 +51,8 @@ class InvestigationInfo:
     varied_vars: tuple[str, ...] = ()
     fixed_vars: tuple[str, ...] = ()
     design_conditions: str | None = None
+    psi_id: str | None = None
+    doi: str | None = None
 
     def to_dict(self) -> dict:
         documented = bool(self.objective and any(s.startswith('http') for s in self.source_refs))
@@ -288,3 +290,15 @@ REGISTRY = {item.investigation_id: item for item in [
                  'estimate a material\'s microgravity flammability limit.',
        notes='JAXA-led; aims to propose a new spacecraft material screening test.'),
 ]}
+
+# NASA PSI dataset IDs (psi.nasa.gov search, Nov 2026) and the DOIs copied from each PSI landing page.
+# Investigations absent here are not in PSI (Saffire IV-VI, BASS-M, SoFIE, FLARE, FM2, LUCI).
+PSI_IDS = {
+    'FLEX': 'PSI-69', 'FLEX-2': 'PSI-68', 'CFI': 'PSI-39', 'BASS': 'PSI-26', 'BASS-II': 'PSI-25',
+    'Saffire-I': 'PSI-98', 'Saffire-II': 'PSI-99', 'Saffire-III': 'PSI-100', 'SAME': 'PSI-102', 'SAME-R': 'PSI-101',
+    'DAFT': 'PSI-47', 'DAFT-2': 'PSI-47', 'SPICE': 'PSI-107', 'SLICE': 'PSI-106', 'ACME-BRE': 'PSI-20',
+    'ACME-CFI-G': 'PSI-159', 'ACME-E-FIELD': 'PSI-22', 'ACME-CLD': 'PSI-21', 'ACME-s-Flame': 'PSI-23',
+    'ACME-Flame-Design': 'PSI-10',
+}
+DOIS = {'FLEX': '10.60555/mbq8-0451', 'FLEX-2': '10.60555/byp8-h018', 'CFI': '10.60555/m6pj-a914'}
+REGISTRY = {key: replace(info, psi_id=PSI_IDS.get(key), doi=DOIS.get(key)) for key, info in REGISTRY.items()}

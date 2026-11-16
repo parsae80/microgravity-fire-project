@@ -11,6 +11,11 @@ from pydantic import BaseModel, Field
 from ai_engine.rag.interface import MockScientificRetriever, ScientificRetriever
 from ai_engine.schemas.evidence import EvidenceRecord, VerificationResult
 
+FILTER_HELP = ("metadata_filters keys: investigation_id, fuel_name, oxygen_location, min_/max_ + a numeric column "
+               "(x_o2, x_co2, x_he, pressure_kpa, flow_cm_s, d0_mm, k_mm2_s, spread_rate_mm_s), outcome_burned (0/1), "
+               "outcome_extinguished (0/1). Example: {\"investigation_id\": \"FLEX\", \"min_x_co2\": 0.01}. "
+               "Gas amounts are mole fractions (30% = 0.30); pressure is kPa.")
+
 TOOL_TIMEOUT_SECONDS = 15
 
 
@@ -128,10 +133,10 @@ def build_tool_registry(retriever: ScientificRetriever | None = None, services: 
 
     specs = [
         (search_documents, "search_documents", "Search the research documents; returns the top-k passages with their source file (source_id) and section.", DocumentSearchArgs),
-        (search_investigations, "search_investigations", "Search investigation records. An unavailable result must not be treated as a NASA finding.", SearchArgs),
-        (query_experimental_data, "query_experimental_data", "Query measured experimental data; never infer missing measurement values.", FilteredSearchArgs),
-        (compare_experiments, "compare_experiments", "Compare two experiment identifiers using the configured deterministic comparison service.", ComparisonArgs),
-        (run_scientific_analysis, "run_scientific_analysis", "Run deterministic scientific analysis on supplied evidence; do not calculate through language generation.", AnalysisArgs),
+        (search_investigations, "search_investigations", "Find NASA investigations (catalog entry plus the number of loaded PSI tests, measured ranges and outcome counts) matching a topic or name. An unavailable result must not be treated as a NASA finding.", SearchArgs),
+        (query_experimental_data, "query_experimental_data", "Filter the loaded NASA PSI test data (FLEX, ACME CFI-G, BASS-II, Saffire I-III, SAME-R) and get the matching test count, measured ranges, outcome counts, burning/spread rates and example tests. Never infer missing measurement values. " + FILTER_HELP, FilteredSearchArgs),
+        (compare_experiments, "compare_experiments", "Compare two investigations side by side: hardware, fuels, samples, variables, loaded test counts, measured ranges and where their ranges overlap.", ComparisonArgs),
+        (run_scientific_analysis, "run_scientific_analysis", "For investigations named in the question, compute how outcomes (extinguished or burned) vary with oxygen fraction, pressure, suppressant (CO2/He) and fuel, plus burning rate K by fuel. Use this for 'how does X affect Y' questions instead of reasoning from totals.", AnalysisArgs),
         (verify_evidence, "verify_evidence", "Check whether a claim has supplied source identifiers and whether its numeric tokens appear in the evidence. This is not scientific validation.", VerificationArgs),
     ]
     return [StructuredTool.from_function(coroutine=fn, name=name, description=description, args_schema=schema,
