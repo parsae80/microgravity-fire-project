@@ -1,6 +1,7 @@
 import type {
   AgentRequest,
   AgentResponse,
+  AgentStreamEvent,
   CompareResponse,
   EnvelopeResponse,
   Habitat,
@@ -68,6 +69,40 @@ export const api = {
 
   agent: (body: AgentRequest) =>
     request<AgentResponse>('/api/agent', { method: 'POST', body: JSON.stringify(body) }),
+
+  /** Streams POST /api/agent/stream; calls `onEvent` for each event and resolves when the stream ends. */
+  agentStream: async (body: AgentRequest, onEvent: (event: AgentStreamEvent) => void, signal?: AbortSignal) => {
+    const res = await fetch(`${BASE}/api/agent/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
+      signal,
+    })
+    if (!res.ok || !res.body) await parseError(res)
+    const reader = res.body!.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    const consume = (frame: string) => {
+      for (const line of frame.split(/\r?\n/)) {
+        if (!line.startsWith('data:')) continue
+        try {
+          onEvent(JSON.parse(line.slice(5).trim()) as AgentStreamEvent)
+        } catch {
+          /* ignore malformed frames */
+        }
+      }
+    }
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const frames = buffer.split(/\r?\n\r?\n/)
+      buffer = frames.pop() ?? ''
+      frames.forEach(consume)
+    }
+    buffer += decoder.decode()
+    if (buffer.trim()) consume(buffer)
+  },
 
   telemetry: async (file: File, meta: { investigation_id: string; test_id: string; source_ref: string }) => {
     const form = new FormData()

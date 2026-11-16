@@ -10,6 +10,7 @@ export interface ChatMessage {
   id: string
   role: 'user' | 'assistant' | 'error'
   content: string
+  createdAt?: string
   response?: AgentResponse
   includedInputs?: boolean
 }
@@ -59,16 +60,13 @@ interface AppState {
   gravityView: GravityView
   setGravityView: (view: GravityView) => void
 
-  // Floating chat
+  // Chat side panel (conversations are kept by the panel in localStorage)
   chatOpen: boolean
   setChatOpen: (open: boolean) => void
   /** Opens the chat; if a message is given it is sent automatically with the current sandbox conditions. */
   openChat: (message?: string) => void
   pendingChat: string | null
   setPendingChat: (message: string | null) => void
-  chatMessages: ChatMessage[]
-  addChatMessage: (message: ChatMessage) => void
-  clearChat: () => void
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -108,7 +106,4 @@ export const useAppStore = create<AppState>((set) => ({
   openChat: (message) => set({ chatOpen: true, pendingChat: message ?? null }),
   pendingChat: null,
   setPendingChat: (pendingChat) => set({ pendingChat }),
-  chatMessages: [],
-  addChatMessage: (message) => set((s) => ({ chatMessages: [...s.chatMessages, message] })),
-  clearChat: () => set({ chatMessages: [] }),
 }))

@@ -231,6 +231,15 @@ export interface AgentResponse {
   metadata: Record<string, unknown>
 }
 
+/** Events sent by POST /api/agent/stream (server-sent events, one JSON object per `data:` line). */
+export type AgentStreamEvent =
+  | { event: 'route'; conversation_id: string; intent: string; selected_tools: string[] }
+  | { event: 'tool_start'; tool: string; input: Record<string, unknown> }
+  | { event: 'tool_end'; tool: string; output: unknown }
+  | { event: 'token'; text: string }
+  | { event: 'final'; response: AgentResponse }
+  | { event: 'error'; conversation_id?: string; error: string }
+
 export interface TelemetryResponse {
   investigation_id: string
   test_id: string
