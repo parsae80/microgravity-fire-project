@@ -23,7 +23,8 @@ ROW_COLUMNS = [
     'test_id', 'investigation_id', 'fuel_name', 'oxygen_location', 'x_o2', 'burner_x_o2', 'x_co2', 'x_he',
     'pressure_kpa', 'flow_cm_s', 'flow_direction', 'd0_mm', 'thickness_mm', 'outcome_burned',
     'outcome_extinguished', 'k_mm2_s', 'spread_rate_mm_s', 'd_ext_mm', 'burn_time_s', 'test_end', 'flame_type',
-    'cool_flame', 'sample_shape', 'heating_level', 'flow_condition', 'net_aging_s', 'source_ref',
+    'cool_flame', 'sample_shape', 'heating_level', 'flow_condition', 'net_aging_s', 'record_type', 'test_date',
+    'ambient_o2_pct_values', 'fuel_concentrations', 'flames_ignited', 'flow_mode', 'source_ref',
 ]
 MEASURED = ['k_mm2_s', 'd_ext_mm', 'burn_time_s', 'spread_rate_mm_s', 'net_aging_s']
 RANGES = ['x_o2', 'burner_x_o2', 'x_co2', 'x_he', 'pressure_kpa', 'flow_cm_s', 'd0_mm', 'thickness_mm']
@@ -36,7 +37,8 @@ FILTER_HELP = ('metadata_filters keys (all optional): investigation_id, fuel_nam
                'burner_supplied), family, min_/max_ + any numeric column (x_o2, burner_x_o2, x_co2, x_he, '
                'pressure_kpa, flow_cm_s, d0_mm, thickness_mm, k_mm2_s, spread_rate_mm_s), outcome_burned (0/1), '
                'outcome_extinguished (0/1), and exact text on test_end, flame_type, sample_shape, heating_level, '
-               'flow_condition. Example: {"investigation_id": "FLEX", "min_x_co2": 0.01}. '
+               'flow_condition, record_type (default "test"; also "test_day", "condition_summary", "session"). '
+               'Example: {"investigation_id": "FLEX", "min_x_co2": 0.01}. '
                'Gas amounts are mole fractions (30% = 0.30); pressure is kPa.')
 
 
@@ -112,8 +114,16 @@ def _summary(investigation_id: str, part: pd.DataFrame) -> dict[str, Any]:
     info = REGISTRY[investigation_id]
     summary: dict[str, Any] = {
         'source_id': _source_id(info), 'investigation_id': investigation_id, 'title': info.title,
-        'status': info.status, 'psi_id': info.psi_id, 'doi': info.doi, 'n_tests': int(len(part)),
+        'status': info.status, 'psi_id': info.psi_id, 'doi': info.doi,
     }
+    if len(part) and 'record_type' in part:
+        other = part[part['record_type'].ne('test')]
+        if len(other):
+            summary['summary_records'] = other['record_type'].value_counts().to_dict()
+            if 'flames_ignited' in other and other['flames_ignited'].notna().any():
+                summary['flames_ignited_on_test_days'] = int(other['flames_ignited'].sum())
+        part = part[part['record_type'].eq('test')]
+    summary['n_tests'] = int(len(part))
     if len(part):
         summary['measured_ranges'] = _ranges(part)
         summary['fuels'] = part['fuel_name'].dropna().value_counts().head(8).to_dict()
@@ -204,6 +214,8 @@ def query_experimental_data(query: str, filters: dict[str, Any] | None = None, l
             filters['fuel_name'] = fuels[0]
             inferred['fuel_name'] = fuels[0]
     ignored: dict[str, Any] = {}
+    if 'record_type' not in filters:  # tests by default; ask for record_type 'test_day' etc. to see summaries
+        df = df[df['record_type'].eq('test')]
     for key, value in filters.items():
         bound = re.fullmatch(r'(min|max)_(.+)', key)
         column = bound.group(2) if bound else key

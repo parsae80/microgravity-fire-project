@@ -9,7 +9,7 @@ const Plot = dynamic(() => import('../Plot'), { ssr: false, loading: () => <p cl
 
 // Categorical slots 1-3 of the dataviz reference palette, dark steps, validated against the panel (#121826).
 const SERIES: Record<string, string> = { 'No suppressant': '#3987e5', 'CO₂': '#d95926', Helium: '#199e70' }
-const OUTCOME_COLOR: Record<string, string> = { Burned: '#d95926', 'Did not burn': '#3987e5', 'Outcome not in table': '#64748b' }
+const OUTCOME_COLOR: Record<string, string> = { Burned: '#d95926', 'Did not burn': '#3987e5', 'Flames ignited (BRE test day)': '#199e70', 'Outcome not in table': '#64748b' }
 const SURFACE = '#121826'
 const AXIS = { gridcolor: 'rgba(255,255,255,0.08)', zerolinecolor: 'rgba(255,255,255,0.16)', linecolor: 'rgba(255,255,255,0.2)',
   tickfont: { color: '#cbd5e1' } }
@@ -87,8 +87,8 @@ function Suppression({ data }: { data: NonNullable<Evidence['suppression']> }) {
 }
 
 function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
-  const rows = ['BASS-II', 'Saffire-I', 'Saffire-II']
-  const outcomes = ['Burned', 'Did not burn', 'Outcome not in table'].filter((o) => data.solid_tests_by_oxygen.some((p) => p.outcome === o))
+  const rows = ['BASS-II', 'Saffire-I', 'Saffire-II', 'ACME-BRE']
+  const outcomes = ['Burned', 'Did not burn', 'Flames ignited (BRE test day)', 'Outcome not in table'].filter((o) => data.solid_tests_by_oxygen.some((p) => p.outcome === o))
   // Deterministic jitter so dots in a row don't sit on top of each other.
   const jitter = (id: string) => ((Array.from(id).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) / 997) - 0.5) * 0.5
   return <div className="space-y-4">
@@ -117,10 +117,13 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
           ],
           annotations: [
             { x: 21, y: 1, xref: 'x', yref: 'paper', yanchor: 'bottom', text: 'ISS 21%', showarrow: false, font: { color: '#cbd5e1', size: 11 } },
-            { x: 36, y: 0.5, xref: 'x', yref: 'paper', text: 'Moon base ≥30%<br>no solid-material data', showarrow: false, font: { color: '#fcd34d', size: 11 } },
+            { x: 36, y: 0.38, xref: 'x', yref: 'paper', text: 'Moon base ≥30%<br>no solid-material data', showarrow: false, font: { color: '#fcd34d', size: 11 } },
           ] }}
         config={CONFIG} style={{ width: '100%' }} useResizeHandler />
     </div>
+    {data.bre_o2_pct_range && <p className="text-sm text-slate-300">
+      ACME BRE, which uses a gas-fed burner to emulate burning materials, ignited {data.bre_flames_ignited} flames over {data.bre_days} test days at listed ambient O₂ levels of {data.bre_o2_pct_range[0]}–{data.bre_o2_pct_range[1]}%. These are test-day summaries, not individual material tests.
+    </p>}
     {data.gas_flame_o2_pct_range && <p className="text-sm text-slate-300">
       Supporting: ACME CFI-G gas flames reached {data.gas_flame_o2_pct_range.map((v) => Math.round(v)).join('–')}% ambient O₂, but they burned fuel gases, not cabin materials.
     </p>}

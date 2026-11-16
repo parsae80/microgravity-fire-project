@@ -94,7 +94,7 @@ export default function EvidenceExplorer() {
               {entry.status === 'current' ? 'Current NASA project' : 'Future experiment'}
             </span>}
             <span className={`rounded-full px-2 py-1 text-xs font-medium ${entry.n_tests > 0 ? 'bg-emerald-900/50 text-emerald-200' : 'bg-slate-700/50 text-slate-200'}`}>
-              {entry.n_tests > 0 ? `${entry.n_tests} loaded test(s)` : 'Catalog only'}
+              {entry.n_tests > 0 ? `${entry.n_tests} loaded test(s)` : entry.n_summary_records ? `${entry.n_summary_records} ${(entry.summary_record_types ?? [])[0]?.replace('_', '-') ?? 'summary'} records` : 'Catalog only'}
             </span>
           </div>
         </div>

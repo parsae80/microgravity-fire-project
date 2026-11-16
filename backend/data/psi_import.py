@@ -7,7 +7,8 @@ Nothing is guessed: unparseable or impossible values become empty, and a summary
 printed when the converter runs.
 
 Usage:  python -m backend.data.psi_import            (converts every supported investigation)
-        python -m backend.data.psi_import flex cfig bass2 saffire samer
+        python -m backend.data.psi_import flex cfig bass2 saffire samer bre cfi same daft flex2 slice bass spice
+                                            cld efield sflame flamedesign
 """
 from __future__ import annotations
 
@@ -594,12 +595,540 @@ def convert_samer(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
     return df, report
 
 
+# --- Shared helpers for summary tables ---------------------------------------------------------------
+
+_MONTHS = {m: i for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], 1)}
+_GAS = {'ch4': 'methane', 'c2h4': 'ethylene', 'c2h6': 'ethane', 'c3h8': 'propane', 'h2': 'hydrogen',
+        'c12h26': 'n-dodecane'}
+
+
+def _date(year: str, month: str, day: str) -> str | None:
+    month_number = int(month) if str(month).strip().isdigit() else _MONTHS.get(str(month).strip().lower()[:3])
+    try:
+        return f'{int(year):04d}-{month_number:02d}-{int(day):02d}'
+    except (TypeError, ValueError):
+        return None
+
+
+def _yyddd(text: str) -> str | None:
+    """PSI 'test day' YYDDD (two-digit year + day of year, GMT) -> ISO date."""
+    import datetime
+    t = str(text).strip()
+    if not re.fullmatch(r'\d{5}', t):
+        return None
+    return (datetime.date(2000 + int(t[:2]), 1, 1) + datetime.timedelta(days=int(t[2:]) - 1)).isoformat()
+
+
+def _summary_report(investigation_id: str, psi_id: str, path: Path, kind: str) -> Report:
+    report = Report(investigation_id, psi_id, '', path.name)
+    report.notes.append(f"Rows are '{kind}' records, not individual tests: they are kept for the catalog and "
+                        'Freefall AI but are not counted as tests and carry no single-test O2 or pressure values.')
+    return report
+
+
+# --- ACME BRE (PSI-20) -----------------------------------------------------------------------------------
+
+BRE_FILE = 'PSI-20_Experimental table_ACME BRE.csv'
+
+
+def convert_bre(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    path = raw_dir / BRE_FILE
+    report = _summary_report('ACME-BRE', 'PSI-20', path, 'test_day')
+    raw = read_raw(path)
+    report.rows_in = len(raw)
+    report.notes += ["Table note: oxygen (diluted with N2 by volume) varied between tests; the listed values are the "
+                     "approximate concentrations of tests that ignited. Chamber pressures varied but are not listed.",
+                     "'3400%' and '2100%' are spreadsheet formatting errors for 34% and 21%."]
+    rows = []
+    for _, r in raw.iterrows():
+        date = _date(r['Year'], r['Month'], r['Date'])
+        test_id = f'ACME-BRE-day-{date}'
+        values = []
+        for part in str(r['Oxygen Conc (percent)']).split(';'):
+            text = part.strip().rstrip('%')
+            if not text:
+                continue
+            value = float(text)
+            if value > 100 and value % 100 == 0:
+                report.flag(test_id, 'Oxygen Conc (percent)', part.strip(), 'percent formatted twice', f'read as {value / 100:g}%')
+                value /= 100
+            values.append(value)
+        bottle = ' '.join(str(r['Fuel Bottle']).split())
+        gas = re.search(r'(c\d*h\d+)', bottle.lower())
+        conc = re.match(r'\s*(\d+(?:\.\d+)?)\s*%', bottle)
+        rows.append({
+            'test_id': test_id, 'investigation_id': 'ACME-BRE', 'record_type': 'test_day', 'series_id': date[:4] if date else None,
+            'source_ref': f'PSI-20, experimental table, ACME BRE test day {date}',
+            'fuel_name': _GAS.get(gas.group(1)) if gas else None, 'oxygen_location': 'ambient',
+            'test_date': date, 'burner_diameter_mm': number(r['Burner Size (mm)'], report, test_id, 'Burner Size (mm)'),
+            'fuel_bottle_as_reported': bottle, 'fuel_fraction_in_bottle': float(conc.group(1)) / 100 if conc else None,
+            'ambient_o2_pct_values': '; '.join(f'{v:g}' for v in values) or None,
+            'ambient_o2_pct_min': min(values) if values else None, 'ambient_o2_pct_max': max(values) if values else None,
+            'flames_ignited': number(r['Flames Ignited'], report, test_id, 'Flames Ignited'),
+            'notes': ' '.join(str(r['Notes']).split()) or None,
+        })
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+# --- CFI (PSI-39) ---------------------------------------------------------------------------------------
+
+CFI_FILE = 'PSI-39_Experimental table_CFI.csv'
+ATM_KPA = 101.325
+
+
+def _cfi_fuel(text: str) -> tuple[str | None, str | None]:
+    """'[.60]/[.40] C12H26/iso-dodecane' -> ('n-dodecane/iso-dodecane', '60/40'); 'C12H26' -> ('n-dodecane', None)."""
+    t = ' '.join(text.split())
+    mix = re.match(r'\[(\.\d+)\]\s*/\s*\[(\.\d+)\]\s*c12h26\s*/\s*iso-dodecane', t.lower())
+    if mix:
+        return 'n-dodecane/iso-dodecane', f'{round(float(mix.group(1)) * 100)}/{round(float(mix.group(2)) * 100)}'
+    return (_GAS.get(t.lower()), None) if t else (None, None)
+
+
+def convert_cfi(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    path = raw_dir / CFI_FILE
+    report = Report('CFI', 'PSI-39', '10.60555/m6pj-a914', path.name)
+    raw = read_raw(path)
+    raw.columns = [' '.join(str(c).split()) for c in raw.columns]
+    report.rows_in = len(raw)
+    duplicate = raw.apply(lambda r: tuple(v.strip() for v in r), axis=1).duplicated()
+    for number_text in raw.loc[duplicate, 'Flex Number']:
+        report.flag(f'CFI-{number_text}', 'row', number_text, 'row repeated word for word in the export', 'second copy dropped')
+    raw = raw[~duplicate]
+    report.notes += ['Pressure text (e.g. "1.25 atm") converted to kPa. Fuel C12H26 is n-dodecane; mixtures keep '
+                     'their n-dodecane/iso-dodecane ratio.', 'The table lists conditions only (no burn or extinction outcome).']
+    rows = []
+    for _, r in raw.iterrows():
+        test_id = f"CFI-{str(r['Flex Number']).strip()}"
+        pressure = re.match(r'\s*(\d*\.?\d+)\s*atm', str(r['Pressure']))
+        if not pressure:
+            report.flag(test_id, 'Pressure', r['Pressure'], 'unrecognised pressure', 'left empty')
+        fuel, ratio = _cfi_fuel(r['Fuel'])
+        fiber = str(r['Fiber']).strip().lower()
+        rows.append({
+            'test_id': test_id, 'investigation_id': 'CFI', 'record_type': 'test', 'series_id': str(r['Test Date']).strip(),
+            'source_ref': f"PSI-39 (DOI {report.doi}), experimental table, CFI test {str(r['Flex Number']).strip()}",
+            'fuel_name': fuel, 'oxygen_location': 'ambient',
+            'x_o2': number(r['Oxygen'], report, test_id, 'Oxygen'), 'x_n2': number(r['Nitrogen'], report, test_id, 'Nitrogen'),
+            'x_he': number(r['Helium'], report, test_id, 'Helium'),
+            'pressure_kpa': round(float(pressure.group(1)) * ATM_KPA, 3) if pressure else None,
+            'fuel_mixture_ratio': ratio, 'fiber_supported': {'yes': True, 'no': False}.get(fiber),
+            'test_date': str(r['Test Date']).strip() or None, 'cir_test_point': str(r['CIR']).strip() or None,
+        })
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+# --- SAME (PSI-102) -------------------------------------------------------------------------------------
+
+SAME_FILE = 'PSI-102_Experimental table_SAME.csv'
+
+
+def convert_same(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    path = raw_dir / SAME_FILE
+    report = Report('SAME', 'PSI-102', '', path.name)
+    raw = read_raw(path)
+    raw.columns = [' '.join(str(c).split()) for c in raw.columns]
+    report.rows_in = len(raw)
+    report.notes += ["Samples 1-4 (Teflon) are individual tests. Rows 5-8 say each other material was run under 'the same "
+                     "conditions as 1-4'; they are kept as condition_summary records (one per material), not expanded "
+                     'into guessed tests.', 'SAME heated samples to make smoke (no flame): no O2, pressure or burn outcome.']
+    rows = []
+    for _, r in raw.iterrows():
+        sample = str(r['Sample #']).strip()
+        material_text = ' '.join(str(r['Sample Material']).split())
+        summary = 'same conditions' in material_text.lower()
+        material = material_text.split(':')[0].strip()
+        test_id = f'SAME-{sample}'
+        rows.append({
+            'test_id': test_id, 'investigation_id': 'SAME', 'record_type': 'condition_summary' if summary else 'test',
+            'series_id': material, 'source_ref': f'PSI-102, experimental table, SAME sample {sample} ({material})',
+            'fuel_name': material.lower(),
+            'flow_cm_s': None if summary else number(r['Air Flow (cm/s)'], report, test_id, 'Air Flow (cm/s)'),
+            'weight_loss_rate_mg_min': None if summary else number(r['Weight loss rate (mg/min)'], report, test_id, 'Weight loss rate'),
+            'aging_min': None if summary else number(r['Aging Duration (minutes)'], report, test_id, 'Aging Duration'),
+            'conditions_as_reported': 'same conditions as samples 1-4' if summary else None,
+        })
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+# --- DAFT / DAFT-2 (PSI-47) ------------------------------------------------------------------------------
+
+DAFT_FILE = 'PSI-47_Experimental table_DAFT.csv'
+
+
+def convert_daft(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    path = raw_dir / DAFT_FILE
+    report = _summary_report('DAFT', 'PSI-47', path, 'session')
+    raw = read_raw(path)
+    report.rows_in = len(raw)
+    rows = []
+    for _, r in raw.iterrows():
+        session = str(r['Session Name']).strip()
+        day = re.match(r'GMT\s*(\d+)\s*\((\d{4})\)', str(r['Actual Day']).strip())
+        hardware = ' '.join(str(r['Hardware Description']).split())
+        rows.append({
+            'test_id': f'DAFT-{session}', 'investigation_id': 'DAFT', 'record_type': 'session', 'series_id': session,
+            'source_ref': f'PSI-47, experimental table, DAFT session {session}',
+            'fuel_name': 'arizona road dust' if 'arizona road dust' in str(r['Sample Material']).lower() else None,
+            'instrument': 'P-Trak' if 'p-trak' in hardware.lower() else 'DustTrak' if 'dusttrak' in hardware.lower() else None,
+            'gmt_day': int(day.group(1)) if day else None, 'year': int(day.group(2)) if day else None,
+            'hardware_as_reported': hardware, 'sample_as_reported': ' '.join(str(r['Sample Material']).split()),
+            'sampled_location': ' '.join(str(r['Sampled Location']).split()),
+        })
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+# --- FLEX-2 (PSI-68) -------------------------------------------------------------------------------------
+
+FLEX2_FILE = 'PSI-68_Experimental table_Flex2.csv'
+
+
+def _values(text: str) -> list[float]:
+    return [float(v) for v in re.findall(r'\d*\.?\d+', str(text))]
+
+
+def convert_flex2(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    path = raw_dir / FLEX2_FILE
+    report = _summary_report('FLEX-2', 'PSI-68', path, 'condition_summary')
+    report.doi = '10.60555/byp8-h018'
+    raw = read_raw(path)
+    raw.columns = [' '.join(str(c).split()) for c in raw.columns]
+    report.rows_in = len(raw)
+    report.notes.append('Each row is the planned condition range for one fuel; values are kept as ranges and lists.')
+    rows = []
+    for index, r in raw.iterrows():
+        fuel_text = ' '.join(str(r['Sample (Fuel Type)']).split())
+        name = re.sub(r'\s*\((pure|mixture)\)\s*$', '', fuel_text, flags=re.I)
+        d0, o2, p_atm, flow = (_values(r[c]) for c in ('Initial Droplet Diameter (mm)', 'Oxygen Mole Fraction',
+                                                       'Ambient Pressure (atm)', 'Flow Velocity (cm/s)'))
+        rows.append({
+            'test_id': f'FLEX-2-conditions-{index + 1}', 'investigation_id': 'FLEX-2', 'record_type': 'condition_summary',
+            'series_id': 'mixture' if 'mixture' in fuel_text.lower() else 'pure fuel',
+            'source_ref': f'PSI-68 (DOI {report.doi}), experimental table, conditions for {name}',
+            'fuel_name': name.lower(), 'oxygen_location': 'ambient',
+            'ambient_gases': ' '.join(str(r['Ambient Gas Mixture']).split()),
+            'o2_fraction_values': '; '.join(f'{v:g}' for v in o2), 'pressure_atm_values': '; '.join(f'{v:g}' for v in p_atm),
+            'd0_mm_min': min(d0) if d0 else None, 'd0_mm_max': max(d0) if d0 else None,
+            'flow_cm_s_min': min(flow) if flow else None, 'flow_cm_s_max': max(flow) if flow else None,
+            'ambient_temperature_c': number(r['Ambient Temperature (C)'], report, f'FLEX-2-conditions-{index + 1}', 'temperature'),
+        })
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+# --- SLICE (PSI-106) -------------------------------------------------------------------------------------
+
+SLICE_FILE = 'PSI-106_Experimental table_Slice.csv'
+
+
+def convert_slice(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    path = raw_dir / SLICE_FILE
+    report = _summary_report('SLICE', 'PSI-106', path, 'test_day')
+    raw = read_raw(path)
+    report.rows_in = len(raw)
+    rows = []
+    for _, r in raw.iterrows():
+        date_text = ' '.join(str(r['Test Date']).split())
+        match = re.match(r'(\d{4})-([A-Z]{3})-(\d{2})', date_text)
+        date = _date(match.group(1), match.group(2), match.group(3)) if match else None
+        fuel_text = ' '.join(str(r['Fuel Type']).split())
+        gas = re.search(r'(\d+)%\s*(c\d*h\d+)', fuel_text.lower())
+        test_id = f'SLICE-day-{date}'
+        if 'spice testing' in date_text.lower():
+            report.flag(test_id, 'Test Date', date_text, 'last day also included SPICE tests', 'kept as SLICE day; noted')
+        rows.append({
+            'test_id': test_id, 'investigation_id': 'SLICE', 'record_type': 'test_day', 'series_id': date[:7] if date else None,
+            'source_ref': f'PSI-106, experimental table, SLICE test day {date}',
+            'fuel_name': _GAS.get(gas.group(2)) if gas else None, 'oxygen_location': 'ambient',
+            'fuel_fraction_in_bottle': int(gas.group(1)) / 100 if gas else None,
+            'test_date': date, 'fuel_as_reported': fuel_text,
+            'day_notes': (date_text[len(match.group(0)):].strip() if match and len(date_text) > len(match.group(0))
+                          and date_text[len(match.group(0)):].strip().lower() != 'slice testing with' else None),
+        })
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+# --- BASS (PSI-26) --------------------------------------------------------------------------------------
+
+BASS_FILE = 'PSI-26_Experimental table_BASS.csv'
+
+
+def _bass_sample(text: str) -> dict:
+    t = ' '.join(text.split())
+    low = t.lower()
+    fuel = ('sibal' if 'sibal' in low else 'nomex' if 'nomex' in low else 'ultem' if 'ultem' in low
+            else 'japan wax' if 'japan' in low else 'paraffin wax' if 'paraf' in low or 'parraf' in low
+            else 'wax' if 'wax' in low or 'candle' in low else 'pmma')
+    shape = ('sphere' if 'sphere' in low else 'candle' if 'candle' in low else 'slab' if 'slab' in low
+             else 'sheet' if 'sheet' in low else 'fabric strip' if fuel in ('sibal', 'nomex') else 'flat sample')
+    size = re.search(r'(\d+(?:\.\d+)?)\s*cm', low)
+    out = {'fuel_name': fuel, 'sample_shape': shape, 'material_as_reported': t,
+           'ignition': 'wake' if 'wake' in low else None,
+           'flow_direction': 'opposed' if 'oppos' in low or 'oppsed' in low else None}
+    if size:
+        out['diameter_mm' if shape == 'sphere' else 'width_mm'] = float(size.group(1)) * 10
+    return out
+
+
+def convert_bass(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    path = raw_dir / BASS_FILE
+    report = Report('BASS', 'PSI-26', '', path.name)
+    raw = read_raw(path)
+    raw.columns = [' '.join(str(c).split()) for c in raw.columns]
+    report.rows_in = len(raw)
+    report.notes += ['The BASS table lists the sample burned in each test (material, shape, size, wake ignition, opposed '
+                     'flow); it has no oxygen, airflow or outcome columns.',
+                     "Spheres without a named material are PMMA (BASS fact sheet: solid spheres of PMMA)."]
+    rows, seen = [], set()
+    for _, r in raw.iterrows():
+        run, test = str(r['As Run Test #']).strip(), str(r['Test #']).strip()
+        test_id = f'BASS-{run}-{test}'
+        if test_id in seen:
+            report.flag(test_id, 'test id', test_id, 'repeated run/test number', 'date added to id')
+            test_id = f"{test_id}-{str(r['Date']).strip().replace('/', '-')}"
+        seen.add(test_id)
+        material = ' '.join(str(r['Fuel Sample Material']).split())
+        maintenance = 'clean' in material.lower()
+        if maintenance:
+            report.flag(test_id, 'Fuel Sample Material', material, 'not a burn test', "record_type 'maintenance'")
+        sample = {} if maintenance else _bass_sample(material)
+        rows.append({
+            'test_id': test_id, 'investigation_id': 'BASS', 'record_type': 'maintenance' if maintenance else 'test',
+            'series_id': str(r['Date']).strip(), 'source_ref': f'PSI-26, experimental table, BASS as-run test {run} (test {test})',
+            'fuel_name': sample.get('fuel_name'), 'flow_direction': sample.get('flow_direction'),
+            'test_date': str(r['Date']).strip() or None, 'sample_number': str(r['Sample #']).strip() or None,
+            'sample_shape': sample.get('sample_shape'), 'diameter_mm': sample.get('diameter_mm'),
+            'width_mm': sample.get('width_mm'), 'ignition': sample.get('ignition'),
+            'material_as_reported': material or None,
+        })
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+# --- SPICE (PSI-107) ------------------------------------------------------------------------------------
+
+SPICE_FILE = 'PSI-107_Experimental table_Spice.csv'
+
+
+def convert_spice(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    path = raw_dir / SPICE_FILE
+    report = Report('SPICE', 'PSI-107', '', path.name)
+    raw = read_raw(path)
+    raw.columns = [' '.join(str(c).split()) for c in raw.columns]
+    report.rows_in = len(raw)
+    duplicate = raw.apply(lambda r: tuple(v.strip() for v in r), axis=1).duplicated()
+    if duplicate.any():
+        report.notes.append(f'{int(duplicate.sum())} rows repeated word for word in the export were dropped.')
+    raw = raw[~duplicate]
+    report.notes += ['Each row is one flame setting (fuel flow and coflow air speed) during an ignition; several settings '
+                     'can share one ignition. flow_cm_s is the coflow air speed.',
+                     "Fuel such as '75 % Propylene' is 75% propylene; the diluent is not stated in the table. The "
+                     'fraction is kept in fuel_fraction.', 'No outcome column: smoke points are not in this table.']
+    rows, counter = [], {}
+    for _, r in raw.iterrows():
+        day, ignition = str(r['GMT date']).strip(), str(r['GMT ignition']).strip()
+        key = (day, ignition)
+        counter[key] = counter.get(key, 0) + 1
+        test_id = f"SPICE-{day}-{ignition.replace(':', '')}-{counter[key]}"
+        fuel_text = ' '.join(str(r['Fuel']).split())
+        fraction = re.match(r'(\d+)\s*%\s*(.+)', fuel_text)
+        air = number(r['Air Rate (cm/s)'], report, test_id, 'Air Rate (cm/s)')
+        if air is not None and air < 0:
+            report.flag(test_id, 'Air Rate (cm/s)', r['Air Rate (cm/s)'], 'negative air speed', 'left empty')
+            air = None
+        rows.append({
+            'test_id': test_id, 'investigation_id': 'SPICE', 'record_type': 'test', 'series_id': f'GMT day {day}',
+            'source_ref': f'PSI-107, experimental table, SPICE GMT day {day}, ignition {ignition}',
+            'fuel_name': (fraction.group(2) if fraction else fuel_text).lower(), 'oxygen_location': 'ambient',
+            'flow_cm_s': air,
+            'fuel_fraction': int(fraction.group(1)) / 100 if fraction else 1.0,
+            'gmt_day': int(day) if day.isdigit() else None, 'ignition_gmt': ignition or None,
+            'flame_off_gmt': str(r['GMT Flame Off']).strip() or None,
+            'nozzle_diameter_mm': number(r['Nozzle (mm)'], report, test_id, 'Nozzle (mm)'),
+            'fuel_flow_sccm': number(r['Fuel Rate (sccm)'], report, test_id, 'Fuel Rate (sccm)'),
+            'fuel_flow_mg_s': number(r['Fuel Rate (mg/s)'], report, test_id, 'Fuel Rate (mg/s)'),
+            'hydrocarbon_flow_mg_s': number(r['HC Fuel Rate (mg/s)'], report, test_id, 'HC Fuel Rate (mg/s)'),
+        })
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+# --- ACME CLD Flame, E-FIELD Flames, s-Flame (PSI-21, -22, -23): test-day summaries ---------------------
+
+CLD_FILE = 'PSI-21_Experimental table_CLD Flame.csv'
+EFIELD_FILE = 'PSI-22_Experimental table_ACME E-FIELD Flames.csv'
+SFLAME_FILE = 'PSI-23_Experimental table_ACME s-Flame.csv'
+
+
+def _fix_autofill(text: str, expected: str, report: Report, test_id: str, column: str) -> str:
+    """Spreadsheet drag-fill turned 'CH4' into CH5, CH6... and 'N2' into N3, N4...; restore the stated gas."""
+    pattern = {'CH4': r'\bCH(\d+)\b', 'C2H4': r'\bC2H(\d+)\b', 'N2': r'\bN(\d+)\b'}[expected]
+    fixed = re.sub(pattern, expected, text)
+    if fixed != text:
+        report.flag(test_id, column, text, 'spreadsheet autofill changed the formula', f'read as {fixed}')
+    return fixed
+
+
+def _acme_days(path: Path, investigation_id: str, psi_id: str, columns: dict[str, str]) -> tuple[pd.DataFrame, Report]:
+    report = _summary_report(investigation_id, psi_id, path, 'test_day')
+    raw = read_raw(path)
+    raw.columns = [' '.join(str(c).split()).rstrip('*') for c in raw.columns]
+    report.rows_in = len(raw)
+    notes = [' '.join(str(n).split()) for n in raw.get('Notes', []) if str(n).strip()]
+    report.notes += [f'Table note: {n}' for n in notes]
+    rows: list[dict] = []
+    seen = set()
+    for _, r in raw.iterrows():
+        day = str(r[columns['day']]).strip()
+        if not day:  # continuation line: more fuel concentrations used on the day above
+            extra = str(r.get(columns.get('extra_conc', ''), '')).strip()
+            if rows and extra:
+                rows[-1]['fuel_concentrations'] = '; '.join(filter(None, [rows[-1].get('fuel_concentrations'), extra]))
+            continue
+        date = _yyddd(day)
+        test_id = f'{investigation_id}-day-{date or day}'
+        signature = tuple(str(v).strip() for k, v in r.items() if k != 'Notes')
+        if signature in seen:
+            report.flag(test_id, 'row', day, 'test day repeated in the table', 'second copy dropped')
+            rows.append({'_skip_continuations': True})
+            continue
+        seen.add(signature)
+        test_type = ' '.join(str(r.get('Test Type', '')).split())
+        expected = 'C2H4' if 'ethylene' in test_type.lower() else 'CH4' if 'methane' in test_type.lower() else None
+        bottle = ' '.join(str(r[columns['bottle']]).split())
+        if expected:
+            bottle = _fix_autofill(bottle, expected, report, test_id, columns['bottle'])
+        bottle = _fix_autofill(bottle, 'N2', report, test_id, columns['bottle'])
+        gases = [_GAS.get(g) for g in re.findall(r'(c\d*h\d+|h2)\b', bottle.lower())]
+        row = {
+            'test_id': test_id, 'investigation_id': investigation_id, 'record_type': 'test_day',
+            'series_id': test_type or None, 'source_ref': f'{psi_id}, experimental table, {investigation_id} test day {day}',
+            'fuel_name': '/'.join(g for g in gases if g) or None, 'oxygen_location': 'ambient',
+            'test_date': date, 'test_type': test_type or None, 'fuel_bottle': bottle or None,
+            'fuel_concentrations': ' '.join(str(r.get(columns.get('conc', ''), '')).split()) or None,
+            'flames_ignited': number(r[columns['ignited']], report, test_id, columns['ignited']),
+        }
+        if 'atmosphere' in columns:
+            atmosphere = _fix_autofill(' '.join(str(r[columns['atmosphere']]).split()), 'N2', report, test_id, columns['atmosphere'])
+            o2 = [float(v) for v in re.findall(r'~?(\d+)%\s*(?:and\s*)?', atmosphere.split('O2')[0])]
+            row.update(atmosphere=atmosphere, ambient_o2_pct_values='; '.join(f'{v:g}' for v in o2) or None,
+                       diluent='helium' if 'with he' in atmosphere.lower() else 'nitrogen' if 'with n2' in atmosphere.lower() else None)
+        for key in ('polarity', 'fuel_mfc', 'n2_mfc'):
+            if key in columns:
+                row[key] = ' '.join(str(r[columns[key]]).split()) or None
+        rows.append(row)
+    rows = [row for row in rows if not row.get('_skip_continuations')]
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+def convert_cld(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    return _acme_days(raw_dir / CLD_FILE, 'ACME-CLD', 'PSI-21',
+                      {'day': 'Test Day', 'bottle': 'Fuel Bottle', 'conc': 'Fuel conc. Range', 'ignited': 'Flames ignited',
+                       'fuel_mfc': 'Fuel MFC', 'n2_mfc': 'N2 MFC'})
+
+
+def convert_efield(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    return _acme_days(raw_dir / EFIELD_FILE, 'ACME-E-FIELD', 'PSI-22',
+                      {'day': 'Test Day', 'bottle': 'Fuel Bottle', 'conc': 'Fuel Conc', 'extra_conc': 'Fuel Conc',
+                       'ignited': 'Flames Ignited', 'polarity': 'Mesh Polarity'})
+
+
+def convert_sflame(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
+    return _acme_days(raw_dir / SFLAME_FILE, 'ACME-s-Flame', 'PSI-23',
+                      {'day': 'Test Day', 'bottle': 'Fuel Bottle', 'ignited': 'Flames Ignited', 'atmosphere': 'Atmosphere'})
+
+
+# --- ACME Flame Design (PSI-10) -------------------------------------------------------------------------
+
+FD_NORMAL_FILE = 'PSI-10_Experimental table_Flame Design_Normal Flame.csv'
+FD_INVERSE_FILE = 'PSI-10_Experimental table_Flame Design_Inverse Flame.csv'
+_FD_MARKERS = {'ramp': 'ramped flow', 'ramped': 'ramped flow', 'low o2': 'low O2 (not quantified)'}
+
+
+def _flame_design(path: Path, inverse: bool) -> tuple[pd.DataFrame, Report]:
+    kind = 'Inverse' if inverse else 'Normal'
+    report = Report('ACME-Flame-Design', 'PSI-10', '', path.name)
+    raw = read_raw(path)
+    raw.columns = [' '.join(str(c).split()) for c in raw.columns]
+    report.rows_in = len(raw)
+    report.notes += [
+        'Normal flames: fuel flows from the spherical burner into an O2/N2 chamber, so XO2 is ambient oxygen.' if not inverse else
+        'Inverse flames: an O2/N2 mixture flows from the burner into an ethylene/N2 chamber, so XO2 is burner oxygen.',
+        "Cells marked RAMP/RAMPED (flow ramped during the test) or 'LOW O2' are kept in flow_mode, not as numbers.",
+        'pmean (atm) converted to kPa. No burn or extinction outcome column exists in this table.']
+    rows = []
+    for _, r in raw.iterrows():
+        test = str(r['Test']).strip()
+        test_id = f'ACME-Flame-Design-{kind[0]}-{test}'
+        o2_col = 'XO2' if inverse else 'XO2 (init)'
+        flow_cols = ['XO2', 'mO2 (mg/s)', 'mN2 (mg/s)'] if inverse else ['Xfuel', 'mfuel (mg/s)', 'mN2 (mg/s)']
+        marker = next((_FD_MARKERS[str(r[c]).strip().lower()] for c in flow_cols if str(r[c]).strip().lower() in _FD_MARKERS), None)
+
+        def value(column: str) -> float | None:
+            return None if str(r[column]).strip().lower() in _FD_MARKERS else number(r[column], report, test_id, column)
+
+        o2 = value(o2_col)
+        pressure = value('pmean (atm)')
+        row = {
+            'test_id': test_id, 'investigation_id': 'ACME-Flame-Design', 'record_type': 'test',
+            'series_id': f'{kind} flames, day {str(r["Day"]).strip()}',
+            'source_ref': f'PSI-10, experimental table ({kind} Flame), test {test}',
+            'fuel_name': 'ethylene' if inverse else _GAS.get(str(r['Fuel']).strip().lower(), str(r['Fuel']).strip().lower()),
+            'oxygen_location': 'burner_supplied' if inverse else 'ambient',
+            'x_o2': None if inverse else o2, 'burner_x_o2': o2 if inverse else None,
+            'pressure_kpa': round(pressure * ATM_KPA, 3) if pressure is not None else None,
+            'flame_type': kind.lower(), 'flow_mode': marker or 'steady',
+            'adiabatic_flame_temp_k': value('Tad (K)'), 'stoichiometric_mixture_fraction': value('mean Zst'),
+        }
+        if inverse:
+            row.update(o2_flow_mg_s=value('mO2 (mg/s)'), n2_flow_mg_s=value('mN2 (mg/s)'),
+                       ambient_ethylene_fraction=value('XC2H4 initial'))
+        else:
+            row.update(fuel_fraction=value('Xfuel'), fuel_flow_mg_s=value('mfuel (mg/s)'), n2_flow_mg_s=value('mN2 (mg/s)'),
+                       ambient_o2_final=value('XO2 (final)'))
+        rows.append(row)
+    df = pd.DataFrame(rows)
+    report.rows_out = len(df)
+    return df, report
+
+
+def convert_flame_design(raw_dir: Path = RAW_DIR) -> list[tuple[pd.DataFrame, Report]]:
+    return [_flame_design(raw_dir / FD_NORMAL_FILE, inverse=False), _flame_design(raw_dir / FD_INVERSE_FILE, inverse=True)]
+
+
 CONVERTERS = {
     'flex': lambda raw_dir: [convert_flex(raw_dir)],
     'cfig': convert_cfig,
     'bass2': lambda raw_dir: [convert_bass2(raw_dir)],
     'saffire': convert_saffire,
     'samer': lambda raw_dir: [convert_samer(raw_dir)],
+    'bre': lambda raw_dir: [convert_bre(raw_dir)],
+    'cfi': lambda raw_dir: [convert_cfi(raw_dir)],
+    'same': lambda raw_dir: [convert_same(raw_dir)],
+    'daft': lambda raw_dir: [convert_daft(raw_dir)],
+    'flex2': lambda raw_dir: [convert_flex2(raw_dir)],
+    'slice': lambda raw_dir: [convert_slice(raw_dir)],
+    'bass': lambda raw_dir: [convert_bass(raw_dir)],
+    'spice': lambda raw_dir: [convert_spice(raw_dir)],
+    'cld': lambda raw_dir: [convert_cld(raw_dir)],
+    'efield': lambda raw_dir: [convert_efield(raw_dir)],
+    'sflame': lambda raw_dir: [convert_sflame(raw_dir)],
+    'flamedesign': convert_flame_design,
 }
 
 
@@ -623,7 +1152,7 @@ def main(argv: list[str]) -> int:
             problems: dict[str, int] = {}
             for issue in report.issues:
                 problems[issue['problem']] = problems.get(issue['problem'], 0) + 1
-            print(f'{report.source_file}: {report.rows_in} rows in -> {report.rows_out} tests out')
+            print(f'{report.source_file}: {report.rows_in} rows in -> {report.rows_out} rows out')
             for problem, count in sorted(problems.items(), key=lambda kv: -kv[1]):
                 print(f'  {count:4d} x {problem}')
     return 0

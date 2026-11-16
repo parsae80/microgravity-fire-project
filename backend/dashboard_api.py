@@ -43,7 +43,11 @@ def investigations(habitat: str | None = None) -> list[dict]:
     result=[]
     for inv in REGISTRY.values():
         part=coll.tests[coll.tests['investigation_id'].eq(inv.investigation_id)] if not coll.tests.empty else coll.tests
-        result.append({**inv.to_dict(),'n_tests':int(len(part)), 'data_status':'loaded' if len(part) else 'no_data'})
+        n_tests=int(part['record_type'].eq('test').sum()) if len(part) else 0
+        # Summary rows (test days, sessions, condition ranges) are records, not tests.
+        result.append({**inv.to_dict(),'n_tests':n_tests,'n_summary_records':int(len(part))-n_tests,
+                       'summary_record_types':sorted(set(part['record_type'])-{'test'}) if len(part) else [],
+                       'data_status':'loaded' if len(part) else 'no_data'})
     if habitat is not None and habitat not in HABITATS: raise HTTPException(404,'Unknown habitat')
     return result
 
@@ -52,7 +56,8 @@ def investigation_detail(investigation_id: str) -> dict:
     if investigation_id not in REGISTRY: raise HTTPException(404,'Unknown investigation')
     part=load_tests().tests
     part=part[part['investigation_id'].eq(investigation_id)] if not part.empty else part
-    return {**REGISTRY[investigation_id].to_dict(),'n_tests':int(len(part)),'tests':records(part.head(100))}
+    return {**REGISTRY[investigation_id].to_dict(),'n_tests':int(part['record_type'].eq('test').sum()) if len(part) else 0,
+            'n_records':int(len(part)),'tests':records(part.head(100))}
 
 @router.get('/tests')
 def tests(investigation_id: str | None = None, family: str | None = None,

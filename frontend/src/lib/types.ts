@@ -36,6 +36,9 @@ export interface InvestigationSummary {
   title?: string
   psi_id?: string | null
   doi?: string | null
+  /** Summary rows (test days, sessions, condition ranges) loaded for this investigation; not tests. */
+  n_summary_records?: number
+  summary_record_types?: string[]
   /** archived = flown (data may be in PSI); current/future = no PSI data yet. */
   status?: 'archived' | 'current' | 'future'
   gravity?: string
@@ -283,6 +286,9 @@ export interface SafetyEvidence {
   prevention?: {
     solid_tests_by_oxygen: { investigation_id: string; test_id: string; material: string; o2_pct: number; outcome: string }[]
     max_solid_o2_pct: number | null
+    bre_days: number
+    bre_flames_ignited: number
+    bre_o2_pct_range: [number, number] | null
     gas_flame_o2_pct_range: [number, number] | null
     saffire_tests: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null; burned: boolean | null; spread_rate_mm_s: number | null }[]
     reading: string

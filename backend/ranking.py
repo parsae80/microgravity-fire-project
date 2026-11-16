@@ -33,7 +33,7 @@ def rank(habitat_key: str, weights: dict | None = None, functions: list[str] | N
     df = load_tests().tests
     results=[]
     for info in REGISTRY.values():
-        part = df[df['investigation_id'].eq(info.investigation_id)] if not df.empty else df
+        part = df[df['investigation_id'].eq(info.investigation_id) & df['record_type'].eq('test')] if not df.empty else df
         ambient = part[part['oxygen_location'].eq('ambient')] if not part.empty else part
         xr, pr, fr = (_bounds(ambient,'x_o2'), _bounds(ambient,'pressure_kpa'), _bounds(part,'flow_cm_s'))
         # Atmospheric similarity is only scored from measured ambient test conditions.

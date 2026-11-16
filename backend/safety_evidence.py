@@ -65,6 +65,15 @@ def prevention(df: pd.DataFrame) -> dict[str, Any]:
                    else 'Outcome not in table')
         points.append({'investigation_id': r['investigation_id'], 'test_id': r['test_id'], 'material': r['fuel_name'],
                        'o2_pct': round(float(r['x_o2']) * 100, 2), 'outcome': outcome})
+    # ACME BRE emulates burning materials with a gas-fed burner; its table lists, per test day, the ambient O2
+    # levels at which flames ignited. Each listed level becomes one point (a test day, not a single test).
+    bre = df[df['investigation_id'].eq('ACME-BRE') & df['record_type'].eq('test_day')]
+    for _, r in bre.iterrows():
+        for value in str(r.get('ambient_o2_pct_values') or '').split(';'):
+            if value.strip():
+                points.append({'investigation_id': 'ACME-BRE', 'test_id': r['test_id'], 'material': f"{r['fuel_name']} (gas burner)",
+                               'o2_pct': float(value), 'outcome': 'Flames ignited (BRE test day)'})
+    bre_o2 = [p['o2_pct'] for p in points if p['investigation_id'] == 'ACME-BRE']
     saffire = solids[solids['investigation_id'].str.startswith('Saffire')]
     table = [{'test_id': r['test_id'], 'material': r['fuel_name'], 'thickness_mm': _num(r['thickness_mm']),
               'flow_cm_s': _num(r['flow_cm_s']), 'flow_direction': r['flow_direction'] if isinstance(r['flow_direction'], str) else None,
@@ -76,16 +85,20 @@ def prevention(df: pd.DataFrame) -> dict[str, Any]:
     return {
         'solid_tests_by_oxygen': points,
         'max_solid_o2_pct': _num(max_solid),
+        'bre_days': int(len(bre)), 'bre_flames_ignited': int(bre['flames_ignited'].sum()) if len(bre) else 0,
+        'bre_o2_pct_range': [min(bre_o2), max(bre_o2)] if bre_o2 else None,
         'gas_flame_o2_pct_range': [_num(gas['x_o2'].min() * 100), _num(gas['x_o2'].max() * 100)] if len(gas) else None,
         'saffire_tests': table,
-        'reading': 'Measured ambient O₂ of every loaded solid-material test (BASS-II, Saffire), against the ISS (21%) '
-                   'and the expected Moon base / rover atmosphere (≥30%).',
+        'reading': 'Measured ambient O₂ of every loaded solid-material test (BASS-II, Saffire) and of the ACME BRE '
+                   'material-emulator test days, against the ISS (21%) and the expected Moon base / rover atmosphere (≥30%).',
         'limits': [f'No loaded solid-material test was run above {max_solid:.1f}% O₂, so these data cannot show how '
                    'cabin materials behave at the ≥30% O₂ expected on the Moon.' if max_solid else 'No solid-material O₂ data.',
                    'BASS-II tables record conditions and gases but not whether each sample kept burning.',
                    'No pressure is recorded for BASS-II or Saffire, so the lower Moon-base pressure cannot be compared.',
-                   'Only ACME CFI-G gas flames reach 40% ambient O₂; they are supporting evidence, not cabin materials.'],
-        'sources': _source('BASS-II', 'Saffire-I', 'Saffire-II', 'Saffire-III', 'ACME-CFI-G'),
+                   'ACME BRE points are test days (O₂ levels at which flames ignited that day), not individual tests, and '
+                   'BRE burns gas to emulate a material; it shows conditions, not how a real cabin material behaves.',
+                   'Only gas flames (ACME BRE, CFI-G, Flame Design) reach 40% ambient O₂.'],
+        'sources': _source('BASS-II', 'Saffire-I', 'Saffire-II', 'Saffire-III', 'ACME-BRE', 'ACME-CFI-G'),
     }
 
 

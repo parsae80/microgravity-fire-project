@@ -11,7 +11,9 @@ import pandas as pd
 from backend.config import DATA_DIR, PSI_TO_KPA, ATM_TO_KPA
 from backend.data.registry import REGISTRY
 
-COLUMNS = ['test_id','investigation_id','series_id','source_ref','family','hardware','platform','fuel_name','fuel_phase','material_class','x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','flow_direction','d0_mm','thickness_mm','density_kg_m3','gravity_g','oxygen_location','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s']
+# record_type: 'test' (one experiment run) or a summary row such as 'test_day', 'condition_summary',
+# 'session' or 'maintenance'. Only 'test' rows count as tests.
+COLUMNS = ['test_id','investigation_id','series_id','record_type','source_ref','family','hardware','platform','fuel_name','fuel_phase','material_class','x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','flow_direction','d0_mm','thickness_mm','density_kg_m3','gravity_g','oxygen_location','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s']
 NUMERIC = ['x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','d0_mm','thickness_mm','density_kg_m3','gravity_g','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s']
 FRACTIONS = ['x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe']
 NONNEGATIVE = ['pressure_kpa','d0_mm','thickness_mm','density_kg_m3','gravity_g','k_mm2_s','spread_rate_mm_s']
@@ -70,6 +72,7 @@ def load_tests(data_dir: str | Path | None = None) -> TestCollection:
                 provenance.append(ProvenanceEntry(str(path),'legacy_column','pressure_k interpreted as pressure_kpa',int(df['pressure_kpa'].notna().sum())))
         for col in COLUMNS:
             if col not in df: df[col] = pd.NA
+        df['record_type'] = df['record_type'].fillna('test')
         for col in NUMERIC:
             original = df[col].copy()
             df[col] = pd.to_numeric(df[col], errors='coerce')

@@ -1,0 +1,19 @@
+test_id,investigation_id,record_type,series_id,source_ref,fuel_name,oxygen_location,test_date,burner_diameter_mm,fuel_bottle_as_reported,fuel_fraction_in_bottle,ambient_o2_pct_values,ambient_o2_pct_min,ambient_o2_pct_max,flames_ignited,notes
+ACME-BRE-day-2019-02-08,ACME-BRE,test_day,2019,"PSI-20, experimental table, ACME BRE test day 2019-02-08",ethylene,ambient,2019-02-08,25.0,100% C2H4,1.0,21; 26.5; 40,21.0,40.0,10.0,Oxygen Conc. (as diluted with nitrogen on a volume basis) was varied between tests where approximate concentrations for tests that ignited are listed. The chamber pressures were also varied but are not identified in this summary table.
+ACME-BRE-day-2019-02-20,ACME-BRE,test_day,2019,"PSI-20, experimental table, ACME BRE test day 2019-02-20",ethylene,ambient,2019-02-20,25.0,100% C2H4,1.0,26.5; 34,26.5,34.0,8.0,Flames Ignited is the number ignited on that day (neglecting the day change on ISS).
+ACME-BRE-day-2019-02-25,ACME-BRE,test_day,2019,"PSI-20, experimental table, ACME BRE test day 2019-02-25",ethylene,ambient,2019-02-25,25.0,50% C2H4,0.5,21; 26.5; 34; 40,21.0,40.0,8.0,
+ACME-BRE-day-2019-03-04,ACME-BRE,test_day,2019,"PSI-20, experimental table, ACME BRE test day 2019-03-04",ethylene,ambient,2019-03-04,25.0,50% C2H4,0.5,26.5; 40,26.5,40.0,6.0,
+ACME-BRE-day-2019-03-07,ACME-BRE,test_day,2019,"PSI-20, experimental table, ACME BRE test day 2019-03-07",ethylene,ambient,2019-03-07,25.0,50% C2H4,0.5,34,34.0,34.0,6.0,
+ACME-BRE-day-2019-03-11,ACME-BRE,test_day,2019,"PSI-20, experimental table, ACME BRE test day 2019-03-11",ethylene,ambient,2019-03-11,25.0,50% C2H4,0.5,26.5; 34,26.5,34.0,7.0,
+ACME-BRE-day-2019-03-28,ACME-BRE,test_day,2019,"PSI-20, experimental table, ACME BRE test day 2019-03-28",ethylene,ambient,2019-03-28,25.0,100%C2H4,1.0,26.5; 34,26.5,34.0,8.0,
+ACME-BRE-day-2019-04-01,ACME-BRE,test_day,2019,"PSI-20, experimental table, ACME BRE test day 2019-04-01",ethylene,ambient,2019-04-01,25.0,100%C2H4,1.0,21,21.0,21.0,0.0,
+ACME-BRE-day-2019-04-04,ACME-BRE,test_day,2019,"PSI-20, experimental table, ACME BRE test day 2019-04-04",ethylene,ambient,2019-04-04,25.0,100%C2H4,1.0,21; 26.5; 34,21.0,34.0,9.0,
+ACME-BRE-day-2020-09-03,ACME-BRE,test_day,2020,"PSI-20, experimental table, ACME BRE test day 2020-09-03",ethylene,ambient,2020-09-03,50.0,100% C2H4,1.0,25; 34; 40,25.0,40.0,13.0,
+ACME-BRE-day-2020-10-17,ACME-BRE,test_day,2020,"PSI-20, experimental table, ACME BRE test day 2020-10-17",ethylene,ambient,2020-10-17,25.0,100% C2H4,1.0,26.5; 34,26.5,34.0,13.0,
+ACME-BRE-day-2020-12-05,ACME-BRE,test_day,2020,"PSI-20, experimental table, ACME BRE test day 2020-12-05",methane,ambient,2020-12-05,25.0,100% CH4,1.0,25; 34; 40,25.0,40.0,21.0,
+ACME-BRE-day-2020-12-04,ACME-BRE,test_day,2020,"PSI-20, experimental table, ACME BRE test day 2020-12-04",methane,ambient,2020-12-04,25.0,100% CH4,1.0,25; 40,25.0,40.0,18.0,
+ACME-BRE-day-2020-12-11,ACME-BRE,test_day,2020,"PSI-20, experimental table, ACME BRE test day 2020-12-11",ethylene,ambient,2020-12-11,25.0,50% C2H4,0.5,25; 40,25.0,40.0,12.0,
+ACME-BRE-day-2020-12-17,ACME-BRE,test_day,2020,"PSI-20, experimental table, ACME BRE test day 2020-12-17",ethylene,ambient,2020-12-17,25.0,100% C2H4,1.0,34; 40,34.0,40.0,10.0,
+ACME-BRE-day-2020-12-23,ACME-BRE,test_day,2020,"PSI-20, experimental table, ACME BRE test day 2020-12-23",ethylene,ambient,2020-12-23,25.0,100% C2H4,1.0,25; 34; 40,25.0,40.0,17.0,
+ACME-BRE-day-2021-01-20,ACME-BRE,test_day,2021,"PSI-20, experimental table, ACME BRE test day 2021-01-20",ethylene,ambient,2021-01-20,25.0,100% C2H4,1.0,21; 26.5; 34,21.0,34.0,15.0,
+ACME-BRE-day-2021-01-28,ACME-BRE,test_day,2021,"PSI-20, experimental table, ACME BRE test day 2021-01-28",ethylene,ambient,2021-01-28,50.0,100% C2H4,1.0,25; 34; 40,25.0,40.0,13.0,
