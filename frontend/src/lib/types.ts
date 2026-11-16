@@ -38,6 +38,17 @@ export interface InvestigationSummary {
   doi?: string | null
   /** Summary rows (test days, sessions, condition ranges) loaded for this investigation; not tests. */
   n_summary_records?: number
+  /** Official PSI page text and publication list (from the downloaded i_Investigation.txt). */
+  psi_page?: {
+    objective: string | null
+    approach: string | null
+    hypothesis: string | null
+    research_impacts: string | null
+    keywords: string[]
+    publications: { title: string; authors: string; doi: string | null; url: string | null }[]
+    start_date: string | null
+    end_date: string | null
+  } | null
   summary_record_types?: string[]
   /** archived = flown (data may be in PSI); current/future = no PSI data yet. */
   status?: 'archived' | 'current' | 'future'
@@ -289,6 +300,9 @@ export interface SafetyEvidence {
     bre_days: number
     bre_flames_ignited: number
     bre_o2_pct_range: [number, number] | null
+    bass2_spread_vs_flow: { test_id: string; thickness_mm: number | null; width_mm: number | null; flow_cm_s: number; spread_rate_mm_s: number; o2_pct: number | null }[]
+    bass2_fabric_outcomes: { test_id: string; o2_pct: number | null; flow_start_cm_s: number | null; flow_end_cm_s: number | null; outcome: string; result_as_reported: string | null }[]
+    bass2_report: string
     gas_flame_o2_pct_range: [number, number] | null
     saffire_tests: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null; burned: boolean | null; spread_rate_mm_s: number | null }[]
     reading: string

@@ -80,6 +80,25 @@ def prevention(df: pd.DataFrame) -> dict[str, Any]:
               'o2_pct': _num(r['x_o2'] * 100) if pd.notna(r['x_o2']) else None,
               'burned': None if pd.isna(r['outcome_burned']) else bool(r['outcome_burned']),
               'spread_rate_mm_s': _num(r['spread_rate_mm_s'])} for _, r in saffire.iterrows()]
+    # BASS-II Summary Report tables (merged into the BASS-II data): spread rate at each airflow step for the
+    # opposed-flow PMMA tests, and the outcome of each concurrent-flow SIBAL fabric test.
+    b2 = df[df['investigation_id'].eq('BASS-II')]
+    spread_points = []
+    for _, r in b2.dropna(subset=['spread_rate_mm_s_values']).iterrows():
+        flows = [float(v) for v in str(r['flow_cm_s_values']).split(';') if v.strip()]
+        spreads = [float(v) for v in str(r['spread_rate_mm_s_values']).split(';') if v.strip()]
+        for flow, spread in zip(flows, spreads):
+            spread_points.append({'test_id': r['test_id'], 'thickness_mm': _num(r['thickness_mm']), 'width_mm': _num(r['width_mm']),
+                                  'flow_cm_s': flow, 'spread_rate_mm_s': spread, 'o2_pct': _num(r['x_o2'] * 100)})
+    fabric = []
+    for _, r in b2[b2['flow_direction'].eq('concurrent')].iterrows():
+        flows = [float(v) for v in str(r.get('flow_cm_s_values') or '').split(';') if v.strip()]
+        result = r.get('result_as_reported') if isinstance(r.get('result_as_reported'), str) else ''
+        label = ('No ignition' if r['outcome_burned'] == 0 else 'Quenched' if result.lower() == 'quenched'
+                 else 'Blow-off' if result.lower() == 'blow-off' else 'No blow-off' if result.lower() == 'no blowoff'
+                 else 'Burned (ending not summarised)')
+        fabric.append({'test_id': r['test_id'], 'o2_pct': _num(r['x_o2'] * 100), 'flow_start_cm_s': flows[0] if flows else None,
+                       'flow_end_cm_s': flows[-1] if flows else None, 'outcome': label, 'result_as_reported': result or None})
     gas = df[df['investigation_id'].eq('ACME-CFI-G') & df['oxygen_location'].eq('ambient')]
     max_solid = float(solids['x_o2'].max()) * 100 if solids['x_o2'].notna().any() else None
     return {
@@ -89,12 +108,17 @@ def prevention(df: pd.DataFrame) -> dict[str, Any]:
         'bre_o2_pct_range': [min(bre_o2), max(bre_o2)] if bre_o2 else None,
         'gas_flame_o2_pct_range': [_num(gas['x_o2'].min() * 100), _num(gas['x_o2'].max() * 100)] if len(gas) else None,
         'saffire_tests': table,
+        'bass2_spread_vs_flow': spread_points,
+        'bass2_fabric_outcomes': fabric,
+        'bass2_report': 'NASA/TM-20210011385 (BASS-II Summary Report), Tables 5.1 and 7.1',
         'reading': 'Measured ambient O₂ of every loaded solid-material test (BASS-II, Saffire) and of the ACME BRE '
                    'material-emulator test days, against the ISS (21%) and the expected Moon base / rover atmosphere (≥30%).',
         'limits': [f'No loaded solid-material test was run above {max_solid:.1f}% O₂, so these data cannot show how '
                    'cabin materials behave at the ≥30% O₂ expected on the Moon.' if max_solid else 'No solid-material O₂ data.',
-                   'BASS-II tables record conditions and gases but not whether each sample kept burning.',
-                   'No pressure is recorded for BASS-II or Saffire, so the lower Moon-base pressure cannot be compared.',
+                   'Spread rates and outcomes exist only for the 47 BASS-II tests in the Summary Report tables (PMMA sheets '
+                   'and SIBAL fabric); the other BASS-II samples (rods, sphere) have conditions only.',
+                   'All BASS-II tests ran at 1 atm (Summary Report) and Saffire records no pressure, so the lower Moon-base '
+                   'pressure (≤10.2 psi) is not covered.',
                    'ACME BRE points are test days (O₂ levels at which flames ignited that day), not individual tests, and '
                    'BRE burns gas to emulate a material; it shows conditions, not how a real cabin material behaves.',
                    'Only gas flames (ACME BRE, CFI-G, Flame Design) reach 40% ambient O₂.'],

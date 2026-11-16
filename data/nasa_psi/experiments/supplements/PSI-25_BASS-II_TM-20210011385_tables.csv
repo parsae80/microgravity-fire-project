@@ -1,0 +1,52 @@
+source,test,table,pdf_page,gmt_day,thickness_mm,width_cm,sides,flow_cm_s_values,spread_rate_mm_s_values,spread_rate_note,burn_time_min,initial_o2_pct,final_o2_pct,result_as_reported
+NASA/TM-20210011385 (BASS-II Summary Report),M1,Table 5.1,65,,1,2.2,1,9,0.071,,6.4,22.2,21.9,
+NASA/TM-20210011385 (BASS-II Summary Report),M2,Table 5.1,65,,3,2.2,1,20; 15,0.052; 0.033,,22.9,22.2,21.2,
+NASA/TM-20210011385 (BASS-II Summary Report),M3,Table 5.1,65,,5,2.2,1,10; 20,0.029; 0.024,,20.1,20.8,19.7,
+NASA/TM-20210011385 (BASS-II Summary Report),M4,Table 5.1,65,,5,2.2,2,5; 3,0.045; 0.033,,19.8,21.8,19.8,
+NASA/TM-20210011385 (BASS-II Summary Report),M5,Table 5.1,65,,3,2.2,2,10,0.071,,27.2,22.2,19,
+NASA/TM-20210011385 (BASS-II Summary Report),M6,Table 5.1,65,,1,2.2,2,10; 8,,not tracked,16.8,21.8,20.7,
+NASA/TM-20210011385 (BASS-II Summary Report),M7,Table 5.1,65,,1,1.2,2,10; 6; 5; 3,0.106; 0.099; 0.083; 0.07,,18.4,18.9,18.4,
+NASA/TM-20210011385 (BASS-II Summary Report),M8,Table 5.1,65,,2,1.2,2,10; 6; 5,0.057; 0.056; 0.04,,25.2,19.1,18.2,
+NASA/TM-20210011385 (BASS-II Summary Report),M9,Table 5.1,65,,3,1.2,2,14,0.025,,16.8,18,17.6,
+NASA/TM-20210011385 (BASS-II Summary Report),M10,Table 5.1,65,,4,1.2,2,15; 10,0.0373; 0.03,,30.5,20.1,18.6,
+NASA/TM-20210011385 (BASS-II Summary Report),M11,Table 5.1,65,,5,1.2,2,21; 15; 13,0.048; 0.028; 0.022,,28.5,20,18.5,
+NASA/TM-20210011385 (BASS-II Summary Report),M12,Table 5.1,65,,2,2.2,2,12; 10,,not tracked,16.2,21.7,20.4,
+NASA/TM-20210011385 (BASS-II Summary Report),M13,Table 5.1,65,,4,2.2,2,6; 5; 4,0.047; 0.035; 0.033,,20.5,20.8,19,
+NASA/TM-20210011385 (BASS-II Summary Report),M14,Table 5.1,65,,2,2.2,1,15; 14; 10,0.0624; 0.055; 0.0353,,15.4,22.2,21.6,
+NASA/TM-20210011385 (BASS-II Summary Report),M15,Table 5.1,65,,4,2.2,1,20,0.045,,22.0,21,20,
+NASA/TM-20210011385 (BASS-II Summary Report),M16,Table 5.1,65,,1,2.2,2,5; 3; 2,0.144; 0.1309; 0.1062,,8.4,19.2,18.7,
+NASA/TM-20210011385 (BASS-II Summary Report),M17,Table 5.1,65,,2,2.2,2,5; 4; 3,0.053; 0.042; 0.026,,30.7,18.8,17.1,
+NASA/TM-20210011385 (BASS-II Summary Report),M18,Table 5.1,65,,3,2.2,2,10; 8,0.026; 0.013,,25.5,17.9,16.8,
+NASA/TM-20210011385 (BASS-II Summary Report),M19,Table 5.1,65,,4,2.2,2,10; 6,0.027; 0.0159,,25.7,19,17.4,
+NASA/TM-20210011385 (BASS-II Summary Report),M20,Table 5.1,65,,5,2.2,2,10,0.012,,16.5,18,17.4,
+NASA/TM-20210011385 (BASS-II Summary Report),T1,Table 7.1,104,45,,2.2,,10,,,,18.5,,
+NASA/TM-20210011385 (BASS-II Summary Report),T2,Table 7.1,104,45,,2.2,,10; 5,,,,18.5,,
+NASA/TM-20210011385 (BASS-II Summary Report),T4,Table 7.1,104,45,,2.2,,10; 2.2,,,,18.7,,Quenched
+NASA/TM-20210011385 (BASS-II Summary Report),T15,Table 7.1,104,45,,2.2,,10; 29,,,,18.7,,No blowoff
+NASA/TM-20210011385 (BASS-II Summary Report),T5,Table 7.1,104,100,,2.2,,10; 2.4,,,,18.8,,
+NASA/TM-20210011385 (BASS-II Summary Report),T6,Table 7.1,104,100,,2.2,,4.5; 2.6,,,,18.8,,
+NASA/TM-20210011385 (BASS-II Summary Report),T13,Table 7.1,104,100,,2.2,,4; 2.2,,,,17.5,,Quenched
+NASA/TM-20210011385 (BASS-II Summary Report),T16,Table 7.1,104,100,,2.2,,4; 3,,,,17.6,,
+NASA/TM-20210011385 (BASS-II Summary Report),T9,Table 7.1,104,175,,2.2,,10,,,,16.4,,No ignition
+NASA/TM-20210011385 (BASS-II Summary Report),T10,Table 7.1,104,175,,2.2,,5,,,,16.4,,No ignition
+NASA/TM-20210011385 (BASS-II Summary Report),T18,Table 7.1,104,175,,2.2,,5; 2.6,,,,17.4,,Quenched
+NASA/TM-20210011385 (BASS-II Summary Report),T11,Table 7.1,104,178,,2.2,,4,,,,17.1,,
+NASA/TM-20210011385 (BASS-II Summary Report),T12,Table 7.1,104,178,,2.2,,5,,,,16.8,,No ignition
+NASA/TM-20210011385 (BASS-II Summary Report),T14,Table 7.1,104,178,,2.2,,4; 2.8,,,,16.9,,Quenched
+NASA/TM-20210011385 (BASS-II Summary Report),T17,Table 7.1,104,178,,2.2,,6; 53,,,,16.9,,No blowoff
+NASA/TM-20210011385 (BASS-II Summary Report),T19,Table 7.1,104,190,,1.2,,11,,,,17.2,,
+NASA/TM-20210011385 (BASS-II Summary Report),T20,Table 7.1,104,190,,1.2,,11; 3,,,,17.2,,Quenched
+NASA/TM-20210011385 (BASS-II Summary Report),T21,Table 7.1,104,190,,1.2,,11; 47,,,,17.2,,Blow-off
+NASA/TM-20210011385 (BASS-II Summary Report),T22,Table 7.1,104,190,,1.2,,10.5; 5,,,,17.1,,Quenched
+NASA/TM-20210011385 (BASS-II Summary Report),T23,Table 7.1,104,190,,2.2,,10,,,,17.2,,"Reused, did not ignite"
+NASA/TM-20210011385 (BASS-II Summary Report),T24,Table 7.1,104,190,,2.2,,10,,,,18.2,,"Reused, one-sided flame"
+NASA/TM-20210011385 (BASS-II Summary Report),T25,Table 7.1,104,216,,2.2,,5; 2.5,,,,20.8,,"Reused, ignited"
+NASA/TM-20210011385 (BASS-II Summary Report),T26,Table 7.1,104,216,,2.2,,5; 2.5,,,,20.8,,"Reused, ignited"
+NASA/TM-20210011385 (BASS-II Summary Report),T27,Table 7.1,104,216,,1.2,,5; 2,,,,20.7,,"Reused, ignited"
+NASA/TM-20210011385 (BASS-II Summary Report),T28a,Table 7.1,104,216,,1.2,,5,,,,20.7,,"Reused, did not ignite"
+NASA/TM-20210011385 (BASS-II Summary Report),T28b,Table 7.1,104,216,,1.2,,5,,,,20.7,,"Reused, did not ignite"
+NASA/TM-20210011385 (BASS-II Summary Report),T29,Table 7.1,104,216,,1.2,,5; 2,,,,20.7,,"Reused, ignited"
+NASA/TM-20210011385 (BASS-II Summary Report),BASS-GMT96-T8,Table 7.1,104,96,,2.2,,5,,,,21,,BASS
+NASA/TM-20210011385 (BASS-II Summary Report),BASS-GMT96-T7,Table 7.1,104,96,,2.2,,10,,,,21,,BASS
+NASA/TM-20210011385 (BASS-II Summary Report),BASS-GMT131-T10,Table 7.1,104,131,,1.2,,11,,,,21,,BASS
+NASA/TM-20210011385 (BASS-II Summary Report),BASS-GMT222-T11,Table 7.1,104,222,,1.2,,19,,,,21,,BASS

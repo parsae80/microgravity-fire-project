@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
 import type { InvestigationSummary, SafetyEvidence as Evidence, SafetyFunction } from '@/lib/types'
-import { ATMOSPHERES, PILLARS, SPINOFFS, measuredFindings, type Finding, type Source } from '@/lib/safetySystems'
+import { ATMOSPHERES, PILLARS, SPINOFFS, keyPublications, measuredFindings, type Finding, type Source } from '@/lib/safetySystems'
 import { useAppStore } from '@/store/useAppStore'
 import { Card, Notice } from '@/components/ui'
 import SafetyEvidence from './SafetyEvidence'
@@ -124,6 +124,16 @@ export default function SafetySystems() {
             </li>)}
           </ul>
         </Card>
+        {keyPublications(pillar.id, entries).length > 0 && <Card>
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Key publications</h3>
+          <p className="mt-1 text-xs text-slate-400">From the NASA PSI pages of these investigations.</p>
+          <ul className="mt-3 space-y-2.5">
+            {keyPublications(pillar.id, entries).map((pub) => <li key={pub.title} className="text-sm leading-snug">
+              <a href={pub.url} target="_blank" rel="noopener noreferrer" className="text-slate-100 underline decoration-slate-500 underline-offset-2 hover:text-orange-200 hover:decoration-orange-300">{pub.title} ↗</a>
+              <span className="mt-0.5 block text-xs text-slate-400">{pub.investigation}{pub.authors ? ` · ${pub.authors.split(',').slice(0, 2).join(',')}${pub.authors.split(',').length > 2 ? ' et al.' : ''}` : ''}</span>
+            </li>)}
+          </ul>
+        </Card>}
         <Card>
           <h3 className="text-xs font-semibold uppercase tracking-widest text-amber-300">Evidence gaps</h3>
           <ul className="mt-3 space-y-3">

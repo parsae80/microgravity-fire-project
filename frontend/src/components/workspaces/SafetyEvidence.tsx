@@ -11,6 +11,13 @@ const Plot = dynamic(() => import('../Plot'), { ssr: false, loading: () => <p cl
 const SERIES: Record<string, string> = { 'No suppressant': '#3987e5', 'CO₂': '#d95926', Helium: '#199e70' }
 const OUTCOME_COLOR: Record<string, string> = { Burned: '#d95926', 'Did not burn': '#3987e5', 'Flames ignited (BRE test day)': '#199e70', 'Outcome not in table': '#64748b' }
 const SURFACE = '#121826'
+// Sequential blue (one hue, light -> dark) for sample thickness; categorical slots 1-4 + neutral for fabric outcomes.
+const THICKNESS = ['#b7d3f6', '#86b6ef', '#5598e7', '#3987e5', '#256abf']
+const FABRIC: Record<string, { color: string; symbol: string }> = {
+  Quenched: { color: '#d95926', symbol: 'circle' }, 'Blow-off': { color: '#c98500', symbol: 'diamond' },
+  'No blow-off': { color: '#3987e5', symbol: 'square' }, 'Burned (ending not summarised)': { color: '#199e70', symbol: 'circle' },
+  'No ignition': { color: '#64748b', symbol: 'x' },
+}
 const AXIS = { gridcolor: 'rgba(255,255,255,0.08)', zerolinecolor: 'rgba(255,255,255,0.16)', linecolor: 'rgba(255,255,255,0.2)',
   tickfont: { color: '#cbd5e1' } }
 const LAYOUT = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e2e8f0', size: 12 },
@@ -127,6 +134,52 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
     {data.gas_flame_o2_pct_range && <p className="text-sm text-slate-300">
       Supporting: ACME CFI-G gas flames reached {data.gas_flame_o2_pct_range.map((v) => Math.round(v)).join('–')}% ambient O₂, but they burned fuel gases, not cabin materials.
     </p>}
+    {data.bass2_spread_vs_flow.length > 0 && <div className="space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">BASS-II · flame spread vs airflow (PMMA sheets, opposed flow)</p>
+      <p className="text-sm text-slate-300">Each point is one airflow step of a test; lines join the steps of the same test. Thinner sheets spread faster.</p>
+      <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+        <Plot
+          data={[1, 2, 3, 4, 5].map((mm, i) => {
+            const tests = [...new Set(data.bass2_spread_vs_flow.filter((p) => p.thickness_mm === mm).map((p) => p.test_id))]
+            const xs: (number | null)[] = [], ys: (number | null)[] = [], text: (string | null)[] = []
+            tests.forEach((id) => {
+              data.bass2_spread_vs_flow.filter((p) => p.test_id === id).sort((a, b) => a.flow_cm_s - b.flow_cm_s)
+                .forEach((p) => { xs.push(p.flow_cm_s); ys.push(p.spread_rate_mm_s); text.push(`${p.test_id.replace('BASS-II-', '')} · ${p.o2_pct?.toFixed(1)}% O₂`) })
+              xs.push(null); ys.push(null); text.push(null)
+            })
+            return { type: 'scatter', mode: 'lines+markers', name: `${mm} mm thick`, x: xs, y: ys, text, connectgaps: false,
+              line: { color: THICKNESS[i], width: 1.5 }, marker: { size: 8, color: THICKNESS[i], line: { color: SURFACE, width: 2 } },
+              hovertemplate: `<b>%{text}</b><br>${mm} mm · %{x} cm/s → %{y:.3f} mm/s<extra></extra>` }
+          })}
+          layout={{ ...LAYOUT, autosize: true, height: 300, margin: { l: 64, r: 16, t: 12, b: 88 },
+            legend: { orientation: 'h', y: -0.32, x: 0, font: { color: '#e2e8f0' } },
+            xaxis: { ...AXIS, title: { text: 'Opposed airflow (cm/s)', font: { color: '#cbd5e1' } } },
+            yaxis: { ...AXIS, title: { text: 'Spread rate (mm/s)', font: { color: '#cbd5e1' } }, rangemode: 'tozero' } }}
+          config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      </div>
+    </div>}
+
+    {data.bass2_fabric_outcomes.length > 0 && <div className="space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">BASS-II · SIBAL fabric outcome vs O₂ and airflow (concurrent flow)</p>
+      <p className="text-sm text-slate-300">Airflow is the last setting of each test (crews slowed or raised it to find quenching and blow-off). All tests were at 16–21% O₂, below Earth air.</p>
+      <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+        <Plot
+          data={Object.entries(FABRIC).filter(([o]) => data.bass2_fabric_outcomes.some((f) => f.outcome === o)).map(([outcome, style]) => {
+            const pts = data.bass2_fabric_outcomes.filter((f) => f.outcome === outcome && f.o2_pct != null && f.flow_end_cm_s != null)
+            return { type: 'scatter', mode: 'markers', name: outcome, x: pts.map((f) => f.o2_pct), y: pts.map((f) => f.flow_end_cm_s),
+              customdata: pts.map((f) => [f.test_id.replace('BASS-II-', ''), f.flow_start_cm_s, f.result_as_reported ?? '—']),
+              marker: { size: 11, color: style.color, symbol: style.symbol, line: { color: SURFACE, width: 2 } },
+              hovertemplate: `<b>%{customdata[0]}</b> · %{x:.1f}% O₂<br>airflow %{customdata[1]} → %{y} cm/s<br>${outcome} (report: %{customdata[2]})<extra></extra>` }
+          })}
+          layout={{ ...LAYOUT, autosize: true, height: 300, margin: { l: 64, r: 16, t: 12, b: 88 },
+            legend: { orientation: 'h', y: -0.32, x: 0, font: { color: '#e2e8f0' } },
+            xaxis: { ...AXIS, title: { text: 'Measured ambient O₂ (%)', font: { color: '#cbd5e1' } }, ticksuffix: '%' },
+            yaxis: { ...AXIS, title: { text: 'Final airflow (cm/s)', font: { color: '#cbd5e1' } }, rangemode: 'tozero' } }}
+          config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      </div>
+      <p className="text-xs text-slate-400">Source: {data.bass2_report}.</p>
+    </div>}
+
     <div className="overflow-x-auto">
       <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-300">Saffire spacecraft-scale tests</p>
       <table className="w-full min-w-[560px] text-left text-sm">

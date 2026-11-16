@@ -1,4 +1,4 @@
-import type { SafetyEvidence, SafetyFunction } from '@/lib/types'
+import type { InvestigationSummary, SafetyEvidence, SafetyFunction } from '@/lib/types'
 
 /**
  * Content for the "Safety Systems" section. Every finding is taken from the NASA fact sheets in
@@ -20,6 +20,7 @@ export const SOURCES = {
   daft: { label: 'DAFT fact sheet', url: `${PDF}dust-and-aerosol-measurement-feasibility-test-daft.pdf` },
   saffire: { label: 'Saffire fact sheet', url: `${PDF}spacecraft-fire-safety-demonstration-saffire.pdf` },
   spice: { label: 'SPICE fact sheet', url: `${PDF}smoke-point-in-co-flow-experiment-spice.pdf` },
+  saffirePsi: { label: 'Saffire-I PSI page', url: 'https://doi.org/10.60555/0t15-1z43' },
   flare: {
     label: 'FLARE page',
     url: 'https://www.nasa.gov/glenn/glenn-expertise-space-exploration/physical-sciences-program/combustion-science/flammability-limits-at-reduced-g-experiment-flare/',
@@ -95,6 +96,11 @@ export const PILLARS: Pillar[] = [
         text: 'BASS-II measured thin and thick fuel spread rates; models predicted higher spread rates than observed, so they need improvement.',
         implication: 'Fire-growth models used to plan detection and suppression need calibrating against flight data.',
         source: SOURCES.bass,
+      },
+      {
+        text: 'Saffire tests the hypothesis that designing spacecraft fire-safety systems from Earth fires and Earth fire standards carries inherent risk, because fire behaves very differently in low gravity, and that risk grows for missions farther from Earth.',
+        source: SOURCES.saffirePsi,
+        implication: 'Equipment for exploration vehicles needs low-gravity fire data, not only ground-test ratings.',
       },
       {
         text: 'Before Saffire-I, the largest fire experiment in space was about the size of an index card. Saffire-I burned a 0.4 m × 1 m fabric sample.',
@@ -299,7 +305,7 @@ export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidenc
   if (pillar === 'prevention' && evidence.prevention) {
     const p = evidence.prevention
     if (p.max_solid_o2_pct != null) out.push({ source: psi('BASS-II + Saffire', 'PSI-25/98/99'),
-      text: `None of the ${p.solid_tests_by_oxygen.length} loaded solid-material tests ran above ${p.max_solid_o2_pct}% O₂.`,
+      text: `None of the ${p.solid_tests_by_oxygen.filter((t) => t.investigation_id !== 'ACME-BRE').length} loaded solid-material tests ran above ${p.max_solid_o2_pct}% O₂.`,
       implication: 'Cabin-material flammability at ≥30% O₂ has to be tested before Moon-base materials are chosen.' })
     const tested = p.saffire_tests.filter((t) => t.burned != null)
     const byMaterial = new Map<string, { yes: number; n: number }>()
@@ -307,6 +313,19 @@ export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidenc
     if (byMaterial.size > 1) out.push({ source: psi('Saffire-I/II', 'PSI-98/99'),
       text: `At ~22% O₂ and 20 cm/s airflow in Saffire, ${[...byMaterial].map(([m, c]) => `${material(m)} burned in ${c.yes} of ${c.n}`).join('; ')}.`,
       implication: 'At spacecraft scale, the material decided whether a fire took hold.' })
+    const b2 = psi('BASS-II', 'PSI-25', 'https://doi.org/10.60555/4qc4-de67')
+    const bySheet = (mm: number) => p.bass2_spread_vs_flow.filter((x) => x.thickness_mm === mm).map((x) => x.spread_rate_mm_s)
+    const thin = bySheet(1), thick = bySheet(5)
+    if (thin.length && thick.length) out.push({ source: b2,
+      text: `In BASS-II opposed airflow, 1 mm PMMA sheets spread at ${Math.min(...thin)}–${Math.max(...thin)} mm/s, while 5 mm sheets spread at ${Math.min(...thick)}–${Math.max(...thick)} mm/s.`,
+      implication: 'Thin sheets and films are the fast-spreading case, so screening should cover the thinnest forms a material takes in the cabin.' })
+    const quenched = p.bass2_fabric_outcomes.filter((f) => f.outcome === 'Quenched' && f.flow_end_cm_s != null && f.o2_pct != null)
+    if (quenched.length) {
+      const flows = quenched.map((f) => f.flow_end_cm_s as number), o2s = quenched.map((f) => f.o2_pct as number)
+      out.push({ source: b2,
+        text: `${quenched.length} BASS-II SIBAL fabric flames went out when the airflow was slowed to ${Math.min(...flows)}–${Math.max(...flows)} cm/s, at ${Math.min(...o2s).toFixed(1)}–${Math.max(...o2s).toFixed(1)}% O₂.`,
+        implication: 'In microgravity a fabric fire depends on airflow to keep burning; slowing the airflow can starve it, and the report uses these tests to map that quenching limit against oxygen level.' })
+    }
     const spread = p.saffire_tests.map((t) => t.spread_rate_mm_s).filter((v): v is number => v != null)
     if (spread.length) out.push({ source: psi('Saffire-II', 'PSI-99'),
       text: `Saffire-II SIBAL flames spread at ${Math.min(...spread)}–${Math.max(...spread)} mm/s with the 20 cm/s airflow.`,
@@ -325,4 +344,45 @@ export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidenc
       implication: 'Smoke changes on its way to a detector (in SAME, particle numbers fell while mass stayed steady), so transport time and placement matter.' })
   }
   return out
+}
+
+/** Publication titles that fit each safety step, matched against PSI publication lists. */
+const PUBLICATION_TOPICS: Record<SafetyFunction, RegExp> = {
+  prevention: /flame spread|flammab|flame growth|quench|blow-?off|fire safety in space|scale/i,
+  detection: /sensor|detect|smoke|particle|aerosol|emission/i,
+  suppression: /extinction|extinguish|suppress|carbon.dioxide|inert|helium/i,
+}
+
+export interface KeyPublication {
+  title: string
+  authors: string
+  url: string
+  investigation: string
+}
+
+/** Up to `limit` linked publications from the PSI pages of investigations, matched to the step's topic. */
+export function keyPublications(pillar: SafetyFunction, entries: InvestigationSummary[], limit = 6): KeyPublication[] {
+  const seen = new Set<string>()
+  const out: KeyPublication[] = []
+  // Direct-evidence investigations first, then supporting ones, then any other PSI page.
+  const tiers = PILLARS.find((p) => p.id === pillar)?.tiers
+  const rank = (id: string) => (tiers?.direct.includes(id) ? 0 : tiers?.supporting.includes(id) ? 1 : 2)
+  const ordered = [...entries].sort((a, b) => rank(a.investigation_id) - rank(b.investigation_id))
+  for (const entry of ordered) {
+    for (const pub of entry.psi_page?.publications ?? []) {
+      // The same paper is listed on several PSI pages with small title differences (e.g. a conference suffix).
+      const key = pub.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60)
+      if (!pub.url || seen.has(key) || !PUBLICATION_TOPICS[pillar].test(pub.title)) continue
+      seen.add(key)
+      out.push({ title: pub.title, authors: pub.authors, url: pub.url, investigation: entry.investigation_id })
+    }
+  }
+  // Prefer a spread across investigations: round-robin by investigation.
+  const groups = new Map<string, KeyPublication[]>()
+  out.forEach((p) => groups.set(p.investigation, [...(groups.get(p.investigation) ?? []), p]))
+  const picked: KeyPublication[] = []
+  while (picked.length < limit && [...groups.values()].some((g) => g.length)) {
+    for (const group of groups.values()) { const next = group.shift(); if (next && picked.length < limit) picked.push(next) }
+  }
+  return picked
 }

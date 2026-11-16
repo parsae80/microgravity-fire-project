@@ -157,6 +157,8 @@ def _discover(corpus_dir: Path) -> list[Path]:
     return sorted(p for p in corpus_dir.rglob('*')
                   if p.is_file() and p.suffix.lower() in SUPPORTED_SUFFIXES
                   and p.name.lower() not in SKIPPED_NAMES
+                  # Raw PSI ISA-Tab metadata is indexed through its generated Markdown page instead.
+                  and not re.fullmatch(r'.*_i_investigation\.txt|s_psi-\d+\.txt', p.name.lower())
                   and not any(part.startswith(('.','_')) for part in p.relative_to(corpus_dir).parts))
 
 

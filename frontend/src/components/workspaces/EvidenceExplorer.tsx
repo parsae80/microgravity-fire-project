@@ -116,6 +116,15 @@ export default function EvidenceExplorer() {
             <dt className="text-slate-300">Sources</dt><dd className="break-words text-slate-100">{entry.source_refs.length ? entry.source_refs.map((ref, i) => <span key={ref}>{i > 0 && ', '}{ref.startsWith('http') ? <a href={ref} target="_blank" rel="noopener noreferrer" className="text-orange-300 underline underline-offset-2">{ref.includes('/wp-content/') ? 'NASA fact sheet (PDF)' : 'NASA page'}</a> : ref}</span>) : 'Not reported'}</dd>
           </dl>
           <p className="mt-3 text-xs leading-relaxed text-slate-300">{entry.notes || 'No additional source note is available.'}</p>
+          {entry.psi_page && <div className="mt-3 space-y-2 border-t border-line/60 pt-3 text-xs leading-relaxed">
+            {entry.psi_page.approach && <p className="text-slate-300"><span className="font-semibold text-slate-100">PSI approach: </span>{entry.psi_page.approach}</p>}
+            {entry.psi_page.publications.length > 0 && <details>
+              <summary className="cursor-pointer font-semibold text-orange-300">Publications ({entry.psi_page.publications.length})</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-4">{entry.psi_page.publications.map((pub) => <li key={pub.title} className="text-slate-200">
+                {pub.url ? <a href={pub.url} target="_blank" rel="noopener noreferrer" className="underline decoration-slate-500 underline-offset-2 hover:text-orange-200">{pub.title}</a> : pub.title}
+              </li>)}</ul>
+            </details>}
+          </div>}
         </details>
       </Card>)}
     </div>

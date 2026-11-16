@@ -251,6 +251,13 @@ def convert_cfig(raw_dir: Path = RAW_DIR) -> list[tuple[pd.DataFrame, Report]]:
 # --- BASS-II (PSI-25) -------------------------------------------------------------------------------
 
 BASS2_FILE = 'PSI-25_Experimental table_BASS-II.csv'
+BASS2_DOI = '10.60555/4qc4-de67'
+# Tables transcribed from the BASS-II Summary Report (NASA/TM-20210011385), with their PDF page numbers.
+BASS2_REPORT_FILE = EXPERIMENTS_DIR / 'supplements' / 'PSI-25_BASS-II_TM-20210011385_tables.csv'
+BASS2_REPORT = 'NASA/TM-20210011385 (BASS-II Summary Report)'
+# Table 7.1 comments -> (outcome_burned, outcome_extinguished). '' = flame burned, ending not summarised.
+BASS2_RESULT = {'': (1, None), 'quenched': (1, 1), 'blow-off': (1, 1), 'no blowoff': (1, 0), 'no ignition': (0, None),
+                'reused, did not ignite': (0, None), 'reused, ignited': (1, None), 'reused, one-sided flame': (1, None)}
 INCH_MM = 25.4
 _FRACTION_INCH = re.compile(r'(\d+)\s*/\s*(\d+)\s*"?')
 _DECIMAL_INCH = re.compile(r'(\d*\.?\d+)\s*"')
@@ -294,7 +301,7 @@ def _bass2_sample(text: str, report: Report, test_id: str) -> dict:
 
 def convert_bass2(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
     path = raw_dir / BASS2_FILE
-    report = Report('BASS-II', 'PSI-25', '', path.name)
+    report = Report('BASS-II', 'PSI-25', BASS2_DOI, path.name)
     raw = read_raw(path)
     raw.columns = [' '.join(str(c).split()) for c in raw.columns]
     report.rows_in = len(raw)
@@ -332,7 +339,7 @@ def convert_bass2(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
             'test_id': test_id,
             'investigation_id': 'BASS-II',
             'series_id': f"{str(r['PI']).strip()} tests",
-            'source_ref': f"PSI-25, experimental table, BASS-II test {str(r['Test #']).strip()}",
+            'source_ref': f"PSI-25 (DOI {BASS2_DOI}), experimental table, BASS-II test {str(r['Test #']).strip()}",
             'fuel_name': sample.pop('fuel_name'),
             'x_o2': round(o2_initial / 100, 4) if o2_initial is not None else None,
             'thickness_mm': sample.pop('thickness_mm', None),
@@ -351,8 +358,67 @@ def convert_bass2(raw_dir: Path = RAW_DIR) -> tuple[pd.DataFrame, Report]:
             'air_display_as_reported': ' '.join(str(r['Air display']).split()) or None,
         })
     df = pd.DataFrame(rows)
+    df = _merge_bass2_report(df, report)
     report.rows_out = len(df)
     return df, report
+
+
+def _merge_bass2_report(df: pd.DataFrame, report: Report) -> pd.DataFrame:
+    """Add pressure, airflow, spread rates and outcomes from the BASS-II Summary Report (NASA/TM-20210011385)."""
+    report.notes += [
+        f'Pressure 101.325 kPa (1 atm) from {BASS2_REPORT}: the glovebox gas calculations use P = 1 atm (p. 19) and tests '
+        'are described at "20.7 percent O2, 1 atm" (p. 30). Stored with pressure_source.',
+        f'Airflow, spread rate, burn time and outcomes for tests M1-M20 (Table 5.1, p. 65, opposed flow) and T1-T29 '
+        f'(Table 7.1, p. 104, concurrent flow) come from {BASS2_REPORT}. When a test stepped through several airflows, '
+        'flow_cm_s and spread_rate_mm_s are the first step; every step is kept in flow_cm_s_values / spread_rate_mm_s_values.',
+        "Table 7.1 outcomes: 'Quenched' and 'Blow-off' = burned and extinguished; 'No blowoff' = burned, not extinguished; "
+        "'No ignition' / 'did not ignite' = not burned; blank or 'Reused, ignited' = burned, ending not summarised.",
+        'The four original-BASS rows at the bottom of Table 7.1 are not merged (their run numbers do not map to BASS ids).',
+    ]
+    df['pressure_kpa'] = ATM_KPA
+    df['pressure_source'] = f'{BASS2_REPORT}, pp. 19 and 30 (MSG at 1 atm)'
+    if not BASS2_REPORT_FILE.is_file():
+        report.notes.append(f'{BASS2_REPORT_FILE.name} not found; report data not merged.')
+        return df
+    extra = pd.read_csv(BASS2_REPORT_FILE, dtype=str, keep_default_na=False)
+    extra = extra[~extra['test'].str.startswith('BASS-GMT')]
+    df = df.set_index('test_id')
+    for _, e in extra.iterrows():
+        test_id = f"BASS-II-{e['test']}"
+        if test_id not in df.index:
+            report.flag(test_id, 'report table', e['test'], 'test not in the PSI table', 'skipped')
+            continue
+        flows = [float(v) for v in e['flow_cm_s_values'].split(';') if v.strip()]
+        spreads = [float(v) for v in e['spread_rate_mm_s_values'].split(';') if v.strip()]
+        df.loc[test_id, 'flow_cm_s'] = flows[0] if flows else None
+        df.loc[test_id, 'flow_cm_s_values'] = e['flow_cm_s_values'] or None
+        df.loc[test_id, 'report_table'] = f"{e['table']}, p. {e['pdf_page']}"
+        df.loc[test_id, 'report_o2_pct'] = float(e['initial_o2_pct']) if e['initial_o2_pct'] else None
+        if e['table'] == 'Table 5.1':
+            df.loc[test_id, 'flow_direction'] = 'opposed'
+            df.loc[test_id, 'spread_rate_mm_s'] = spreads[0] if spreads else None
+            df.loc[test_id, 'spread_rate_mm_s_values'] = e['spread_rate_mm_s_values'] or None
+            df.loc[test_id, 'burn_time_s'] = round(float(e['burn_time_min']) * 60, 1) if e['burn_time_min'] else None
+            df.loc[test_id, 'outcome_burned'] = 1
+            if pd.isna(df.loc[test_id, 'sides']):
+                df.loc[test_id, 'sides'] = int(e['sides'])
+            elif int(df.loc[test_id, 'sides']) != int(e['sides']):
+                report.flag(test_id, 'sides', e['sides'], 'report and PSI table disagree on burning sides', 'kept PSI table value')
+        else:
+            df.loc[test_id, 'flow_direction'] = 'concurrent'
+            result = e['result_as_reported'].strip()
+            burned, extinguished = BASS2_RESULT.get(result.lower(), (None, None))
+            if result.lower() not in BASS2_RESULT:
+                report.flag(test_id, 'result', result, 'unrecognised report comment', 'outcome left empty')
+            df.loc[test_id, 'outcome_burned'] = burned
+            df.loc[test_id, 'outcome_extinguished'] = extinguished
+            df.loc[test_id, 'result_as_reported'] = result or None
+        table_width = df.loc[test_id, 'width_mm']
+        report_width = float(e['width_cm']) * 10 if e['width_cm'] else None
+        if report_width and pd.notna(table_width) and abs(report_width - table_width) > 2.5:
+            report.flag(test_id, 'width', e['width_cm'], f'report width {report_width:g} mm vs PSI table {table_width:g} mm',
+                        'kept PSI table value')
+    return df.reset_index()
 
 
 # --- Saffire-I, -II, -III (PSI-98, -99, -100) ---------------------------------------------------------

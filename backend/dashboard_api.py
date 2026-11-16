@@ -17,6 +17,7 @@ from backend.schemas import PredictRequest
 from backend.services import predict_payload, UnknownHabitat
 from backend.utils import clean, records
 from backend.safety_evidence import safety_evidence
+from backend.data.psi_metadata import metadata_by_investigation
 
 router=APIRouter(prefix='/api',tags=['dashboard'])
 
@@ -40,6 +41,7 @@ def habitats() -> list[dict]:
 def investigations(habitat: str | None = None) -> list[dict]:
     # Basic registry display is independent of unmeasured atmospheric relevance.
     coll=load_tests()
+    meta=metadata_by_investigation()
     result=[]
     for inv in REGISTRY.values():
         part=coll.tests[coll.tests['investigation_id'].eq(inv.investigation_id)] if not coll.tests.empty else coll.tests
@@ -47,7 +49,11 @@ def investigations(habitat: str | None = None) -> list[dict]:
         # Summary rows (test days, sessions, condition ranges) are records, not tests.
         result.append({**inv.to_dict(),'n_tests':n_tests,'n_summary_records':int(len(part))-n_tests,
                        'summary_record_types':sorted(set(part['record_type'])-{'test'}) if len(part) else [],
-                       'data_status':'loaded' if len(part) else 'no_data'})
+                       'data_status':'loaded' if len(part) else 'no_data',
+                       # Official PSI page text and publication list, when its i_Investigation.txt is downloaded.
+                       'psi_page':{k:meta[inv.investigation_id][k] for k in ('objective','approach','hypothesis',
+                                   'research_impacts','keywords','publications','start_date','end_date')}
+                                  if inv.investigation_id in meta else None})
     if habitat is not None and habitat not in HABITATS: raise HTTPException(404,'Unknown habitat')
     return result
 
