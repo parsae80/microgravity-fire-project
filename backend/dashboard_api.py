@@ -16,6 +16,7 @@ from backend.models.store import model_card
 from backend.schemas import PredictRequest
 from backend.services import predict_payload, UnknownHabitat
 from backend.utils import clean, records
+from backend.safety_evidence import safety_evidence
 
 router=APIRouter(prefix='/api',tags=['dashboard'])
 
@@ -92,6 +93,10 @@ def compare(test_a: str, test_b: str) -> dict:
 
 @router.get('/model-card')
 def models() -> list[dict]: return clean(model_card())
+
+@router.get('/safety-evidence')
+def safety_evidence_route() -> dict:
+    return clean(safety_evidence())
 
 @router.get('/provenance')
 def provenance() -> dict:
