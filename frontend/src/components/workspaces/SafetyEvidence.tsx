@@ -239,7 +239,7 @@ function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
 const GROUP_COLOR: Record<string, string> = { 'Solid materials': '#d95926', 'Fuel droplets': '#3987e5', 'Gas flames': '#199e70' }
 
 /** Where the PSI tests sit relative to habitat atmospheres (O₂ vs pressure). */
-export function CoverageMap({ data }: { data: CoverageEvidence }) {
+export function CoverageMap({ data, highlight, focusLabel }: { data: CoverageEvidence; highlight?: string[]; focusLabel?: string }) {
   const groups = ['Solid materials', 'Fuel droplets', 'Gas flames'].filter((g) => data.points.some((p) => p.group === g))
   const nearTotal = data.near_moon.reduce((sum, n) => sum + n.n_tests, 0)
   const nearSolid = data.near_moon.filter((n) => n.group === 'Solid materials').reduce((sum, n) => sum + n.n_tests, 0)
@@ -248,6 +248,9 @@ export function CoverageMap({ data }: { data: CoverageEvidence }) {
       Of {data.n_tests} tests with a measured O₂ and pressure, {nearTotal} sit near a Moon-base atmosphere ({data.near_moon_definition}){nearSolid === 0 ? ', and none of them burned a solid cabin material' : ''}.
     </Headline>
     <p className="text-sm text-slate-300">{data.reading}</p>
+    {focusLabel && highlight && <p className="text-xs text-orange-200">
+      {highlight.length ? `Highlighting ${focusLabel.toLowerCase()} evidence: ${highlight.join(' and ').toLowerCase()}.` : `${focusLabel} evidence (smoke tests) has no O₂ or pressure, so it does not appear here.`}
+    </p>}
     <div className="rounded-xl border border-line/70 bg-black/10 p-2">
       <Plot
         data={[
@@ -255,7 +258,8 @@ export function CoverageMap({ data }: { data: CoverageEvidence }) {
             const pts = data.points.filter((p) => p.group === group)
             return { type: 'scatter', mode: 'markers', name: `${group} (${data.by_group[group] ?? 0} tests)`, x: pts.map((p) => p.o2_pct), y: pts.map((p) => p.psi),
               customdata: pts.map((p) => [p.investigation_id, p.n_tests]),
-              marker: { size: pts.map((p) => Math.min(14, 6 + Math.sqrt(p.n_tests) * 2)), color: GROUP_COLOR[group], opacity: 0.85, line: { color: SURFACE, width: 1.5 } },
+              marker: { size: pts.map((p) => Math.min(14, 6 + Math.sqrt(p.n_tests) * 2)), color: GROUP_COLOR[group],
+                opacity: !highlight || highlight.length === 0 || highlight.includes(group) ? 0.85 : 0.18, line: { color: SURFACE, width: 1.5 } },
               hovertemplate: `<b>%{customdata[0]}</b> · ${group}<br>%{x:.1f}% O₂ · %{y:.1f} psi<br>%{customdata[1]} test(s)<extra></extra>` }
           }),
           { type: 'scatter', mode: 'markers+text', name: 'Habitat atmospheres', x: data.markers.map((m) => m.o2_pct), y: data.markers.map((m) => m.psi),

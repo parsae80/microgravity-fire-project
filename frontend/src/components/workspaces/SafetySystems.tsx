@@ -27,6 +27,12 @@ function SourceTag({ source }: { source: Source }) {
     : <span className={cls}>{source.label}</span>
 }
 
+const CONTEXT_KEY = 'fif-safety-context'
+// Which coverage-chart groups hold each step's evidence (detection tests have no O₂/pressure, so none).
+const COVERAGE_FOCUS: Record<SafetyFunction, string[]> = {
+  prevention: ['Solid materials', 'Gas flames'], detection: [], suppression: ['Fuel droplets'],
+}
+
 export default function SafetySystems() {
   const { setTab, setEvidenceQuery, openChat } = useAppStore()
   const [active, setActive] = useState<SafetyFunction>('prevention')
@@ -41,6 +47,20 @@ export default function SafetySystems() {
     api.safetyEvidence().then((value) => { setEvidence(value); setEvidenceError('') })
       .catch((reason) => setEvidenceError((reason as Error).message))
   }, [])
+
+  // The context card starts open; a reader's choice to collapse it is remembered in this browser only.
+  const [contextOpen, setContextOpen] = useState(true)
+  useEffect(() => {
+    try { if (localStorage.getItem(CONTEXT_KEY) === 'collapsed') setContextOpen(false) } catch { /* storage unavailable */ }
+  }, [])
+  const toggleContext = () => setContextOpen((open) => {
+    try { localStorage.setItem(CONTEXT_KEY, open ? 'collapsed' : 'open') } catch { /* storage unavailable */ }
+    return !open
+  })
+  const near = evidence?.coverage?.near_moon ?? []
+  const nearTotal = near.reduce((sum, n) => sum + n.n_tests, 0)
+  const nearSolid = near.some((n) => n.group === 'Solid materials')
+  const contextSummary = `Moon base ≥30% O₂ at ≤10.2 psi${evidence?.coverage ? ` · ${nearTotal} PSI tests nearby · ${nearSolid ? 'some' : 'none'} with solid cabin materials` : ''}`
 
   const byId = useMemo(() => new Map(entries.map((entry) => [entry.investigation_id, entry])), [entries])
   const pillar = PILLARS.find((item) => item.id === active) ?? PILLARS[0]
@@ -65,6 +85,36 @@ export default function SafetySystems() {
       </p>
     </header>
 
+    {/* Shared context, shown once: why a Moon base changes fire safety, and where the PSI tests sit. */}
+    <Card>
+      <button type="button" onClick={toggleContext} aria-expanded={contextOpen} aria-controls="safety-context"
+        className="flex w-full flex-wrap items-center justify-between gap-2 text-left">
+        <span>
+          <span className="block text-xs font-semibold uppercase tracking-widest text-orange-300">Why the Moon base changes the picture</span>
+          <span className="mt-1 block text-sm text-slate-200">{contextSummary}</span>
+        </span>
+        <span className="text-sm font-semibold text-orange-300">{contextOpen ? 'Hide' : 'Show'} details {contextOpen ? '▴' : '▾'}</span>
+      </button>
+      {contextOpen && <div id="safety-context" className="mt-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {ATMOSPHERES.map((item, index) => <div key={item.name} className={`rounded-xl border p-3 ${index === 1 ? 'border-orange-400/70 bg-orange-500/10' : 'border-line/70'}`}>
+            <p className="text-xs text-slate-300">{item.name}</p>
+            <p className="mt-1 font-display text-2xl font-semibold text-white">{item.o2} <span className="text-sm font-normal text-slate-300">O₂</span></p>
+            <p className="text-sm text-slate-300">{item.pressure}</p>
+          </div>)}
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-slate-300">
+          A Moon base at 30% oxygen is more than a 40% increase over Earth’s air, making materials much more flammable. All three steps need data at these conditions.
+          NASA has also considered 26.5% O₂ at 10.2 psia and 34% O₂ at 8.2 psia for exploration vehicles.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1.5"><SourceTag source={{ label: 'Space Apps challenge' }} /><SourceTag source={SOURCES.brePsi} /></div>
+        {evidence?.coverage && <div className="mt-5 border-t border-line/70 pt-4">
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-300">Where the PSI tests sit vs these atmospheres</h4>
+          <CoverageMap data={evidence.coverage} highlight={COVERAGE_FOCUS[pillar.id]} focusLabel={pillar.name} />
+        </div>}
+      </div>}
+    </Card>
+
     {/* Prevent → Detect → Suppress */}
     <div role="tablist" aria-label="Fire-safety steps" className="grid gap-3 md:grid-cols-3">
       {PILLARS.map((item, index) => {
@@ -83,6 +133,7 @@ export default function SafetySystems() {
       })}
     </div>
 
+    <div id="safety-panel" role="tabpanel" aria-label={`${pillar.name} step`} className="space-y-4 rounded-2xl border border-orange-500/30 bg-orange-500/[0.03] p-3 sm:p-4">
     <Card>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Measured evidence · {pillar.name}</h3>
@@ -91,7 +142,7 @@ export default function SafetySystems() {
       <SafetyEvidence pillar={pillar.id} data={evidence} error={evidenceError} />
     </Card>
 
-    <div id="safety-panel" role="tabpanel" aria-label={pillar.name} className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <Card>
         <div className="flex items-center gap-2 text-orange-300"><PillarIcon id={pillar.id} className="h-5 w-5" /><h3 className="text-xs font-semibold uppercase tracking-widest">What the research shows</h3></div>
         <p className="mt-2 text-sm text-slate-200">{pillar.summary}</p>
@@ -162,30 +213,11 @@ export default function SafetySystems() {
         </div>}
       <p className="mt-3 text-xs text-slate-400">Test counts show loaded NASA PSI test rows. Amber = current, future or not in PSI.</p>
     </Card>
+    </div>
 
-    {/* Why this matters for the Moon: the atmosphere numbers from the challenge statement. */}
-    <Card>
-      <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Why the Moon base changes the picture</h3>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        {ATMOSPHERES.map((item, index) => <div key={item.name} className={`rounded-xl border p-3 ${index === 1 ? 'border-orange-400/70 bg-orange-500/10' : 'border-line/70'}`}>
-          <p className="text-xs text-slate-300">{item.name}</p>
-          <p className="mt-1 font-display text-2xl font-semibold text-white">{item.o2} <span className="text-sm font-normal text-slate-300">O₂</span></p>
-          <p className="text-sm text-slate-300">{item.pressure}</p>
-        </div>)}
-      </div>
-      <p className="mt-3 text-sm leading-relaxed text-slate-300">
-        A Moon base at 30% oxygen is more than a 40% increase over Earth’s air, making materials much more flammable. All three steps need data at these conditions.
-        NASA has also considered 26.5% O₂ at 10.2 psia and 34% O₂ at 8.2 psia for exploration vehicles.
-      </p>
-      <div className="mt-2 flex flex-wrap gap-1.5"><SourceTag source={{ label: 'Space Apps challenge' }} /><SourceTag source={SOURCES.brePsi} /></div>
-      {evidence?.coverage && <div className="mt-5 border-t border-line/70 pt-4">
-        <h4 className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-300">Where the PSI tests sit vs these atmospheres</h4>
-        <CoverageMap data={evidence.coverage} />
-      </div>}
-    </Card>
-
-    <section aria-labelledby="spinoffs-title">
-      <h3 id="spinoffs-title" className="font-display text-lg font-semibold text-white">Back on Earth</h3>
+    <section aria-labelledby="spinoffs-title" className="border-t border-line/70 pt-6">
+      <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Beyond the three steps</p>
+      <h3 id="spinoffs-title" className="mt-1 font-display text-lg font-semibold text-white">Back on Earth</h3>
       <p className="mt-1 text-sm text-slate-300">Space fire-safety work has also improved fire safety on the ground.</p>
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         {SPINOFFS.map((item) => <Card key={item.name}>
