@@ -168,3 +168,21 @@ def test_orchestrator_uses_mock_document_and_labels_it() -> None:
     assert response.evidence and response.evidence[0].is_mock
     assert "mock" in response.answer.lower()
     assert response.verification.status == "insufficient_evidence"
+
+
+@pytest.mark.parametrize(("provider", "model", "kept"), [
+    ("groq", "openai/gpt-oss-120b", False),  # Groq rejects it with a BadRequestError
+    ("ollama", "qwen3.5:4b", True),          # LiteLLM maps it back to Ollama's `thinking`
+    ("openai", "gpt-4o-mini", True),
+    ("openrouter", "openai/gpt-oss-120b", True),
+])
+def test_reasoning_content_in_history_per_provider(provider, model, kept):
+    from langchain_core.messages import AIMessage, HumanMessage
+
+    llm = LLMProvider(LLMConfig(provider=provider, model=model, api_key="test")).as_langchain_model()
+    history = [HumanMessage("Which experiments are about fire on the Moon?"),
+               AIMessage("Let me check.", additional_kwargs={"reasoning_content": "thinking..."}),
+               HumanMessage("And on Mars?")]
+    message_dicts, _ = llm._create_message_dicts(history, None)
+    assert [m["role"] for m in message_dicts] == ["user", "assistant", "user"]
+    assert ("reasoning_content" in message_dicts[1]) is kept

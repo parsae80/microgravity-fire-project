@@ -18,6 +18,10 @@ class LLMProvider:
 
     PREFIXES = {"ollama": "ollama_chat", "openai": "openai", "groq": "groq",
                 "qwen": "dashscope", "openrouter": "openrouter"}
+    # Providers whose API rejects `reasoning_content` on assistant messages in the history
+    # (Groq: "property 'reasoning_content' is unsupported"). Others keep it; Ollama, for example,
+    # turns it back into the model's `thinking`.
+    NO_REASONING_HISTORY = {"groq"}
 
     def __init__(self, config: LLMConfig | None = None):
         self.config = config or LLMConfig.from_env()
@@ -116,10 +120,25 @@ class LLMProvider:
             from langchain_litellm import ChatLiteLLM
         except ImportError as exc:
             raise ProviderError("Install langchain-litellm to use LangChain agent orchestration.") from exc
+
+        if self.config.provider not in self.NO_REASONING_HISTORY:
+            chat_class = ChatLiteLLM
+        else:
+            class _NoReasoningHistoryChatLiteLLM(ChatLiteLLM):
+                # langchain-litellm >= 0.8 resends each earlier assistant message's `reasoning_content`;
+                # this provider rejects it, which fails every request after the model's first reply.
+                def _create_message_dicts(self, messages: Any, stop: Any) -> Any:
+                    message_dicts, params = super()._create_message_dicts(messages, stop)
+                    for message in message_dicts:
+                        message.pop("reasoning_content", None)
+                    return message_dicts, params
+
+            chat_class = _NoReasoningHistoryChatLiteLLM
+
         args = {"model": self.litellm_model, "temperature": self.config.temperature,
                 "timeout": self.config.request_timeout, "max_retries": self.config.max_retries}
         if self.config.provider == "ollama":
             args["api_base"] = self.config.ollama_base_url
         elif self.config.api_key:
             args["api_key"] = self.config.api_key
-        return ChatLiteLLM(**args)
+        return chat_class(**args)
