@@ -1,4 +1,17 @@
-# Backend-only revision log — 2026-11-14
+# Backend revision log
+
+## 2026-11-17: setup, Docker and documentation
+
+- `setup.sh` installs the backend and frontend and creates `.env`; `dev.sh` runs them.
+- Root `Dockerfile` (backend), `frontend/Dockerfile` (standalone Next.js) and
+  `docker-compose.yml` for running both locally. Deployment needs
+  `FRONTEND_ORIGINS` and the `LLM_*` variables set on the backend service.
+- Docs updated to the current state: cleaned PSI tables load at startup, two
+  droplet models are trained, the agent uses the local document index, PSI data
+  services and the calculation toolkit. New routes `/api/datasets`,
+  `/api/datasets/{file_name}` and `/api/safety-evidence` are documented.
+
+## 2026-11-14: backend-only revision
 
 ## Current change: route-test compatibility
 

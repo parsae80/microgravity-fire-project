@@ -1,6 +1,6 @@
 # REST API Contract
 
-Run: `uvicorn backend.main:app --port 8000` from project root. Prefix: `/api`.
+Run: `./dev.sh backend` or `uvicorn backend.main:app --port 8000` from the project root. Prefix: `/api`. Interactive docs: `/docs`.
 
 ## Dashboard endpoints
 
@@ -17,6 +17,9 @@ Run: `uvicorn backend.main:app --port 8000` from project root. Prefix: `/api`.
 | GET | `/api/compare` | `test_a=FLEX/id1&test_b=FLEX/id2` | Controlled/confounded/replicate/invalid result and raw rows |
 | GET | `/api/model-card` | none | Six target model specs with `trained`/`not_trained` status |
 | GET | `/api/provenance` | none | Source files and cleaning/audit actions |
+| GET | `/api/datasets` | none | Cleaned PSI CSV tables available to the Data Lab |
+| GET | `/api/datasets/{file_name}` | file name from `/api/datasets` | Raw CSV text of that table; 404 for any other name |
+| GET | `/api/safety-evidence` | none | Suppression, prevention (including 0 g vs 1 g bounds), detection and coverage summaries from loaded tests; `no_data` if none |
 | GET | `/api/telemetry` | none | Availability status; optional processing dependency is absent |
 | GET | `/api/figures?q=...` | query and optional `limit` | Sourced figure-caption lexical search |
 | GET | `/api/figures/{id}` | figure ID | Original caption and metadata |

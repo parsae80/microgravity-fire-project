@@ -7,13 +7,13 @@
 - Independently type-checked the dependency-free `src/lib/experimentUpload.ts` using `tsc --strict`.
 - Ran the included deterministic `npm run test:uploads` checks against a **clearly synthetic test fixture** (not NASA measurements): CSV parsing, quoted fields, duplicate-header errors, numeric precision, schema mapping, multi-sample experiment grouping, missing-test-ID local session grouping, and step-change detection.
 
-**Not verified:** full `npm run typecheck`, `npm run build`, and browser/UI/Plotly interactions. Dependency installation timed out in this environment and the uploaded archive contained no `node_modules`; do not interpret the above checks as full application certification.
+**Not verified at authoring time:** full `npm run typecheck`, `npm run build`, and browser/UI/Plotly interactions. These have since been run in the repository: `npm run typecheck` passes and the standalone `npm run build` serves the app. Browser/UI/Plotly interactions remain manual checks; do not treat the above as full application certification.
 
 ## Required machine checks
 
 ```bash
+./setup.sh frontend      # from the repository root; or: cd frontend && npm install
 cd frontend
-npm install
 npm run typecheck
 npm run test:uploads
 npm run build

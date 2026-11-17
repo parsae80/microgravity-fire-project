@@ -1,10 +1,10 @@
 # Sourced scientific document and image-caption indexing
 
-**Status:** Implemented **small-corpus lexical search**; BGE-M3, Qdrant, SigLIP 2, Qwen3-VL and video frame extraction are **not included** in this bundle.
+**Status:** Implemented **small-corpus lexical search** over `data/research/` and `data/nasa_psi/documents/`, stored in `artifacts/research.sqlite`. The agent's retriever rebuilds the index automatically when a corpus file changes; `python -m backend.rag.index` rebuilds it manually. BGE-M3, Qdrant, SigLIP 2, Qwen3-VL and video frame extraction are **not included**.
 
 ## Why this baseline exists
 
-The uploaded archive contains no PSI PDFs, images, videos or verified caption metadata. A safe retrieval service cannot fabricate these assets. This version can index *your own source-attributed* files, keep original captions intact, and let the agent retrieve their text without inventing sources.
+The corpus holds PSI investigation documents and PDFs plus selected research Markdown, but no experiment images, videos or verified caption metadata. A safe retrieval service cannot fabricate these assets. This version can index *your own source-attributed* files, keep original captions intact, and let the agent retrieve their text without inventing sources.
 
 ## Prepare `data/research/manifest.json`
 

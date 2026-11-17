@@ -1,81 +1,68 @@
-# Flame in Freefall — backend-only update (2026-11-14)
+# Flame in Freefall — backend
 
-This directory contains the **scientific dashboard backend only**. It is designed
-as an overlay on your existing project, **not** a complete standalone checkout.
+FastAPI service for the scientific dashboard and the AI agent endpoints. The entry point is `backend/main.py`, run from the repository root.
 
-**Excluded on purpose:** `ai_engine/` and `backend/agent/`. Those directories
-are owned by your teammate and **must not be overwritten** by this update.
-The existing agent endpoint delegates to their current
-`backend.agent.agent.get_orchestrator()` and `ai_engine.schemas.agent` types.
+## Install and run
 
-## What changed in this update
+From the repository root:
 
-- Fixed a unit-test compatibility issue in `backend/main.py`:
-  `AttributeError: '_IncludedRouter' object has no attribute 'path'`.
-  The dashboard router is included for **real FastAPI instances** and skipped
-  for an isolated FastAPI test double that records `include_router()` as a
-  non-route sentinel. A normal uvicorn server still gets all dashboard routes.
-- Preserved `/api/agent`, `/api/agent/stream`, `/api/health`, and the scientific
-  dashboard endpoints. This update **does not change the agent implementation**.
-- Bundled backend-focused tests and backend API, ingestion, RAG, and scientific
-  limitation documentation.
+```bash
+./setup.sh backend   # creates .venv, installs backend/requirements.txt, creates .env
+./dev.sh backend     # uvicorn backend.main:app --reload --port 8000
+```
 
-## Install safely
+Or manually:
 
-1. Commit or back up your current project first.
-2. Extract this archive at your project root, e.g. `nchatbutton/`, so that
-   `backend/main.py` is in the correct location. The ZIP has **only** `backend/`.
-3. Keep your existing `ai_engine/` and `backend/agent/` directories unchanged.
-4. Existing `data/nasa_psi/experiments/cleaned/*.csv`, `data/research/`, and `artifacts/`
-   also remain outside the ZIP. No NASA datasets, model artifacts or keys are
-   included or altered.
-5. From the project root, run:
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r backend/requirements.txt
+uvicorn backend.main:app --reload --port 8000
+```
 
-   ```bash
-   source .venv/bin/activate
-   python -m pytest -q backend/tests
-   python -m pytest -q  # run the full team suite, including tests/test_ai_engine.py
-   uvicorn backend.main:app --reload --port 8000
-   ```
+Check it is running:
 
-6. With the backend running, check:
+```bash
+curl -i http://127.0.0.1:8000/api/health        # dashboard_data: "loaded", n_tests_loaded
+curl -i http://127.0.0.1:8000/api/habitats
+curl -i http://127.0.0.1:8000/api/investigations
+```
 
-   ```bash
-   curl -i http://127.0.0.1:8000/api/health
-   curl -i http://127.0.0.1:8000/api/habitats
-   curl -i http://127.0.0.1:8000/api/investigations
-   curl -i http://127.0.0.1:8000/openapi.json
-   ```
+Interactive API docs: `http://127.0.0.1:8000/docs`. With the frontend dev server running, `curl -i http://127.0.0.1:3000/api/habitats` checks its proxy.
 
-7. When the Next.js dev server is running, verify its proxy:
+### Docker
 
-   ```bash
-   curl -i http://127.0.0.1:3000/api/habitats
-   ```
+The root `Dockerfile` builds this service (Python 3.12, listens on `$PORT`, default 8080). `docker compose up --build` from the repository root runs it on `localhost:8000` together with the frontend. Environment variables the service reads:
 
-**If your agent teammate has changed request or response types**, coordinate
-any necessary adjustment to `backend/main.py`; do not copy an older
-`ai_engine/` version over their work.
+| Variable | Default | Purpose |
+|---|---|---|
+| `FRONTEND_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | CORS allow-list (comma-separated). Set to the deployed frontend URL in production. |
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `OLLAMA_BASE_URL`, ... | see `.env.example` | AI agent provider; see [AI_AGENT.md](../AI_AGENT.md). |
 
-## Backend components
+## Tests
 
-- `dashboard_api.py`: Dashboard REST routes; no agent route registered here.
-- `data/loader.py`, `data/registry.py`: source-attributed test loading and catalogue.
+```bash
+.venv/bin/python -m pytest -q             # full suite (tests/ and backend/tests/)
+```
+
+## Components
+
+- `main.py`: app, CORS, `/api/health`, `/api/agent`, `/api/agent/stream`; registers the dashboard routes.
+- `dashboard_api.py`: dashboard REST routes (see [docs/API.md](docs/API.md)).
+- `data/loader.py`, `data/registry.py`: source-attributed PSI test loading and the investigation catalogue.
+- `data/psi_import.py`: rebuilds `data/nasa_psi/experiments/cleaned/` from `raw/` (`python -m backend.data.psi_import`).
 - `science_tools/physics.py`, `physics.py`: deterministic physical calculations.
-- `ranking.py`, `compare.py`, `envelope.py`, `gravity.py`: evidence-oriented services.
-- `models/`: guarded predictions, training scripts and model card.
-- `rag/index.py`: **lexical** source-attributed report and original-caption index.
-  This is not yet a visual embedding model or complete multimodal RAG system.
+- `ranking.py`, `compare.py`, `envelope.py`, `gravity.py`, `safety_evidence.py`: evidence-oriented services.
+- `models/`: guarded predictions and model card; `python -m backend.models.train` retrains into `artifacts/`.
+- `rag/index.py`, `rag/retriever.py`: **lexical** source-attributed document and caption index (`artifacts/research.sqlite`); `python -m backend.rag.index` rebuilds it. This is not a visual embedding model or complete multimodal RAG system.
+- `agent/`: connects the `ai_engine` orchestrator to the document index, PSI data services and the calculation toolkit.
+- `microgravity_combustion_toolkit/`: bundled calculation toolkit, loaded from this folder (no separate install).
 - `tests/`: backend route and test-double regression tests.
 - `docs/`: API contract, curated data workflow, RAG ingestion, scientific limitations.
 
-## Expected missing-data states
+## Expected states
 
-Without curated PSI CSV files, `/api/tests` returns `[]`, `/api/envelope`
-returns `no_data`, and untrained predictive models return `not_trained`.
-These are deliberate scientific safeguards, not proof the server is broken.
+- `/api/health` reports `dashboard_data: "loaded"` and the number of PSI tests read from `data/nasa_psi/experiments/cleaned/`. If that folder is empty, it reports `no_data`, `/api/tests` returns `[]` and `/api/envelope` returns `no_data`.
+- Model targets without enough data or skill report `not_trained` or `insufficient_skill` instead of predicting.
+- `/api/telemetry` reports `not_configured`: there is no telemetry processing pipeline.
 
-This archive was tested with a copy of the previously supplied `ai_engine/`
-package, solely as a **test fixture**. It does not include or update that package,
-and a real LLM provider, browser UI, and the team's external `tests/test_ai_engine.py`
-are **not** covered by those tests.
+These are deliberate scientific safeguards, not signs the server is broken.

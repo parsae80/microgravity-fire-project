@@ -2,7 +2,7 @@
 
 ## Input directory
 
-`data/nasa_psi/experiments/cleaned/*.csv` (written from `data/nasa_psi/experiments/raw/` by `python -m backend.data.psi_import`). Multiple files are loaded into one experiment table. Start with `data/templates/tests_template.csv` (header only). **There are no PSI measurements in this distribution.**
+`data/nasa_psi/experiments/cleaned/*.csv` (written from `data/nasa_psi/experiments/raw/` by `python -m backend.data.psi_import`). Multiple files are loaded into one experiment table. The repository ships cleaned tables for every supported investigation. Each investigation has its own converter in `backend/data/psi_import.py`; a new PSI table needs a new converter there (raw tables such as STDCE-1 and PSI-142/181 have none yet). Any table written to `cleaned/` must follow the contract below.
 
 ### Required stable identifiers
 

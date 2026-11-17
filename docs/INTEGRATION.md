@@ -1,5 +1,7 @@
 # Integrating with the *existing* Telemetry Analysis tab
 
+> **Status:** `TelemetryExplorer` (`frontend/src/components/telemetry-explorer/`) is in the repository but not mounted in any page. The old `telemetry` tab link now opens the “Data for modeling” workspace (`ExperimentalDataLab.tsx`), and `TelemetryAnalyzer.tsx` is at `frontend/src/components/TelemetryAnalyzer.tsx`. The steps below still describe how to mount the explorer.
+
 The latest version of your `frontend/src/components/dashboard/TelemetryAnalyzer.tsx` was not supplied. To preserve its existing upload workflow, analysis controls, and API expectations, this patch does **not** replace it. Use one of the approaches below. No `backend/` or `ai_engine/` files are altered.
 
 ## Option A (most conservative): add the explorer under the existing controls
@@ -44,6 +46,6 @@ npx tsc --noEmit
 npm run dev
 ```
 
-Open `/dashboard?tab=telemetry` **if your current dashboard uses that tab slug**; otherwise use the Telemetry Analysis tab in its UI.
+Open the page where you mounted the explorer (`/dashboard?tab=telemetry` redirects to `?tab=data`).
 
 Upload a CSV with real data. Map columns, click a marker, and verify it shows the uploaded original fields. If your selected dataset has time-series readings, link the ID and time columns and inspect the charts.

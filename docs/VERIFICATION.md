@@ -2,13 +2,13 @@
 
 ## Static and unit checks
 
-From the patch root, run:
+Applies to the telemetry explorer module described in [INTEGRATION.md](INTEGRATION.md). From the repository root, run:
 
 ```bash
 bash scripts/test_telemetry.sh
 ```
 
-From the *existing project's* `frontend/` run:
+From `frontend/` run:
 
 ```bash
 npx tsc --noEmit
