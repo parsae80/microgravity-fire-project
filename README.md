@@ -10,6 +10,17 @@ Research dashboard for NASA microgravity combustion investigations, with a Next.
 
 ## Quickstart
 
+Requirements: Python 3.10+ and Node.js 18+. From the repository root:
+
+```bash
+./setup.sh   # installs everything and creates .env (safe to re-run)
+./dev.sh     # starts the API (localhost:8000) and the frontend (localhost:3000)
+```
+
+`./setup.sh backend` or `./setup.sh frontend` sets up just one side. To run both services in Docker instead, use `docker compose up --build`.
+
+### Manual setup
+
 Install the backend's Python dependencies from the repository root:
 
 ```bash
