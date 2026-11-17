@@ -8,7 +8,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Backend URL, baked in at build time. Fill this in after Step 3.
-ARG NEXT_PUBLIC_API_BASE=https://microgravity-fire-project-git-756596004254.europe-west1.run.app/
+ARG NEXT_PUBLIC_API_BASE=https://microgravity-fire-project-git-756596004254.europe-west1.run.app
 ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE \
     NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
