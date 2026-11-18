@@ -5,6 +5,7 @@ Rows with unsupported/unknown investigation IDs are kept but flagged.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field, asdict
+from functools import lru_cache
 from pathlib import Path
 import math
 import pandas as pd
@@ -33,7 +34,27 @@ class TestCollection:
     sources: list[str] = field(default_factory=list)
 
 def load_tests(data_dir: str | Path | None = None) -> TestCollection:
-    directory = Path(data_dir) if data_dir is not None else DATA_DIR
+    """Return the curated tests, parsed once and cached in memory.
+
+    Parsing every CSV takes ~0.3 s locally and >1 s on a small cloud CPU, and almost every dashboard
+    route calls this, so the parsed result is cached. The cache key includes each file's modification
+    time and size, so editing or re-importing a CSV is picked up on the next call. Callers get their own
+    copy of the DataFrame and lists, so code that adds columns cannot change the cached data.
+    """
+    directory = (Path(data_dir) if data_dir is not None else DATA_DIR).resolve()
+    paths = sorted(directory.glob('*.csv')) if directory.is_dir() else []
+    stamp = tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in paths)
+    cached = _load_tests_cached(str(directory), stamp)
+    return TestCollection(tests=cached.tests.copy(), provenance=list(cached.provenance), sources=list(cached.sources))
+
+
+@lru_cache(maxsize=4)
+def _load_tests_cached(directory: str, stamp: tuple) -> TestCollection:
+    # `stamp` only invalidates the cache; the files are re-listed here.
+    return _parse_tests(Path(directory))
+
+
+def _parse_tests(directory: Path) -> TestCollection:
     paths = sorted(directory.glob('*.csv')) if directory.is_dir() else []
     provenance: list[ProvenanceEntry] = []
     tables = []

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import SiteHeader from '@/components/layout/SiteHeader'
 import SafetyFocusFilter from '@/components/workspaces/SafetyFocusFilter'
 import { Notice } from '@/components/ui'
-import { api } from '@/lib/api'
+import { api, DASHBOARD_DATA, preload } from '@/lib/api'
 import { useAppStore, type Tab } from '@/store/useAppStore'
 
 const Loading = () => <p className="rounded-xl border border-line p-6 text-sm text-slate-300" role="status">Loading…</p>
@@ -45,6 +45,9 @@ export default function DashboardPage() {
     const requestedHabitat = query.get('habitat')
     if (requestedHabitat && HABITAT_KEYS.includes(requestedHabitat)) setHabitatKey(requestedHabitat)
   }, [openChat, setHabitatKey, setTab])
+
+  // Load every tab's data in the background now, so switching tabs is instant.
+  useEffect(() => { preload(...DASHBOARD_DATA) }, [])
 
   useEffect(() => {
     api.habitats().then((value) => { setHabitats(value); setApiError('') }).catch((error) => setApiError((error as Error).message))

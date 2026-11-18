@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
-import { api } from '@/lib/api'
+import { api, DASHBOARD_DATA, preload } from '@/lib/api'
 import { gsap, useGSAP } from '@/lib/animation/gsap'
 import { FAMILIES } from '@/lib/storyContent'
 
@@ -23,6 +23,14 @@ export default function EvidenceScene() {
         setCounts(c)
       })
       .catch(() => setOffline(true))
+    // Readers usually continue to the dashboard; fetch its data while the browser is idle.
+    const warm = () => preload(...DASHBOARD_DATA)
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm, { timeout: 4000 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const t = window.setTimeout(warm, 2000)
+    return () => window.clearTimeout(t)
   }, [])
 
   useGSAP(

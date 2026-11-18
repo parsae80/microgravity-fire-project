@@ -32,13 +32,40 @@ async function parseError(res: Response): Promise<never> {
   throw new Error(detail)
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    // Only requests with a body need Content-Type. On a GET it would force a CORS preflight
+    // (an extra OPTIONS round trip) whenever the API is on another origin, as in production.
+    headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...(init?.headers ?? {}) },
   })
   if (!res.ok) await parseError(res)
   return res.json() as Promise<T>
+}
+
+// GET responses are reference data that only change when the server is redeployed, so each one is
+// fetched at most once per page load and shared (also by requests made while the first is in flight).
+// Failed requests are not cached. Callers get their own copy, so mutating a result is safe.
+const getCache = new Map<string, Promise<unknown>>()
+
+function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? 'GET').toUpperCase()
+  if (method !== 'GET') return send<T>(path, init)
+  let pending = getCache.get(path)
+  if (!pending) {
+    pending = send<unknown>(path, init)
+    pending.catch(() => getCache.delete(path))
+    getCache.set(path, pending)
+  }
+  return pending.then((value) => structuredClone(value) as T)
+}
+
+/** Reference data the dashboard tabs need; preloaded so switching tabs does not wait for the server. */
+export const DASHBOARD_DATA = ['/api/investigations', '/api/safety-evidence', '/api/habitats', '/api/datasets', '/api/model-card', '/api/provenance', '/api/envelope']
+
+/** Start loading reference data in the background so later views render without waiting. */
+export function preload(...paths: string[]): void {
+  paths.forEach((path) => { request(path).catch(() => {}) })
 }
 
 function qs(params: Record<string, string | number | undefined | null>): string {

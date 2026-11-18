@@ -12,9 +12,11 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute, APIRouter
 from starlette.routing import BaseRoute
@@ -25,7 +27,17 @@ from backend.dashboard_api import router as dashboard_router
 from backend.data.loader import load_tests
 
 
-app = FastAPI(title="Prometheus API", version="1.1.2")
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # Parse the PSI tables once at startup so the first request after a (cold) start is not slowed down.
+    load_tests()
+    yield
+
+
+app = FastAPI(title="Prometheus API", version="1.1.2", lifespan=lifespan)
+# Compress JSON responses (e.g. /api/envelope is ~200 KB uncompressed). Starlette skips
+# text/event-stream, so /api/agent/stream is still sent unbuffered.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 origins = [
     origin.strip()
