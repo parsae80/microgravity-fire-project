@@ -55,10 +55,10 @@ export default function EvidenceScene() {
     <section ref={root} aria-labelledby="evidence-title" className="py-32">
       <div className="section-shell">
         <p className="eyebrow">The evidence</p>
-        <h2 id="evidence-title" className="display-lg mt-3 max-w-3xl">
+        <h2 id="evidence-title" className="display-lg mt-3 max-w-5xl">
           Five kinds of experiment. One question: will it burn?
         </h2>
-        <p className="lede mt-6">
+        <p className="lede mt-6 max-w-3xl">
           NASA’s Physical Sciences Informatics database holds the results. The dashboard groups them by the hardware
           that produced them, so like is only ever compared with like.
         </p>
