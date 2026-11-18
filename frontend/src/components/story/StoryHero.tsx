@@ -270,28 +270,31 @@ export default function StoryHero() {
         style={{ background: 'linear-gradient(90deg, rgb(var(--color-base)) 25%, rgb(var(--color-base) / 0.6) 55%, transparent 85%)' }}
       />
 
-      {/* Pinned near the top of the hero (just under the fixed header), aligned with the hero text. */}
-      <div className="section-shell absolute inset-x-0 top-20 z-10">
-        <a
-          href="https://www.spaceappschallenge.org/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hero-fade inline-block"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- static logo; no optimization needed */}
-          <img
-            src="/images/space-apps-logo.png"
-            alt="NASA International Space Apps Challenge"
-            width={440}
-            height={172}
-            className="h-12 w-auto sm:h-14"
-          />
-        </a>
-      </div>
-
       <div className="hero-copy section-shell relative pt-14">
-        <p className="hero-fade eyebrow">Prometheus · NASA Space Apps 2026</p>
-        <h1 id="hero-title" className="display-xl mt-5">
+        <div className="hero-fade flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static logo; no optimization needed */}
+            <img
+              src="/images/prometheus-logo.png"
+              alt=""
+              width={256}
+              height={256}
+              className="h-12 w-12 shrink-0 rounded-xl sm:h-14 sm:w-14"
+            />
+            <span className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Prometheus</span>
+          </div>
+          <a href="https://www.spaceappschallenge.org/" target="_blank" rel="noopener noreferrer" className="shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static logo; no optimization needed */}
+            <img
+              src="/images/space-apps-logo.png"
+              alt="NASA International Space Apps Challenge"
+              width={440}
+              height={172}
+              className="h-12 w-auto sm:h-14"
+            />
+          </a>
+        </div>
+        <h1 id="hero-title" className="display-xl mt-8 sm:mt-10">
           <span className="hero-line block overflow-hidden pb-[0.06em]">
             <span className="block">Fire doesn’t</span>
           </span>
