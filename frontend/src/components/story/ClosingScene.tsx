@@ -10,7 +10,7 @@ export default function ClosingScene() {
         style={{ background: 'radial-gradient(60% 80% at 50% 100%, rgb(var(--color-accent) / 0.18), transparent 70%)' }}
       />
       <div className="section-shell relative text-center">
-        <p className="eyebrow">Flame in Freefall</p>
+        <p className="eyebrow">Prometheus</p>
         <h2 id="closing-title" className="display-lg mx-auto mt-4 max-w-4xl">
           Make the next giant leap a safer one.
         </h2>

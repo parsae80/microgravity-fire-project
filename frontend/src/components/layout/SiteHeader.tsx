@@ -28,7 +28,7 @@ export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
     <>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-panel focus:px-4 focus:py-2"
+        className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:left-4 focus-visible:top-4 focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-panel focus-visible:px-4 focus-visible:py-2"
       >
         Skip to content
       </a>
@@ -41,8 +41,9 @@ export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
       >
         <nav aria-label="Primary" className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-6">
           <Link href="/" className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight">
-            <span aria-hidden className="h-2 w-2 rounded-full bg-accent shadow-[0_0_12px_rgb(var(--color-accent))]" />
-            Flame in Freefall
+            {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark */}
+            <img src="/images/prometheus-mark.png" alt="" width={28} height={28} className="h-7 w-7 rounded-full" />
+            Prometheus
           </Link>
           <ul className="flex items-center gap-1 text-sm">
             {LINKS.map((l) => {
@@ -77,7 +78,7 @@ export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
                   aria-hidden
                   className={`h-2 w-2 rounded-full ${chatOpen ? 'bg-black/70' : 'bg-accent shadow-[0_0_10px_rgb(var(--color-accent))]'}`}
                 />
-                <span className="hidden sm:inline">Freefall AI</span>
+                <span className="hidden sm:inline">Prometheus AI</span>
                 <span className="sm:hidden">AI</span>
               </button>
             </li>

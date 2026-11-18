@@ -138,7 +138,7 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
       </button>
       <button type="button" onClick={() => openChat(`Summarize ${e.investigation_id}: its objective, fuels, test conditions, what varied between tests, and what it found for fire safety.`)}
         className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/50 px-3 py-1 text-xs font-semibold text-orange-200 hover:bg-orange-500/10">
-        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-orange-400" />Ask Freefall AI
+        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-orange-400" />Ask Prometheus AI
       </button>
     </div>
   </Card>

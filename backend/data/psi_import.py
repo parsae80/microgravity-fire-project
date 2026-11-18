@@ -702,7 +702,7 @@ def _yyddd(text: str) -> str | None:
 def _summary_report(investigation_id: str, psi_id: str, path: Path, kind: str) -> Report:
     report = Report(investigation_id, psi_id, '', path.name)
     report.notes.append(f"Rows are '{kind}' records, not individual tests: they are kept for the catalog and "
-                        'Freefall AI but are not counted as tests and carry no single-test O2 or pressure values.')
+                        'Prometheus AI but are not counted as tests and carry no single-test O2 or pressure values.')
     return report
 
 

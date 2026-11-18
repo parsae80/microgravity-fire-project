@@ -5,7 +5,7 @@ research impacts and the study's publication list. Save them as data/nasa_psi/do
 
 - metadata_by_investigation() feeds the dashboard API (investigation cards, Safety Systems reading lists).
 - `python -m backend.data.psi_metadata` writes one Markdown page per investigation to
-  data/nasa_psi/documents/investigations/, with the DOI as its url, so Freefall AI can search and cite it.
+  data/nasa_psi/documents/investigations/, with the DOI as its url, so Prometheus AI can search and cite it.
   The raw .txt files are skipped by the RAG indexer to avoid duplicate passages.
 """
 from __future__ import annotations

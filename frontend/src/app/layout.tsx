@@ -9,7 +9,7 @@ const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap
 const display = Space_Grotesk({ subsets: ['latin'], variable: '--font-display', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'Flame in Freefall',
+  title: { default: 'Prometheus', template: '%s · Prometheus' },
   description: 'Fire-safety insights from NASA microgravity combustion investigations',
 }
 

@@ -51,8 +51,8 @@ HABITATS['spacecraft'] = Habitat('spacecraft', 'Exploration spacecraft (conceptu
 
 @dataclass(frozen=True)
 class AppConfig:
-    project_name: str = 'Flame in Freefall'
-    api_title: str = 'Flame in Freefall API'
+    project_name: str = 'Prometheus'
+    api_title: str = 'Prometheus API'
     data_file: Path = BASE_DIR / 'data' / 'mock_telemetry.csv'
     default_material: str = 'unknown'
 

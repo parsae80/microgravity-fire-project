@@ -1,4 +1,4 @@
-"""Scientific AI orchestration for Flame in Freefall."""
+"""Scientific AI orchestration for Prometheus."""
 
 from ai_engine.agents.orchestrator import AgentOrchestrator
 

@@ -14,7 +14,7 @@ async def _run(question: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ask the Flame in Freefall scientific agent")
+    parser = argparse.ArgumentParser(description="Ask the Prometheus scientific agent")
     parser.add_argument("question", nargs="+", help="Research question")
     args = parser.parse_args()
     asyncio.run(_run(" ".join(args.question)))

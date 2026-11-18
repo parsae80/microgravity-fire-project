@@ -553,7 +553,7 @@ export default function ChatWidget() {
               <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent shadow-[0_0_12px_rgb(var(--color-accent))]" />
               <div className="min-w-0">
                 <h2 id="fire-agent-title" className="font-display text-[1rem] font-semibold">
-                  Freefall AI
+                  Prometheus AI
                 </h2>
                 <p className="truncate text-xs text-muted">Answers from NASA PSI & mission documents</p>
               </div>
@@ -820,12 +820,12 @@ export default function ChatWidget() {
           onClick={() => setChatOpen(true)}
           aria-expanded={false}
           aria-controls="fire-agent-chat"
-          aria-label="Open Freefall AI"
+          aria-label="Open Prometheus AI"
           className="group fixed bottom-6 right-4 z-[70] grid h-14 w-14 place-items-center rounded-full bg-accent text-black shadow-[0_12px_32px_-6px_rgb(var(--color-accent)/0.65)] transition-transform duration-200 hover:scale-105 active:scale-95 sm:right-6"
         >
           <ChatIcon />
           <span className="pointer-events-none absolute right-[4.25rem] whitespace-nowrap rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-medium text-ink opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-            Ask Freefall AI
+            Ask Prometheus AI
           </span>
         </button>
       )}

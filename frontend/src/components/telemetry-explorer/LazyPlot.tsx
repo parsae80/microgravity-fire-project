@@ -1,7 +1,7 @@
 'use client'
 
 import { memo } from 'react'
-// Plotly is already part of the Flame in Freefall frontend stack.
+// Plotly is already part of the Prometheus frontend stack.
 // @ts-ignore: Some projects have @types/react-plotly.js, others use local declarations.
 import createPlotlyComponent from 'react-plotly.js/factory'
 // @ts-ignore: plotly.js-dist-min commonly ships without its own TypeScript declaration.

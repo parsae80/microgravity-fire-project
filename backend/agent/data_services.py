@@ -1,4 +1,4 @@
-"""Deterministic data services for Freefall AI over the cleaned NASA PSI tests.
+"""Deterministic data services for Prometheus AI over the cleaned NASA PSI tests.
 
 Every answer is computed with pandas from data/nasa_psi/experiments/cleaned/ (via backend.data.loader)
 and the investigation registry; nothing is estimated by the language model. Each result carries

@@ -135,7 +135,7 @@ export default function SafetySystems() {
           </ul>
         </div>)}
         <button type="button" onClick={() => openChat(pillar.ask)} className="mt-5 inline-flex items-center gap-2 rounded-full border border-orange-400/60 px-3 py-1.5 text-sm font-medium text-orange-200 hover:bg-orange-500/10">
-          <span aria-hidden className="h-2 w-2 rounded-full bg-orange-400" />Ask Freefall AI about {pillar.name.toLowerCase()}
+          <span aria-hidden className="h-2 w-2 rounded-full bg-orange-400" />Ask Prometheus AI about {pillar.name.toLowerCase()}
         </button>
       </Card>
 

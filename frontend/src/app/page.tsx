@@ -9,7 +9,7 @@ import SequenceScene from '@/components/story/SequenceScene'
 import StoryHero from '@/components/story/StoryHero'
 
 export const metadata: Metadata = {
-  title: 'Flame in Freefall · Why fire behaves differently in space',
+  title: { absolute: 'Prometheus · Why fire behaves differently in space' },
 }
 
 export default function StoryPage() {

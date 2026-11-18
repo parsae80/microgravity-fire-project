@@ -1,4 +1,4 @@
-"""Microgravity Combustion Toolkit calculations exposed as Freefall AI tools.
+"""Microgravity Combustion Toolkit calculations exposed as Prometheus AI tools.
 
 The toolkit (backend/microgravity_combustion_toolkit) ships JSON tool definitions and a dispatcher
 (orchestrator_bridge.execute_tool). Only calculations that need no reviewed evidence bundle are

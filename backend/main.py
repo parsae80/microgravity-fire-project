@@ -25,7 +25,7 @@ from backend.dashboard_api import router as dashboard_router
 from backend.data.loader import load_tests
 
 
-app = FastAPI(title="Flame in Freefall API", version="1.1.2")
+app = FastAPI(title="Prometheus API", version="1.1.2")
 
 origins = [
     origin.strip()
