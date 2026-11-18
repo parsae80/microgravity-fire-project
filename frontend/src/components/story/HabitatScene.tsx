@@ -94,23 +94,23 @@ export default function HabitatScene() {
             )}
           </div>
 
-          <dl className="mt-6 grid grid-cols-3 gap-4">
+          <dl className="mt-6 grid grid-cols-3 gap-3 sm:gap-4">
             <div>
               <dt className="text-xs text-muted">Oxygen</dt>
-              <dd className="font-display text-4xl font-semibold tabular-nums">{fmt((selected.x_o2 ?? 0) * 100, 0)}%</dd>
+              <dd className="font-display text-2xl font-semibold tabular-nums sm:text-4xl">{fmt((selected.x_o2 ?? 0) * 100, 0)}%</dd>
             </div>
             <div>
               <dt className="text-xs text-muted">Pressure</dt>
-              <dd className="font-display text-4xl font-semibold tabular-nums">
+              <dd className="font-display text-2xl font-semibold tabular-nums sm:text-4xl">
                 {fmt(kpaToPsi(selected.pressure_kpa ?? 0), 1)}
-                <span className="ml-1 text-base text-muted">psi</span>
+                <span className="ml-0.5 text-xs text-muted sm:ml-1 sm:text-base">psi</span>
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted">O₂ pressure</dt>
-              <dd className="font-display text-4xl font-semibold tabular-nums">
+              <dd className="font-display text-2xl font-semibold tabular-nums sm:text-4xl">
                 {fmt(po2Psi(selected), 1)}
-                <span className="ml-1 text-base text-muted">psi</span>
+                <span className="ml-0.5 text-xs text-muted sm:ml-1 sm:text-base">psi</span>
               </dd>
             </div>
           </dl>

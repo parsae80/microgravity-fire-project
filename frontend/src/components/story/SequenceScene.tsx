@@ -50,7 +50,7 @@ function SequenceInner({ manifest }: { manifest: SequenceManifest }) {
         },
       })
     },
-    { scope: root, dependencies: [reduced] },
+    { scope: root, dependencies: [reduced], revertOnUpdate: true },
   )
 
   return (

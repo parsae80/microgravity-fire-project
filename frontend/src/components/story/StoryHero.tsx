@@ -42,7 +42,7 @@ export default function StoryHero() {
         .to('.hero-copy', { yPercent: -18, autoAlpha: 0, ease: 'none' }, 0)
         .to('.hero-flame', { scale: 0.85, yPercent: 6, ease: 'none' }, 0)
     },
-    { scope: root, dependencies: [reduced] },
+    { scope: root, dependencies: [reduced], revertOnUpdate: true },
   )
 
   useEffect(() => {
@@ -302,7 +302,7 @@ export default function StoryHero() {
             <span className="block text-accent">rise in space.</span>
           </span>
         </h1>
-        <p className="hero-fade lede mt-6">
+        <p className="hero-fade lede mt-6 md:max-w-sm lg:max-w-md xl:max-w-[38rem]">
           Decades of NASA microgravity combustion experiments, ranked and interpreted for the habitats we are about to
           build on the Moon and Mars.
         </p>

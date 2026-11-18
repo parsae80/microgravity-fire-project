@@ -41,7 +41,7 @@ export default function EvidenceScene() {
         },
       )
     },
-    { scope: root, dependencies: [reduced] },
+    { scope: root, dependencies: [reduced], revertOnUpdate: true },
   )
 
   const countText = (key: string) => {

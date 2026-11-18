@@ -39,13 +39,13 @@ export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
           solid ? 'border-line/60 bg-base/80 backdrop-blur-md' : 'border-transparent bg-transparent'
         }`}
       >
-        <nav aria-label="Primary" className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-6">
-          <Link href="/" className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight">
+        <nav aria-label="Primary" className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display text-sm font-semibold tracking-tight">
             {/* eslint-disable-next-line @next/next/no-img-element -- small static brand mark */}
             <img src="/images/prometheus-mark.png" alt="" width={28} height={28} className="h-7 w-7 rounded-full" />
             Prometheus
           </Link>
-          <ul className="flex items-center gap-1 text-sm">
+          <ul className="flex items-center gap-0.5 text-sm sm:gap-1">
             {LINKS.map((l) => {
               const active = l.href === pathname
               return (
@@ -53,7 +53,7 @@ export default function SiteHeader({ variant }: { variant: 'story' | 'app' }) {
                   <Link
                     href={l.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`rounded-full px-3 py-1.5 transition-colors duration-200 ${
+                    className={`rounded-full px-2.5 py-1.5 transition-colors duration-200 sm:px-3 ${
                       active ? 'bg-ink/10 text-ink' : 'text-muted hover:text-ink'
                     }`}
                   >

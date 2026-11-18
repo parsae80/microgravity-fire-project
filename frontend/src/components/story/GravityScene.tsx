@@ -49,7 +49,7 @@ export default function GravityScene() {
       tl.fromTo('.g-gauge', { scaleX: 1 }, { scaleX: 0, ease: 'none', duration: 0.55 }, 0.2)
       tl.set({}, {}, 1)
     },
-    { scope: root, dependencies: [reduced] },
+    { scope: root, dependencies: [reduced], revertOnUpdate: true },
   )
 
   if (reduced) {

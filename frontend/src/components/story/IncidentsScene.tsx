@@ -11,7 +11,12 @@ export default function IncidentsScene() {
 
   useGSAP(
     () => {
-      if (reduced) return
+      if (reduced) {
+        // The first render runs before the reduced-motion preference is known; make sure the
+        // hidden incidents from that pass are shown again in the static list.
+        gsap.set('.incident', { clearProps: 'all' })
+        return
+      }
       const items = gsap.utils.toArray<HTMLElement>('.incident')
       gsap.set(items.slice(1), { autoAlpha: 0 })
 
@@ -32,7 +37,7 @@ export default function IncidentsScene() {
       })
       tl.fromTo('.incident-progress', { scaleX: 0 }, { scaleX: 1, ease: 'none', duration: items.length }, 0)
     },
-    { scope: root, dependencies: [reduced] },
+    { scope: root, dependencies: [reduced], revertOnUpdate: true },
   )
 
   return (

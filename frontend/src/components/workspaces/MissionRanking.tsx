@@ -70,7 +70,7 @@ export default function MissionRanking() {
         const measured = item.n_tests > 0
         const near = item.n_tests_near_habitat ?? 0
         return <Card key={item.investigation_id}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0"><span className={`text-xs font-semibold ${measured ? 'text-orange-300' : 'text-slate-400'}`}>{measured ? `Priority ${index + 1}` : 'Catalog only'}</span>
               <h3 className="mt-1 font-display text-lg font-semibold">
                 <button type="button" title={`Open ${item.investigation_id} in Investigations`} onClick={() => { setEvidenceQuery(item.investigation_id); setTab('evidence') }}
@@ -78,7 +78,7 @@ export default function MissionRanking() {
               </h3>
               <p className="text-xs text-slate-300">{item.hardware} · {item.family.replace('_', ' ')}</p>
             </div>
-            <div className="text-right"><p className="text-2xl font-bold tabular-nums text-white">{Number.isFinite(item.score) ? item.score.toFixed(2) : '—'}</p><p className="text-xs text-slate-300">Relevance (0–1)</p></div>
+            <div className="shrink-0 text-right"><p className="text-2xl font-bold tabular-nums text-white">{Number.isFinite(item.score) ? item.score.toFixed(2) : '—'}</p><p className="text-xs text-slate-300">Relevance (0–1)</p></div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">{item.safety_functions.map((goal) => <span key={goal} className="rounded-full bg-orange-500/15 px-2 py-1 text-xs capitalize text-orange-200">{goal}</span>)}</div>
           <p className={`mt-3 text-xs leading-relaxed ${measured ? 'text-emerald-200' : 'text-amber-200'}`}>{measured ? `${item.n_tests} ${RECORDS[item.record_level ?? 'test'] ?? 'records'} loaded` : 'Catalog-based relevance only — no PSI records loaded'}

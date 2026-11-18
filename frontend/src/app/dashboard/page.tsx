@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import SiteHeader from '@/components/layout/SiteHeader'
 import SafetyFocusFilter from '@/components/workspaces/SafetyFocusFilter'
 import { Notice } from '@/components/ui'
@@ -32,6 +32,7 @@ const HABITAT_KEYS = ['iss', 'moon_base', 'rover', 'mars_base', 'spacesuit']
 export default function DashboardPage() {
   const { tab, setTab, habitats, setHabitats, habitatKey, setHabitatKey, openChat } = useAppStore()
   const [apiError, setApiError] = useState('')
+  const navRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
@@ -48,6 +49,11 @@ export default function DashboardPage() {
   useEffect(() => {
     api.habitats().then((value) => { setHabitats(value); setApiError('') }).catch((error) => setApiError((error as Error).message))
   }, [setHabitats])
+
+  // On phones the section tabs are a horizontal row; keep the selected one in view.
+  useEffect(() => {
+    navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'start' })
+  }, [tab])
 
   function navigate(target: Tab) {
     setTab(target)
@@ -69,11 +75,12 @@ export default function DashboardPage() {
         <button type="button" onClick={() => navigate('methods')} className="rounded-lg border border-line bg-panel px-4 py-2 text-sm font-medium text-slate-100 hover:border-accent focus-visible:outline-accent">Methods &amp; sources</button>
       </header>
 
-      <nav aria-label="Dashboard sections" className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      <nav ref={navRef} aria-label="Dashboard sections"
+        className="-mx-4 mb-6 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5">
         {NAV.map((item) => {
           const active = tab === item.id
           return <button type="button" key={item.id} onClick={() => navigate(item.id)} aria-current={active ? 'page' : undefined}
-            className={`min-h-[72px] rounded-xl border px-4 py-3 text-left transition-colors ${active ? 'border-orange-400 bg-orange-500/15' : 'border-slate-600/60 bg-panel hover:border-slate-400'}`}>
+            className={`w-[200px] shrink-0 snap-start rounded-xl border px-4 py-3 text-left transition-colors sm:w-auto sm:min-h-[72px] ${active ? 'border-orange-400 bg-orange-500/15' : 'border-slate-600/60 bg-panel hover:border-slate-400'}`}>
             <span className="block text-base font-semibold text-white">{item.name}</span>
             <span className="mt-1 block text-xs text-slate-300">{item.subtitle}</span>
           </button>

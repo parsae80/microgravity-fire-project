@@ -173,18 +173,29 @@ function Comparison({ a, b, onClose }: { a: InvestigationSummary; b: Investigati
       <button type="button" onClick={onClose} className="text-sm font-semibold text-orange-300 hover:underline">Clear comparison</button>
     </div>
     <p className="mt-1 text-xs text-slate-400">Descriptive comparison only; different investigations are not controlled experiments. Ranges are from loaded NASA PSI tests.</p>
-    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm">
+    {/* Phones: one block per attribute, both investigations stacked, so nothing needs sideways scrolling. */}
+    <dl className="mt-3 divide-y divide-line/60 text-sm sm:hidden">{rows.map(([label, va, vb, note]) => <div key={label} className="py-2.5">
+      <dt className="flex items-center justify-between gap-2 font-medium text-slate-300">{label}<span className="text-xs font-normal">{verdict(va, vb, note)}</span></dt>
+      <dd className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <span className="text-xs font-semibold text-orange-300">{a.investigation_id}</span><span className="break-words text-slate-100">{va}</span>
+        <span className="text-xs font-semibold text-orange-300">{b.investigation_id}</span><span className="break-words text-slate-100">{vb}</span>
+      </dd>
+    </div>)}</dl>
+    <div className="mt-3 hidden overflow-x-auto sm:block"><table className="w-full min-w-[620px] text-left text-sm">
       <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Attribute</th><th className="p-2">{a.investigation_id}</th><th className="p-2">{b.investigation_id}</th><th className="p-2">Same?</th></tr></thead>
-      <tbody>{rows.map(([label, va, vb, note]) => {
-        const same = va !== '—' && va === vb
-        return <tr key={label} className="border-b border-line/60 align-top">
-          <th className="p-2 font-medium text-slate-300">{label}</th>
-          <td className="p-2 text-slate-100">{va}</td><td className="p-2 text-slate-100">{vb}</td>
-          <td className="whitespace-nowrap p-2 text-xs">{note ?? (va === '—' || vb === '—' ? <span className="text-slate-500">—</span> : same ? <span className="text-emerald-300">Same</span> : <span className="text-amber-200">Different</span>)}</td>
-        </tr>
-      })}</tbody>
+      <tbody>{rows.map(([label, va, vb, note]) => <tr key={label} className="border-b border-line/60 align-top">
+        <th className="p-2 font-medium text-slate-300">{label}</th>
+        <td className="p-2 text-slate-100">{va}</td><td className="p-2 text-slate-100">{vb}</td>
+        <td className="whitespace-nowrap p-2 text-xs">{verdict(va, vb, note)}</td>
+      </tr>)}</tbody>
     </table></div>
   </Card>
+}
+
+function verdict(va: string, vb: string, note: string | null) {
+  if (note) return note
+  if (va === '—' || vb === '—') return <span className="text-slate-500">—</span>
+  return va === vb ? <span className="text-emerald-300">Same</span> : <span className="text-amber-200">Different</span>
 }
 
 export default function EvidenceExplorer() {
@@ -227,7 +238,7 @@ export default function EvidenceExplorer() {
       <p className="mt-1 max-w-3xl text-sm text-slate-300">Every combustion investigation relevant to spacecraft fire safety, grouped by the hardware it flew on. Each card shows its objective, fuels and samples, test conditions, what changed between tests, and its sensors.</p>
     </header>
 
-    {entries.length > 0 && <div className="grid gap-3 sm:grid-cols-4">
+    {entries.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {([
         [totals.investigations, 'investigations'], [totals.withTests, 'with NASA PSI test data'],
         [totals.tests.toLocaleString(), 'tests loaded'], [totals.notInPsi, 'not in PSI (future or other sources)'],
