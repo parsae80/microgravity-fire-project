@@ -1,4 +1,4 @@
-# Flame in Freefall — frontend
+# Prometheus — frontend
 
 Next.js 14 (React 18, TypeScript, Tailwind CSS, Three.js / React Three Fiber, Plotly, GSAP, Zustand). It contains the cinematic story page, the dashboard workspaces and the global chat widget, which calls the backend's `POST /api/agent`.
 
@@ -24,7 +24,7 @@ Checks: `npm run typecheck`, `npm run test:uploads`, `npm run test:api`, `npm ru
 `next.config.mjs` sets `output: 'standalone'`. `npm run build` produces `.next/standalone/server.js`; run it with `node .next/standalone/server.js` after copying `.next/static` to `.next/standalone/.next/static` (`npm start` still works but prints a warning). The `Dockerfile` does this and listens on `$PORT` (default 8080). It takes the backend URL as a build argument:
 
 ```bash
-docker build --build-arg NEXT_PUBLIC_API_BASE=http://localhost:8000 -t freefall-frontend .
+docker build --build-arg NEXT_PUBLIC_API_BASE=http://localhost:8000 -t prometheus-frontend .
 ```
 
 Without the argument it uses the team's Cloud Run backend. `docker compose up --build` from the repository root builds it for `localhost`.

@@ -1,6 +1,6 @@
-# Flame in Freefall: AI-Powered Fire Safety Insights
+# Prometheus: AI-Powered Fire Safety Insights
 
-Research dashboard for NASA microgravity combustion investigations, with a Next.js frontend, a FastAPI backend and a scientific AI agent.
+Research dashboard for NASA microgravity combustion investigations, with a Next.js frontend, a FastAPI backend and a scientific AI agent (Prometheus AI). Built for the NASA Space Apps 2026 challenge *Flame in Freefall*.
 
 ## Structure
 

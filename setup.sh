@@ -105,7 +105,7 @@ check_llm() {
   fi
 }
 
-echo "${B}Flame in Freefall setup${N} ($MODE)"
+echo "${B}Prometheus setup${N} ($MODE)"
 [[ "$MODE" == all || "$MODE" == backend ]] && { setup_backend; check_llm; }
 [[ "$MODE" == all || "$MODE" == frontend ]] && setup_frontend
 

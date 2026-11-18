@@ -1,4 +1,4 @@
-# Flame in Freefall — backend
+# Prometheus — backend
 
 FastAPI service for the scientific dashboard and the AI agent endpoints. The entry point is `backend/main.py`, run from the repository root.
 

@@ -2,10 +2,10 @@
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ Flame in Freefall                                        Story · Ask AI │
+│ Prometheus                                               Story · Ask AI │
 ├─────────────────────────────────────────────────────────────────────────┤
 │ NASA SPACE APPS • SCIENTIFIC EVIDENCE                                 │
-│ Flame in Freefall                          [Mission environment] [Mode]│
+│ Prometheus                                 [Mission environment] [Mode]│
 │ From combustion evidence to mission priorities                       │
 ├─────────────────┬─────────────────┬─────────────────┬─────────────────┤
 │ 01 Evidence     │ 02 Mission      │ 03 Scenario     │ 04 Experimental │

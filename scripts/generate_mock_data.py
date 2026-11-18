@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate synthetic microgravity combustion telemetry for the Flame in Freefall dashboard.
+"""Generate synthetic microgravity combustion telemetry for the Prometheus dashboard.
 
 Produces 100 seconds of 10 Hz telemetry for several spaceflight materials, loosely
 modelled on NASA SoFIE / Saffire burn experiments. One reference sample (MAT-001)

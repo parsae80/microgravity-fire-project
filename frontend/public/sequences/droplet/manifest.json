@@ -1,0 +1,11 @@
+{
+  "frameCount": 231,
+  "pattern": "/sequences/droplet/frame_%04d.webp",
+  "width": 960,
+  "height": 540,
+  "poster": "/sequences/droplet/frame_0040.webp",
+  "caption": "A Flame Extinguishment Experiment (FLEX) test aboard the International Space Station: a fuel droplet ignites and burns inside a spherical flame. After the visible flame goes out, the fuel can keep reacting as an invisible “cool flame”.",
+  "credit": "Science@NASA and NASA's Goddard Space Flight Center; images courtesy of NASA",
+  "source_url": "https://svs.gsfc.nasa.gov/11318",
+  "license": "NASA media, not copyrighted (NASA media usage guidelines)"
+}
