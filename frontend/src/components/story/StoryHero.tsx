@@ -272,17 +272,14 @@ export default function StoryHero() {
 
       <div className="hero-copy section-shell relative pt-14">
         <div className="hero-fade flex flex-wrap items-center gap-x-6 gap-y-3">
-          <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static logo; no optimization needed */}
-            <img
-              src="/images/prometheus-logo.png"
-              alt=""
-              width={256}
-              height={256}
-              className="h-12 w-12 shrink-0 rounded-xl sm:h-14 sm:w-14"
-            />
-            <span className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">Prometheus</span>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static logo; no optimization needed */}
+          <img
+            src="/images/prometheus-emblem.webp"
+            alt="Prometheus"
+            width={405}
+            height={300}
+            className="h-24 w-auto shrink-0 sm:h-28"
+          />
           <a href="https://www.spaceappschallenge.org/" target="_blank" rel="noopener noreferrer" className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element -- static logo; no optimization needed */}
             <img

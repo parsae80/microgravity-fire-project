@@ -10,8 +10,16 @@ export default function ClosingScene() {
         style={{ background: 'radial-gradient(60% 80% at 50% 100%, rgb(var(--color-accent) / 0.18), transparent 70%)' }}
       />
       <div className="section-shell relative text-center">
-        <p className="eyebrow">Prometheus</p>
-        <h2 id="closing-title" className="display-lg mx-auto mt-4 max-w-4xl">
+        {/* eslint-disable-next-line @next/next/no-img-element -- static logo; no optimization needed */}
+        <img
+          src="/images/prometheus-banner-lg.webp"
+          alt="Prometheus: fire safety insights for NASA"
+          width={1168}
+          height={784}
+          loading="lazy"
+          className="mx-auto h-auto w-full max-w-[22rem] [mask-image:linear-gradient(to_right,transparent,black_18%,black_82%,transparent)] sm:max-w-xl lg:max-w-2xl"
+        />
+        <h2 id="closing-title" className="display-lg mx-auto mt-6 max-w-4xl">
           Make the next giant leap a safer one.
         </h2>
         <p className="lede mx-auto mt-6">
