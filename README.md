@@ -76,6 +76,7 @@ Both images listen on `$PORT` (default 8080).
 |---|---|---|
 | Backend (`Dockerfile`) | `FRONTEND_ORIGINS` | Comma-separated frontend URLs allowed by CORS. Without it, only `localhost:3000` is allowed and the deployed site's API calls are blocked. |
 | Backend | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | AI chat provider. `.env` is not copied into the image; set these on the service (the API key as a secret). |
+| Backend | `GROQ_API_KEYS`, `GROQ_MODEL`, `POLICY_PRIMARY_MESSAGES`, `USER_MESSAGE_LIMIT`, `IP_MESSAGE_LIMIT`, `USAGE_STORE` | Chat model policy: each user's first 5 messages use the `LLM_*` model, later ones Groq (each comma-separated key in turn), falling back on any error; 20 messages per user. See `.env.example`. |
 | Frontend (`frontend/Dockerfile`) | `NEXT_PUBLIC_API_BASE` (build argument) | Backend URL, built into the browser bundle. Defaults to the team's Cloud Run backend; pass `--build-arg NEXT_PUBLIC_API_BASE=...` for any other backend. |
 
 ## API

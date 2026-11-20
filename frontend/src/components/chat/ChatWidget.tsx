@@ -214,6 +214,8 @@ export default function ChatWidget() {
   const [sending, setSending] = useState(false)
   const [status, setStatus] = useState('')
   const [streamText, setStreamText] = useState('')
+  // Questions left under the server's per-user limit, as last reported by the server.
+  const [quota, setQuota] = useState<{ remaining: number; limit: number } | null>(null)
   const [storageError, setStorageError] = useState(false)
   const [width, setWidth] = useState(34)
   const [expanded, setExpanded] = useState(false)
@@ -372,7 +374,9 @@ export default function ChatWidget() {
         await api.agentStream(
           { question, history },
           (event: AgentStreamEvent) => {
-            if (event.event === 'route') {
+            if (event.event === 'usage') {
+              setQuota({ remaining: event.remaining, limit: event.limit })
+            } else if (event.event === 'route') {
               setStatus(event.selected_tools.includes('search_documents') ? 'Searching documents…' : 'Thinking…')
             } else if (event.event === 'tool_start') {
               setStatus(TOOL_STATUS[event.tool] ?? `Running ${event.tool}…`)
@@ -393,6 +397,7 @@ export default function ChatWidget() {
       } catch (e) {
         if (controller.signal.aborted) return
         failure = (e as Error).message
+        if ((e as { status?: number }).status === 429) setQuota((q) => ({ remaining: 0, limit: q?.limit ?? 0 }))
       } finally {
         if (abortRef.current === controller) abortRef.current = null
         setSending(false)
@@ -804,6 +809,13 @@ export default function ChatWidget() {
                     <SendIcon />
                   </button>
                 </div>
+                {quota && (
+                  <p className={`mt-2 text-xs ${quota.remaining > 0 ? 'text-muted' : 'text-amber-300'}`} role="status">
+                    {quota.remaining > 0
+                      ? `${quota.remaining}${quota.limit ? ` of ${quota.limit}` : ''} AI questions left`
+                      : 'No AI questions left in this demo.'}
+                  </p>
+                )}
                 <p className="mt-2 text-[11px] leading-snug text-muted">
                   Enter to send · Shift+Enter for a new line · Ctrl/⌘+Shift+A to toggle. Answers use NASA PSI data only.
                   Research decision support, not a certified safety rating.

@@ -12,6 +12,7 @@ from ai_engine.agents.router import route_question
 from ai_engine.agents.tool_registry import build_tool_registry
 from ai_engine.agents.workflows import build_workflow
 from ai_engine.llm.config import LLMConfig
+from ai_engine.llm.policy import MODEL_CHAIN
 from ai_engine.llm.provider import LLMProvider
 from ai_engine.rag.interface import ScientificRetriever
 from ai_engine.schemas.agent import AgentRequest, AgentResponse, ToolEvent
@@ -77,6 +78,15 @@ def _cite_urls(answer: str, evidence: list[EvidenceRecord]) -> str:
     return answer
 
 
+def _answered_by(messages: list[Any]) -> str | None:
+    """The model that wrote the final answer (with fallbacks it may differ from the configured one)."""
+    for message in reversed(messages):
+        meta = getattr(message, "response_metadata", None) or {}
+        if getattr(message, "type", "") == "ai" and meta.get("model_name"):
+            return str(meta["model_name"])
+    return None
+
+
 class AgentOrchestrator:
     """Single research agent with deterministic routing and typed tool outputs."""
 
@@ -104,15 +114,28 @@ class AgentOrchestrator:
             from langchain.agents import create_agent
         except ImportError as exc:
             raise RuntimeError("Install LangChain v1 and LangGraph from backend/requirements.txt.") from exc
-        if self.model_override is None:
+        middleware: list[Any] = []
+        chain = MODEL_CHAIN.get()
+        if self.model_override is not None:
+            model = self.model_override
+        elif chain:
+            # The request's fallback chain: the first model answers; on any error the next one is tried.
+            models = []
+            for config in chain:
+                provider = LLMProvider(config)
+                provider.validate(require_tools=True)
+                models.append(provider.as_langchain_model())
+            model = models[0]
+            if len(models) > 1:
+                from langchain.agents.middleware import ModelFallbackMiddleware
+                middleware.append(ModelFallbackMiddleware(*models[1:]))
+        else:
             self.provider.validate(require_tools=True)
             model = self.provider.as_langchain_model()
-        else:
-            model = self.model_override
         tools = [t for t in [*build_tool_registry(self.retriever, self.services), *self.extra_tools]
                  if t.name in selected_names]
         system = "\n\n".join((SYSTEM_PROMPT, RETRIEVAL_GUIDANCE, VERIFICATION_GUIDANCE))
-        return create_agent(model=model, tools=tools, system_prompt=system)
+        return create_agent(model=model, tools=tools, system_prompt=system, middleware=middleware)
 
     async def ainvoke(self, request: AgentRequest | dict[str, Any]) -> AgentResponse:
         req = request if isinstance(request, AgentRequest) else AgentRequest.model_validate(request)
@@ -135,7 +158,7 @@ class AgentOrchestrator:
                 intent=route.intent,
                 verification=VerificationResult(passed=False, status="not_verified", notes=["Execution failed before evidence could be verified."]),
                 errors=[f"{type(exc).__name__}: {exc}"],
-                metadata={"provider": self.config.provider, "model": self.config.model},
+                metadata={"provider": self.config.provider, "model": self.config.model, "failed": True},
             )
 
     def invoke(self, request: AgentRequest | dict[str, Any]) -> AgentResponse:
@@ -251,5 +274,5 @@ class AgentOrchestrator:
         answer = _cite_urls(answer, evidence)
         return AgentResponse(conversation_id=conversation_id, answer=answer, intent=intent, evidence=evidence,
                              verification=verification, tool_events=events, errors=errors,
-                             metadata={"provider": self.config.provider, "model": self.config.model,
+                             metadata={"provider": self.config.provider, "model": _answered_by(messages) or self.config.model,
                                        "mock_evidence_present": any(e.is_mock for e in evidence)})

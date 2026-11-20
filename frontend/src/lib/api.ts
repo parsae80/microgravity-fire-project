@@ -28,7 +28,22 @@ async function parseError(res: Response): Promise<never> {
   } catch {
     /* keep default message */
   }
-  throw new Error(detail)
+  throw Object.assign(new Error(detail), { status: res.status })
+}
+
+/** A random ID for this browser, sent with AI chat requests so the server can apply the per-user message limit. */
+function clientId(): string {
+  const key = 'prometheus-client-id'
+  try {
+    let id = localStorage.getItem(key)
+    if (!id) {
+      id = crypto.randomUUID()
+      localStorage.setItem(key, id)
+    }
+    return id
+  } catch {
+    return '' // storage blocked: the server falls back to the IP address
+  }
 }
 
 async function send<T>(path: string, init?: RequestInit): Promise<T> {
@@ -137,13 +152,13 @@ export const api = {
     request<CompareResponse>(`/api/compare${qs({ test_a: a, test_b: b })}`),
 
   agent: (body: AgentRequest) =>
-    request<AgentResponse>('/api/agent', { method: 'POST', body: JSON.stringify(body) }),
+    request<AgentResponse>('/api/agent', { method: 'POST', body: JSON.stringify(body), headers: { 'X-Client-Id': clientId() } }),
 
   /** Streams POST /api/agent/stream; calls `onEvent` for each event and resolves when the stream ends. */
   agentStream: async (body: AgentRequest, onEvent: (event: AgentStreamEvent) => void, signal?: AbortSignal) => {
     const res = await fetch(`${BASE}/api/agent/stream`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Client-Id': clientId() },
       body: JSON.stringify(body),
       signal,
     })

@@ -14,7 +14,7 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import StreamingResponse
@@ -22,6 +22,8 @@ from fastapi.routing import APIRoute, APIRouter
 from starlette.routing import BaseRoute
 
 from ai_engine.schemas.agent import AgentRequest, AgentResponse
+from ai_engine.llm.policy import MODEL_CHAIN, model_chain
+from backend import usage
 from backend.agent.agent import get_orchestrator
 from backend.dashboard_api import router as dashboard_router
 from backend.data.loader import load_tests
@@ -107,17 +109,45 @@ def health() -> dict:
     }
 
 
+def _start_message(request: Request) -> tuple[usage.Caller, usage.Usage]:
+    """Count this chat message against the user's limit and pick its model fallback chain."""
+    who = usage.caller(request)
+    try:
+        used = usage.store().reserve(who)
+    except usage.LimitReached as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    MODEL_CHAIN.set(model_chain(used.used_before))
+    return who, used
+
+
+def _usage_info(used: usage.Usage) -> dict:
+    return {"used": used.used_before + 1, "limit": used.limit, "remaining": used.remaining}
+
+
 @app.post("/api/agent", response_model=AgentResponse)
-async def agent_invoke(request: AgentRequest) -> AgentResponse:
-    """Pass through to the existing team-owned orchestrator."""
-    return await get_orchestrator().ainvoke(request)
+async def agent_invoke(body: AgentRequest, request: Request) -> AgentResponse:
+    """Answer one chat message, within the user's message limit."""
+    who, used = _start_message(request)
+    response = await get_orchestrator().ainvoke(body)
+    if response.metadata.get("failed"):
+        usage.store().release(who)  # every model failed: do not count it
+    else:
+        response.metadata["usage"] = _usage_info(used)
+    return response
 
 
 @app.post("/api/agent/stream")
-async def agent_stream(request: AgentRequest) -> StreamingResponse:
-    """Stream events from the existing orchestrator without changing its API."""
+async def agent_stream(body: AgentRequest, request: Request) -> StreamingResponse:
+    """Stream one chat message's events, within the user's message limit."""
+    who, used = _start_message(request)
+    chain = MODEL_CHAIN.get()
+
     async def events() -> AsyncIterator[str]:
-        async for event in get_orchestrator().astream(request):
+        MODEL_CHAIN.set(chain)  # the stream runs outside the route's context
+        yield f"data: {json.dumps({'event': 'usage', **_usage_info(used)})}\n\n"
+        async for event in get_orchestrator().astream(body):
+            if event.get("event") == "error":
+                usage.store().release(who)  # every model failed: do not count it
             yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
 
     return StreamingResponse(

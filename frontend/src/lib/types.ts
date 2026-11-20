@@ -303,6 +303,7 @@ export interface AgentResponse {
 
 /** Events sent by POST /api/agent/stream (server-sent events, one JSON object per `data:` line). */
 export type AgentStreamEvent =
+  | { event: 'usage'; used: number; limit: number; remaining: number }
   | { event: 'route'; conversation_id: string; intent: string; selected_tools: string[] }
   | { event: 'tool_start'; tool: string; input: Record<string, unknown> }
   | { event: 'tool_end'; tool: string; output: unknown }
