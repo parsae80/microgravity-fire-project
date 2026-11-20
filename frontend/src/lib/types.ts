@@ -118,6 +118,10 @@ export interface TargetPrediction {
   physics_baseline?: number | null
   coverage?: Coverage
   missing_inputs?: string[]
+  /** 'microgravity_bound': a Moon/Mars/rover habitat predicted at 0 g with the same atmosphere. */
+  basis?: 'microgravity_bound'
+  bound_note?: string
+  requested_gravity_g?: number | null
 }
 
 export interface GravityReference extends NearestTest {
@@ -131,6 +135,9 @@ export interface GravityBounds {
   gravity_g: number
   habitat_label: string
   note: string
+  regime?: string
+  partial_gravity?: boolean
+  one_g_evidence?: string | null
   emulation_reference: string
   normal_gravity_reference: GravityReference[]
 }

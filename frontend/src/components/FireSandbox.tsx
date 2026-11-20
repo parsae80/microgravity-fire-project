@@ -242,7 +242,7 @@ export default function FireSandbox() {
 
       <div className="space-y-5">
         {error && <Notice tone="error">{error}</Notice>}
-        {result?.gravity_bounds && <GravityBand bounds={result.gravity_bounds} />}
+        {result?.gravity_bounds?.partial_gravity && <GravityBand bounds={result.gravity_bounds} />}
         {habitatKey === 'mars_base' && (
           <Notice tone="info">
             <strong>Context for further study:</strong> CO₂ is the main component of the Martian atmosphere, and FLEX
@@ -374,6 +374,8 @@ function PredictionCard({
         <h3 className="font-semibold">{p.label}</h3>
         {p.coverage && <CoverageBadge flag={p.coverage.flag} />}
       </div>
+      {p.basis === 'microgravity_bound' && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-2 py-0.5 text-xs font-semibold text-sky-200"
+        title={p.bound_note}>0 g bound · not a {p.requested_gravity_g ?? ''} g result</p>}
       {student && TARGET_GLOSSARY[p.target] && <p className="mt-1 text-sm text-muted">{TARGET_GLOSSARY[p.target]}</p>}
 
       {p.status !== 'ok' ? (

@@ -23,12 +23,20 @@ def predict_payload(family: str, inputs: dict, habitat_key: str | None) -> dict:
     for spec in specs_for(family):
         if validation['status'] != 'ok':
             predictions.append({'label':spec.label,'kind':spec.kind,'status':'invalid_input','message':'; '.join(validation['errors'])})
-        elif regime not in ('microgravity','unknown'):
-            predictions.append({'label':spec.label,'kind':spec.kind,'status':'out_of_scope','message':'No direct partial-gravity prediction; bounds are descriptive only.'})
+        elif regime not in ('microgravity','unknown','partial_gravity_no_direct_data'):
+            predictions.append({'label':spec.label,'kind':spec.kind,'status':'out_of_scope','message':'Models are trained on microgravity tests only; no Earth-gravity prediction.'})
         else:
             try:
                 artifact=load_artifact(spec)
-                predictions.append(predict_target(artifact,conditions,spec) if artifact else not_trained(spec))
+                if regime=='partial_gravity_no_direct_data':
+                    # Moon, Mars, rover: no PSI data at this gravity. Predict the same atmosphere at 0 g and label it
+                    # as the microgravity bound, never as a lunar or Martian result.
+                    out=predict_target(artifact,{**conditions,'gravity_g':0.},spec) if artifact else not_trained(spec)
+                    out.update(basis='microgravity_bound', bound_gravity_g=0., requested_gravity_g=conditions.get('gravity_g'),
+                               bound_note='Microgravity (0 g) result at this atmosphere, not a prediction at this gravity.')
+                    predictions.append(out)
+                else:
+                    predictions.append(predict_target(artifact,conditions,spec) if artifact else not_trained(spec))
             except (OSError,ValueError,ImportError) as exc:
                 predictions.append({'label':spec.label,'kind':spec.kind,'status':'error','message':f'Model artifact could not be used: {exc}'})
     physics = physics_row(conditions) if validation['status']=='ok' else {}

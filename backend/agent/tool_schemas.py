@@ -52,7 +52,7 @@ ARGUMENTS = {'rank_investigations':RankArgs,'predict_fire':PredictArgs,'evidence
 
 DESCRIPTIONS = {
  'rank_investigations':'Rank registered PSI investigations for habitat research relevance, explicitly label metadata-only scores; never claim certified safety.',
- 'predict_fire':'Check family-specific model status and run only available validated microgravity predictions. Never invent results.',
+ 'predict_fire':'Run the validated microgravity models (droplet: FLEX; gaseous: ACME CFI-G). For a Moon, Mars or rover habitat, results are the microgravity (0 g) bound at that atmosphere (basis=microgravity_bound): always call them a 0 g bound, never a lunar or Martian prediction. Never invent results.',
  'evidence_gaps':'Report observed microgravity oxygen-pressure coverage. Returns no_data until verified PSI tables are installed.',
  'compare_tests':'Compare two measured PSI test identifiers (same hardware, one changed factor for controlled comparison).',
  'model_status':'Check which target models are trained and return model-card information.',
