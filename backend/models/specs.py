@@ -14,8 +14,8 @@ class ModelSpec:
 SPECS = [
     ModelSpec('droplet_extinguished','Droplet extinction outcome','droplet','classification','outcome_extinguished',None),
     ModelSpec('droplet_k','Droplet d²-law K','droplet','regression','k_mm2_s','mm²/s'),
-    ModelSpec('flow_burned','Flow-duct burned outcome','flow_duct','classification','outcome_burned',None),
-    ModelSpec('flow_spread','Flow-duct spread rate','flow_duct','regression','spread_rate_mm_s','mm/s'),
+    ModelSpec('flow_burned','Solid burned or not (BASS-II)','flow_duct','classification','outcome_burned',None),
+    ModelSpec('flow_spread','Flame spread rate, PMMA sheets (BASS-II)','flow_duct','regression','spread_rate_mm_s','mm/s'),
     # Every CFI-G flame burned, so 'burned' carries no information; whether the flame self-extinguished before the
     # fuel flow was stopped does (PSI-159 'Self-ext or flow term' column).
     ModelSpec('gaseous_extinguished','Gas-flame self-extinction (ACME CFI-G)','gaseous','classification','outcome_extinguished',None),
@@ -35,7 +35,10 @@ def specs_for(family: str) -> list[ModelSpec]:
 # ACME CFI-G burned butane, propane and ethane (butane is the baseline).
 FUEL_FEATURES = {'fuel_is_heptane': {'heptane': 1.0, 'n-heptane': 1.0, 'methanol': 0.0},
                  'fuel_is_propane': {'propane': 1.0, 'butane': 0.0, 'ethane': 0.0},
-                 'fuel_is_ethane': {'ethane': 1.0, 'butane': 0.0, 'propane': 0.0}}
+                 'fuel_is_ethane': {'ethane': 1.0, 'butane': 0.0, 'propane': 0.0},
+                 # BASS-II solids: SIBAL fabric vs PMMA sheets; the flame-spread data are PMMA only.
+                 'material_is_sibal': {'sibal': 1.0, 'pmma': 0.0},
+                 'material_is_pmma': {'pmma': 1.0}}
 
 
 def add_derived_features(df):
@@ -43,6 +46,9 @@ def add_derived_features(df):
     out = df.copy()
     for name, mapping in FUEL_FEATURES.items():
         out[name] = out['fuel_name'].astype('string').str.strip().str.lower().map(mapping).astype(float)
+    # Thin-sheet flame spread scales with 1/thickness (classical opposed-flow theory).
+    thick = out['thickness_mm'].astype(float)
+    out['inv_thickness_mm'] = 1.0 / thick.where(thick > 0)
     return out
 
 
@@ -52,4 +58,6 @@ def derive_inputs(features: list[str], inputs: dict) -> dict:
     for name, mapping in FUEL_FEATURES.items():
         if name in features and out.get(name) is None:
             out[name] = mapping.get(str(out.get('fuel_name') or '').strip().lower())
+    if 'inv_thickness_mm' in features and out.get('inv_thickness_mm') is None and out.get('thickness_mm'):
+        out['inv_thickness_mm'] = 1.0 / float(out['thickness_mm']) if float(out['thickness_mm']) > 0 else None
     return out

@@ -85,23 +85,40 @@
   {
     "spec": {
       "id": "flow_burned",
-      "label": "Flow-duct burned outcome",
+      "label": "Solid burned or not (BASS-II)",
       "family": "flow_duct",
       "kind": "classification",
       "target": "outcome_burned",
       "units": null
     },
-    "status": "insufficient_skill",
+    "status": "low_confidence",
     "n_rows": 47,
-    "metrics": null,
-    "chosen_variant": null,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 6,
+        "calibration_n": 11,
+        "test_accuracy": 0.3333333333333333,
+        "test_roc_auc": null,
+        "test_average_precision": null
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 13,
+        "roc_auc": 0.5934959349593495,
+        "passed": false,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
     "limitations": [
-      "Grouped cross-validation did not meet the publication rule (ROC-AUC >= 0.7); no model is served."
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
     ],
     "cross_validation": {
       "scheme": "leave-one-session-out",
       "n_sessions": 13,
-      "roc_auc": 0.5894308943089431,
+      "roc_auc": 0.5934959349593495,
       "passed": false,
       "rule": "ROC-AUC >= 0.7"
     }
@@ -109,25 +126,42 @@
   {
     "spec": {
       "id": "flow_spread",
-      "label": "Flow-duct spread rate",
+      "label": "Flame spread rate, PMMA sheets (BASS-II)",
       "family": "flow_duct",
       "kind": "regression",
       "target": "spread_rate_mm_s",
       "units": "mm/s"
     },
-    "status": "insufficient_skill",
-    "n_rows": 18,
-    "metrics": null,
-    "chosen_variant": null,
+    "status": "trained",
+    "n_rows": 39,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 20,
+        "calibration_n": 6,
+        "test_mae": 0.023785329671338718,
+        "baseline_mae": 0.01980269230769231
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 7,
+        "mae": 0.01699442106155979,
+        "baseline_mae": 0.0235680473372781,
+        "passed": true,
+        "rule": "MAE at least 10% below the always-mean baseline"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
     "limitations": [
-      "Grouped cross-validation did not meet the publication rule (MAE at least 10% below the always-mean baseline); no model is served."
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
     ],
     "cross_validation": {
       "scheme": "leave-one-session-out",
       "n_sessions": 7,
-      "mae": 0.023821434078801367,
-      "baseline_mae": 0.02135185185185185,
-      "passed": false,
+      "mae": 0.01699442106155979,
+      "baseline_mae": 0.0235680473372781,
+      "passed": true,
       "rule": "MAE at least 10% below the always-mean baseline"
     }
   },
@@ -265,7 +299,7 @@
       "units": "mm/s"
     },
     "status": "not_trained",
-    "n_rows": 0,
+    "n_rows": 2,
     "metrics": null,
     "chosen_variant": null,
     "limitations": [

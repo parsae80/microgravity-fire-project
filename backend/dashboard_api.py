@@ -237,7 +237,8 @@ from backend.models.train import training_rows as _training_rows, feature_names 
 _UNITS = {'x_o2': 'mole fraction', 'x_co2': 'mole fraction', 'x_he': 'mole fraction', 'pressure_kpa': 'kPa',
           'd0_mm': 'mm', 'flow_cm_s': 'cm/s', 'thickness_mm': 'mm', 'fuel_flow_mg_s': 'mg/s',
           'fuel_fraction': 'fuel mole fraction (burner flow, or chamber for oxygen-fed flames)', 'burner_x_o2': 'O2 mole fraction in burner flow',
-          'o2_flow_mg_s': 'mg/s', 'd_ext_mm': 'mm', 'k_mm2_s': 'mm²/s', 'spread_rate_mm_s': 'mm/s',
+          'o2_flow_mg_s': 'mg/s', 'd_ext_mm': 'mm', 'inv_thickness_mm': '1/mm (1 ÷ sheet thickness)',
+          'material_is_sibal': '1 = SIBAL fabric, 0 = PMMA', 'material_is_pmma': '1 = PMMA', 'k_mm2_s': 'mm²/s', 'spread_rate_mm_s': 'mm/s',
           'fuel_is_heptane': '1 = heptane, 0 = methanol', 'fuel_is_propane': '1 = propane',
           'fuel_is_ethane': '1 = ethane', 'outcome_extinguished': '1 = flame went out', 'outcome_burned': '1 = burned'}
 
@@ -261,7 +262,7 @@ def model_data() -> list[dict]:
         # Reliability for the UI: withheld models failed the publication rule; a served classifier whose final
         # holdout falls below the AUC rule is 'borderline'.
         status = card.get('status', 'not_trained')
-        reliability = ('withheld' if status != 'trained'
+        reliability = ('borderline' if status == 'low_confidence' else 'withheld' if status != 'trained'
                        else 'borderline' if spec.kind == 'classification' and (holdout.get('test_roc_auc') or 1) < 0.7
                        else 'passed')
         result.append({'status': status, 'reliability': reliability, 'cross_validation': cv, 'holdout': holdout,

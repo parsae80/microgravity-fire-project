@@ -22,7 +22,7 @@ def not_trained(spec: ModelSpec) -> dict:
                    else f"error {cv['mae']:.3f} vs baseline {cv['baseline_mae']:.3f}" if cv.get('mae') is not None else '')
             message=f"Withheld: in grouped cross-validation it did not beat the simple baseline{f' ({score})' if score else ''}."
         elif card.get('status')=='not_trained':
-            message=f"Not trained: only {card.get('n_rows',0)} usable tests with all inputs (12 needed)."
+            message=f"Not enough data to train: only {card.get('n_rows',0)} usable tests with all inputs (12 needed)."
     return {'label':spec.label,'status':'withheld' if card and card.get('status')=='insufficient_skill' else 'not_trained',
             'message':message,'kind':spec.kind,'units':spec.units, 'spec_id':spec.id}
 
@@ -32,6 +32,11 @@ def predict_target(artifact: dict[str,Any], inputs: dict, spec: ModelSpec | None
     units = spec.units if spec else artifact.get('units')
     inputs = derive_inputs(artifact['features'], inputs)
     missing = [f for f in artifact['features'] if inputs.get(f) is None]
+    # A material the model was never trained on (e.g. SIBAL for the PMMA-only spread model): say so plainly.
+    only = [f for f in missing if f.startswith('material_is_') and len(FUEL_FEATURES.get(f, {})) == 1]
+    if only:
+        material = next(iter(FUEL_FEATURES[only[0]])).upper()
+        return {'label':label,'kind':kind,'units':units,'status':'out_of_scope','message':f'This model covers {material} only.'}
     if missing:
         # Report fuel features as the fuel the user must choose, e.g. 'fuel_name (heptane or methanol)'.
         missing = [f"fuel_name ({' or '.join(sorted({k for k in FUEL_FEATURES[f] if '-' not in k}))})" if f in FUEL_FEATURES else f
@@ -63,14 +68,21 @@ def predict_target(artifact: dict[str,Any], inputs: dict, spec: ModelSpec | None
             mean=np.asarray(c['mean'],dtype=float);std=np.asarray(c['std'],dtype=float)
             standardized=(np.asarray(features)-mean)/std
             nearest=float(np.min(np.linalg.norm(train-standardized,axis=1)))
-            if nearest>float(c['loo_p95']):
-                coverage={'flag':'extrapolation','distance':nearest,'threshold':c['loo_p95'],'out_of_range':[],'nearest':[]}
+            # Within one standardized unit of a real test always counts as covered (tightly clustered data would
+            # otherwise make the 95th-percentile threshold stricter than the scatter between repeat tests).
+            threshold=max(float(c['loo_p95']),1.0)
+            if nearest>threshold:
+                coverage={'flag':'extrapolation','distance':nearest,'threshold':threshold,'out_of_range':[],'nearest':[]}
     extrapolated=coverage['flag']=='extrapolation'
     names={'x_o2':'O₂','pressure_kpa':'pressure','x_co2':'CO₂','x_he':'helium','d0_mm':'droplet size','fuel_flow_mg_s':'fuel flow',
-           'fuel_fraction':'fuel fraction','flow_cm_s':'airflow','thickness_mm':'thickness','burner_x_o2':'burner O₂','o2_flow_mg_s':'O₂ flow'}
+           'fuel_fraction':'fuel fraction','flow_cm_s':'airflow','thickness_mm':'thickness','burner_x_o2':'burner O₂','o2_flow_mg_s':'O₂ flow','inv_thickness_mm':'thickness'}
     caution=('Outside the tested range' + (f" ({', '.join(names.get(f,f) for f in out)})" if out else ': this combination of inputs is far from any training test')
              + '. Model estimate only; use with caution.')
     base={'label':label,'kind':kind,'units':units,'ranges':ranges,'coverage':coverage,'extrapolated':extrapolated}
+    if artifact.get('low_confidence'):
+        score=artifact.get('validation_summary') or ''
+        base.update(low_data=True, data_note=f"Few data: trained on {artifact.get('n_total', artifact.get('n_rows'))} tests"
+                    + (f"; validation {score}" if score else '') + '. Use with caution.')
     model=artifact['pipeline']
     q=float(artifact['calibration'])
     if kind=='classification':
