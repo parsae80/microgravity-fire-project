@@ -162,7 +162,7 @@ export const PILLARS: Pillar[] = [
       { text: 'PSI has no partial-gravity (Moon or Mars) combustion data yet. FM2 will make the first flame-spread measurements on the Moon.', source: SOURCES.fm2 },
       { text: 'FLARE aims to propose a new screening test because the existing standard has shortcomings in low gravity.', source: SOURCES.flare },
     ],
-    ask: 'Which materials and conditions burn most easily in microgravity, and what does that mean for a Moon base atmosphere?',
+    ask: 'What do the microgravity tests show about the oxygen and airflow limits for flames, and what does that mean for materials in a Moon base atmosphere of 30–34% O₂?',
   },
   {
     id: 'detection',
@@ -226,7 +226,7 @@ export const PILLARS: Pillar[] = [
     gaps: [
       { text: 'Missions beyond low Earth orbit need more reliable detection with strong false-alarm resistance.', source: SOURCES.same },
     ],
-    ask: 'What did SAME and DAFT show about smoke particle sizes, and how should spacecraft smoke detectors change?',
+    ask: 'What did SAME and SAME-R measure about smoke particle sizes from burning cabin materials, and what does that mean for spacecraft smoke detectors?',
   },
   {
     id: 'suppression',
@@ -281,7 +281,7 @@ export const PILLARS: Pillar[] = [
       { text: 'There is no partial-gravity suppression data in PSI; microgravity and 1 g results can only bound Moon and Mars conditions.', source: SOURCES.challenge },
       { text: 'Near Moon-base conditions, the only suppression-relevant tests are FLEX droplets (about 25–34% O₂ at 10.4 psi); none used a cabin material or a full-scale extinguisher.', source: SOURCES.flexPsi },
     ],
-    ask: 'How effective were CO₂, helium and nitrogen at putting out flames in microgravity, and how should an extinguisher be aimed?',
+    ask: 'How well did carbon dioxide and helium put out burning droplets in FLEX, and what does that mean for spacecraft fire suppression?',
   },
 ]
 

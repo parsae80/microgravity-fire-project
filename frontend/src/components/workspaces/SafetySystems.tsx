@@ -49,10 +49,10 @@ export default function SafetySystems() {
       .catch((reason) => setEvidenceError((reason as Error).message))
   }, [])
 
-  // The context card starts collapsed (summary line only); a reader's choice to open it is remembered in this browser only.
-  const [contextOpen, setContextOpen] = useState(false)
+  // The context card starts open; a reader's choice to collapse it is remembered in this browser only.
+  const [contextOpen, setContextOpen] = useState(true)
   useEffect(() => {
-    try { if (localStorage.getItem(CONTEXT_KEY) === 'open') setContextOpen(true) } catch { /* storage unavailable */ }
+    try { if (localStorage.getItem(CONTEXT_KEY) === 'collapsed') setContextOpen(false) } catch { /* storage unavailable */ }
   }, [])
   const toggleContext = () => setContextOpen((open) => {
     try { localStorage.setItem(CONTEXT_KEY, open ? 'collapsed' : 'open') } catch { /* storage unavailable */ }
@@ -113,33 +113,34 @@ export default function SafetySystems() {
       <SafetyEvidence pillar={pillar.id} data={evidence} error={evidenceError} />
     </Card>
 
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-      <Card>
+    <Card>
         <div className="flex items-center gap-2 text-orange-300"><PillarIcon id={pillar.id} className="h-5 w-5" /><h3 className="text-xs font-semibold uppercase tracking-widest">What the research shows</h3></div>
         <p className="mt-2 text-sm text-slate-200">{pillar.summary}</p>
+        <div className="mt-4 space-y-4">
         {([
           ['Measured', 'NASA PSI test data', measuredFindings(pillar.id, evidence), 'border-l-emerald-400 bg-emerald-400/[0.04]', 'text-emerald-300'],
           ['Reported', 'NASA fact sheets & fire-science literature', pillar.findings, 'border-l-orange-400 bg-orange-400/[0.04]', 'text-orange-300'],
-        ] as [string, string, Finding[], string, string][]).filter(([, , items]) => items.length).map(([kind, label, items, box, accent]) => <div key={kind} className="mt-5">
+        ] as [string, string, Finding[], string, string][]).filter(([, , items]) => items.length).map(([kind, label, items, box, accent]) => <section key={kind} aria-label={`${kind} findings`} className="rounded-xl border border-line/70 bg-black/10 p-3">
           <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest">
             <span className={accent}>{kind}</span><span className="text-slate-500">·</span><span className="text-slate-400">{label}</span>
             <span className="ml-auto rounded-full bg-white/5 px-2 py-0.5 text-[10px] tracking-normal text-slate-400">{items.length}</span>
           </p>
-          <ul className="mt-2 space-y-2.5">
-            {items.map((finding) => <li key={finding.text} className={`rounded-lg border border-line/60 border-l-[3px] ${box} px-3 py-2.5`}>
+          <ul className="mt-2 grid gap-2.5 md:grid-cols-2">
+            {items.map((finding) => <li key={finding.text} className={`flex flex-col rounded-lg border border-line/60 border-l-[3px] ${box} px-3 py-2.5`}>
               <p className="text-sm font-medium leading-relaxed text-white">{finding.text}</p>
               {finding.implication && <p className="mt-2 border-t border-white/5 pt-2 text-[13px] leading-relaxed text-slate-400">
                 <span className={`mr-1 text-[10px] font-semibold uppercase tracking-widest ${accent}`}>Why it matters</span>{finding.implication}</p>}
-              <div className="mt-2"><SourceTag source={finding.source} /></div>
+              <div className="mt-auto pt-2"><SourceTag source={finding.source} /></div>
             </li>)}
           </ul>
-        </div>)}
-        <button type="button" onClick={() => openChat(pillar.ask)} className="mt-5 inline-flex items-center gap-2 rounded-full border border-orange-400/60 px-3 py-1.5 text-sm font-medium text-orange-200 hover:bg-orange-500/10">
+        </section>)}
+        </div>
+        <button type="button" onClick={() => openChat(pillar.ask, false)} className="mt-5 inline-flex items-center gap-2 rounded-full border border-orange-400/60 px-3 py-1.5 text-sm font-medium text-orange-200 hover:bg-orange-500/10">
           <span aria-hidden className="h-2 w-2 rounded-full bg-orange-400" />Ask Prometheus AI about {pillar.name.toLowerCase()}
         </button>
-      </Card>
+    </Card>
 
-      <div className="space-y-4">
+    <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Equipment this research informs</h3>
           <ul className="mt-3 space-y-3">
@@ -150,6 +151,7 @@ export default function SafetySystems() {
             </li>)}
           </ul>
         </Card>
+      <div className="space-y-4">
         {keyPublications(pillar.id, entries).length > 0 && <Card>
           <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Key publications</h3>
           <p className="mt-1 text-xs text-slate-400">From the NASA PSI pages of these investigations.</p>

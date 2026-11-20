@@ -67,9 +67,10 @@ interface AppState {
   // Chat side panel (conversations are kept by the panel in localStorage)
   chatOpen: boolean
   setChatOpen: (open: boolean) => void
-  /** Opens the chat; if a message is given it is sent automatically with the current sandbox conditions. */
-  openChat: (message?: string) => void
+  /** Opens the chat; a given message is sent automatically, with the Fire scenarios conditions unless withInputs is false. */
+  openChat: (message?: string, withInputs?: boolean) => void
   pendingChat: string | null
+  pendingChatInputs: boolean
   setPendingChat: (message: string | null) => void
 }
 
@@ -107,7 +108,8 @@ export const useAppStore = create<AppState>((set) => ({
 
   chatOpen: false,
   setChatOpen: (chatOpen) => set({ chatOpen }),
-  openChat: (message) => set({ chatOpen: true, pendingChat: message ?? null }),
+  openChat: (message, withInputs = true) => set({ chatOpen: true, pendingChat: message ?? null, pendingChatInputs: withInputs }),
   pendingChat: null,
+  pendingChatInputs: true,
   setPendingChat: (pendingChat) => set({ pendingChat }),
 }))
