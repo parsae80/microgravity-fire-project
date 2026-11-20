@@ -33,20 +33,31 @@ const dataStatus = (e: InvestigationSummary): DataStatus => (e.n_tests > 0 ? 'te
 const STATUS_LABEL: Record<DataStatus, string> = { tests: 'Has test data', summary: 'Summary records only', catalog: 'Catalog only' }
 const SORTS = { tests: 'Most tests', az: 'Name A–Z', psi: 'PSI ID' } as const
 const STEPS: SafetyFunction[] = ['prevention', 'detection', 'suppression']
-type MatrixColumnId = 'investigation' | 'details' | 'oxygen' | 'pressure' | 'airflow' | 'records'
+type MatrixColumnId = 'investigation' | 'role' | 'objective' | 'hardware' | 'fuel' | 'oxygen' | 'pressure' | 'airflow' | 'changed' | 'sensors' | 'records'
 const MATRIX_COLUMNS: { id: MatrixColumnId; label: string }[] = [
-  { id: 'investigation', label: 'Investigation' }, { id: 'details', label: 'Study details' }, { id: 'oxygen', label: 'Ambient O₂' },
-  { id: 'pressure', label: 'Pressure' }, { id: 'airflow', label: 'Airflow' }, { id: 'records', label: 'Available data' },
+  { id: 'investigation', label: 'Investigation' }, { id: 'role', label: 'Fire-safety role' }, { id: 'objective', label: 'Objective' },
+  { id: 'hardware', label: 'Hardware / platform' }, { id: 'fuel', label: 'Fuel / sample' }, { id: 'oxygen', label: 'Ambient O₂' },
+  { id: 'pressure', label: 'Pressure' }, { id: 'airflow', label: 'Airflow' }, { id: 'changed', label: 'Changed between tests' },
+  { id: 'sensors', label: 'Sensors / measurements' }, { id: 'records', label: 'Available data' },
 ]
 
 const list = (values: (string | null | undefined)[] | undefined) => (values ?? []).filter(Boolean).join(', ')
+const shorten = (value: string, limit = 88) => {
+  const compact = value.replace(/\s+/g, ' ').trim()
+  return compact.length > limit ? `${compact.slice(0, limit - 1).trimEnd()}…` : compact
+}
 function matrixSortValue(e: InvestigationSummary, key: MatrixColumnId): string | number | null {
   switch (key) {
     case 'investigation': return e.investigation_id
-    case 'details': return [e.safety_functions.join(', '), e.objective || e.psi_page?.objective, e.hardware, list(e.fuels), e.sample_shape, list(e.varied_vars), list(e.sensors)].filter(Boolean).join(' ')
+    case 'role': return e.safety_functions.join(', ')
+    case 'objective': return e.objective || e.psi_page?.objective || null
+    case 'hardware': return `${e.hardware} ${e.platform ?? ''}`
+    case 'fuel': return `${list(e.fuels)} ${e.sample_shape ?? ''}`
     case 'oxygen': return e.ranges?.x_o2?.[0] ?? null
     case 'pressure': return e.ranges?.pressure_kpa?.[0] ?? null
     case 'airflow': return e.ranges?.flow_cm_s?.[0] ?? null
+    case 'changed': return list(e.varied_vars) || list(e.measured_variation?.varied) || null
+    case 'sensors': return `${list(e.sensors)} ${list(e.measurement_types)}`.trim() || null
     case 'records': return e.n_tests
   }
 }
@@ -351,10 +362,10 @@ export default function EvidenceExplorer() {
     <section ref={matrixRef} id="all-investigations-matrix" aria-labelledby="all-investigations-heading" className="scroll-mt-5 space-y-3">
       <div>
         <h3 id="all-investigations-heading" className="font-display text-xl font-semibold text-white">All-investigations comparison matrix</h3>
-        <p className="mt-1 text-sm text-slate-400">A full-catalog comparison, independent of the search and filters above. Descriptive fields are combined per investigation; scroll horizontally for conditions and data coverage.</p>
+        <p className="mt-1 text-sm text-slate-400">A compact view of the full catalog, independent of the search and filters above. Scroll horizontally to compare all fields.</p>
       </div>
       <div className="max-h-[75vh] overflow-auto rounded-xl border border-line bg-panel">
-        <table className="w-full min-w-[1180px] border-collapse text-left text-xs">
+        <table className="w-full min-w-[1500px] border-collapse text-left text-xs">
           <caption className="sr-only">Comparison of all NASA combustion investigations by purpose, apparatus, fuel, conditions, and data availability.</caption>
           <thead className="sticky top-0 z-10 bg-slate-900 text-slate-200">
             <tr className="border-b border-line">
@@ -385,19 +396,14 @@ export default function EvidenceExplorer() {
                 {e.title && <span className="mt-1 block max-w-48 whitespace-normal font-normal text-slate-400">{e.title}</span>}
               </th>
               <td className="px-3 py-3 capitalize">{e.safety_functions.join(', ') || '—'}</td>
-              <td className="min-w-[620px] whitespace-normal px-3 py-3">
-                <dl className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
-                  <div><dt className="inline font-semibold text-slate-400">Role: </dt><dd className="inline capitalize">{e.safety_functions.join(', ') || '—'}</dd></div>
-                  <div><dt className="inline font-semibold text-slate-400">Hardware: </dt><dd className="inline">{e.hardware}{e.platform ? ` · ${e.platform}` : ''}</dd></div>
-                  <div className="sm:col-span-2"><dt className="inline font-semibold text-slate-400">Objective: </dt><dd className="inline leading-relaxed">{objective || 'Not documented'}</dd></div>
-                  <div className="sm:col-span-2"><dt className="inline font-semibold text-slate-400">Fuel / sample: </dt><dd className="inline">{fuelSample || '—'}</dd></div>
-                  <div className="sm:col-span-2"><dt className="inline font-semibold text-slate-400">Changed between tests: </dt><dd className="inline">{changed || '—'}</dd></div>
-                  <div className="sm:col-span-2"><dt className="inline font-semibold text-slate-400">Sensors / measurements: </dt><dd className="inline">{sensors || '—'}</dd></div>
-                </dl>
-              </td>
+              <td title={objective || undefined} className="max-w-64 whitespace-normal px-3 py-3 leading-relaxed">{shorten(objective || 'Not documented', 110)}</td>
+              <td title={`${e.hardware}${e.platform ? ` · ${e.platform}` : ''}`} className="max-w-48 whitespace-normal px-3 py-3">{shorten(`${e.hardware}${e.platform ? ` · ${e.platform}` : ''}`, 72)}</td>
+              <td title={fuelSample || undefined} className="max-w-52 whitespace-normal px-3 py-3">{fuelSample ? shorten(fuelSample, 82) : '—'}</td>
               <td className="whitespace-nowrap px-3 py-3">{oxygen ? `${oxygen}%` : '—'}</td>
               <td className="whitespace-nowrap px-3 py-3">{pressure ? `${pressure} psi` : '—'}</td>
               <td className="whitespace-nowrap px-3 py-3">{airflow ? `${airflow} cm/s` : '—'}</td>
+              <td title={changed || undefined} className="max-w-48 whitespace-normal px-3 py-3">{changed ? shorten(changed, 76) : '—'}</td>
+              <td title={sensors || undefined} className="max-w-52 whitespace-normal px-3 py-3">{sensors ? shorten(sensors, 82) : '—'}</td>
               <td className="whitespace-nowrap px-3 py-3">{rows || (e.status && e.status !== 'archived' ? e.status : 'Catalog only')}</td>
             </tr>
           })}</tbody>

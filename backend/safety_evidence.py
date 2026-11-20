@@ -170,6 +170,45 @@ def particle_sizes() -> dict[str, Any]:
                        '(SAME-R), with the earlier SAME baseline results.'}
 
 
+# SPICE final report (PSI-107), Table 1: laminar smoke points of non-buoyant jet flames in co-flowing air on the ISS.
+# fuel, burner diameter range (mm), co-flow range (cm/s), smoke-point flame length range (mm), fuel flow range (mg/s), n.
+SPICE_SMOKE_POINTS = [
+    ('Ethylene', (0.76, 1.6), (18, 58), (37, 105), (1.62, 3.89), 6),
+    ('Propane', (0.76, 1.6), (16, 45), (46, 105), (1.80, 3.84), 6),
+    ('Propylene', (0.41, 1.6), (5.4, 57), (13, 59), (0.39, 1.73), 20),
+    ('Propylene 75% (N₂)', (0.76, 1.6), (13, 65), (15, 44), (0.64, 1.98), 13),
+    ('Propylene 50% (N₂)', (0.76, 1.6), (11, 49), (22, 50), (1.45, 3.29), 7),
+]
+SPICE_REPORT = {'label': 'SPICE final report, Table 1 (PSI-107)', 'url': 'https://doi.org/10.60555/9kbh-e962'}
+
+
+def spice_smoke_points() -> dict[str, Any]:
+    rows = [{'fuel': f, 'burner_mm': list(d), 'coflow_cm_s': list(u), 'smoke_point_mm': list(l), 'fuel_flow_mg_s': list(m), 'n': n}
+            for f, d, u, l, m, n in SPICE_SMOKE_POINTS]
+    return {'rows': rows, 'total': sum(r['n'] for r in rows), 'source': SPICE_REPORT,
+            'reading': 'The smoke point is the flame length at which a flame starts to release soot (smoke). Shorter '
+                       'smoke points mean a fuel smokes sooner. Each bar spans the smoke points SPICE measured for that '
+                       'fuel across burner sizes and co-flow speeds.',
+            'implication': 'How soon a flame smokes depends on the fuel and the airflow: faster co-flow lengthened smoke '
+                           'points, so in still air a fire can start releasing detectable smoke while it is still small. '
+                           'Smoke point is also one of the properties ACME BRE used to make a gas flame behave like a real material.',
+            'limits': ['Gas-jet flames of four fuels, not burning cabin materials.',
+                       'Ranges summarise several burner diameters and co-flow speeds; individual points are only plotted in the report.']}
+
+
+def spice_test_points(df: pd.DataFrame) -> list[dict[str, Any]]:
+    """Every SPICE test in the PSI-107 table: co-flow speed, fuel flow, nozzle diameter and fuel (with dilution)."""
+    s = df[df['investigation_id'].eq('SPICE')].dropna(subset=['flow_cm_s', 'fuel_flow_mg_s'])
+    s = s[s['fuel_flow_mg_s'].gt(0)]
+    out = []
+    for r in s.itertuples():
+        frac = float(r.fuel_fraction) if pd.notna(r.fuel_fraction) else 1.0
+        fuel = str(r.fuel_name).capitalize() + ('' if frac >= 0.999 else f' {round(frac * 100)}% (N₂)')
+        out.append({'test_id': r.test_id, 'fuel': fuel, 'coflow_cm_s': _num(r.flow_cm_s), 'fuel_flow_mg_s': _num(r.fuel_flow_mg_s),
+                    'nozzle_mm': round(float(r.nozzle_diameter_mm), 2) if pd.notna(r.nozzle_diameter_mm) else None})
+    return out
+
+
 def smoke_size_factors() -> dict[str, Any]:
     """How much each factor changes the smoke's diameter of average mass, from the SAME-R report.
     Material spread is computed from Table 1 (unaged); the others are stated in the report text for Figures 7-9."""
@@ -211,6 +250,8 @@ def detection(df: pd.DataFrame) -> dict[str, Any]:
                    '(July 16 – September 9, 2010); the table also lists the aging re-measurements.',
         'particle_sizes': particle_sizes(),
         'size_factors': smoke_size_factors(),
+        'smoke_points': spice_smoke_points(),
+        'spice_points': spice_test_points(df),
         'samer_points': [{'test_id': r.test_id, 'material': str(r.fuel_name), 'flow_cm_s': _num(r.flow_cm_s),
                           'aging_s': _num(r.net_aging_s), 'aged': bool(r.aging_measurement) if pd.notna(r.aging_measurement) else False,
                           'heating': r.heating_level if isinstance(r.heating_level, str) else None}

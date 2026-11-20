@@ -628,6 +628,60 @@ function SizeFactors({ data }: { data: NonNullable<NonNullable<Evidence['detecti
   </div>
 }
 
+const FUEL_COLOR: Record<string, string> = { Ethylene: '#3987e5', Propane: '#d95926', Propylene: '#199e70',
+  'Propylene 75% (N₂)': '#c98500', 'Propylene 50% (N₂)': '#9b6ad6', Methane: '#94a3b8' }
+
+function SmokePoints({ data }: { data: NonNullable<NonNullable<Evidence['detection']>['smoke_points']> }) {
+  const rows = [...data.rows].sort((a, b) => a.smoke_point_mm[0] - b.smoke_point_mm[0])
+  const label = (r: (typeof rows)[number]) => `${r.fuel} (${r.n})`
+  const soonest = rows[0]
+  return <div className="space-y-2">
+    <Kicker>SPICE · when a flame starts to smoke</Kicker>
+    <Headline><span className="text-emerald-300">{soonest.fuel}</span> flames began releasing soot at flame lengths as short as <span className="text-amber-300">{soonest.smoke_point_mm[0]} mm</span>; ethylene and propane only above 37–46 mm ({data.total} smoke points measured on the ISS).</Headline>
+    <p className="text-sm leading-relaxed text-slate-300">{data.reading}</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <FilterPlot
+        data={rows.map((r) => ({ type: 'bar', orientation: 'h', name: r.fuel, y: [label(r)], base: [r.smoke_point_mm[0]], x: [r.smoke_point_mm[1] - r.smoke_point_mm[0]], width: 0.5,
+          marker: { color: FUEL_COLOR[r.fuel] ?? '#94a3b8', line: { color: SURFACE, width: 2 } },
+          customdata: [[r.smoke_point_mm[0], r.smoke_point_mm[1], r.coflow_cm_s.join('–'), r.burner_mm.join('–'), r.fuel_flow_mg_s.join('–'), r.n]],
+          hovertemplate: '<b>%{y}</b><br>smoke point %{customdata[0]}–%{customdata[1]} mm<br>co-flow %{customdata[2]} cm/s · burner %{customdata[3]} mm<br>fuel flow %{customdata[4]} mg/s<extra></extra>' }))}
+        layout={{ ...LAYOUT, autosize: true, height: 290, margin: { l: 170, r: 24, t: 12, b: 56 }, barmode: 'overlay',
+          xaxis: { ...AXIS, title: { text: 'Smoke-point flame length (mm), shorter = smokes sooner', font: { color: '#d4d4d4' } }, range: [0, 112] },
+          yaxis: { ...AXIS, type: 'category', categoryarray: rows.map(label), autorange: 'reversed', showgrid: false } }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      <p className="px-2 pb-1 text-xs text-slate-400">Bars span the measured range across burner sizes and co-flow speeds; the number in brackets is how many smoke points were found.</p>
+    </div>
+    <p className="text-sm text-slate-300"><span className="font-semibold text-slate-100">Why it matters: </span>{data.implication}</p>
+    <Limits items={data.limits} />
+    <a href={data.source.url} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{data.source.label} ↗</a>
+  </div>
+}
+
+function SpiceMap({ points }: { points: NonNullable<NonNullable<Evidence['detection']>['spice_points']> }) {
+  const fuels = Object.keys(FUEL_COLOR).filter((f) => points.some((p) => p.fuel === f))
+  const nozzleSymbol = (mm: number | null) => (mm == null ? 'circle' : mm < 0.5 ? 'circle' : mm < 1 ? 'square' : 'diamond')
+  return <div className="space-y-2">
+    <Kicker>Where SPICE tested · co-flow and fuel flow</Kicker>
+    <Headline>SPICE ran <span className="text-sky-300">{points.length} gas-jet flames</span> at co-flow speeds of {Math.round(Math.min(...points.map((p) => p.coflow_cm_s)))}–{Math.round(Math.max(...points.map((p) => p.coflow_cm_s)))} cm/s, stepping fuel flow and airflow to find each smoke point.</Headline>
+    <p className="text-sm leading-relaxed text-slate-300">Each point is one SPICE test from the PSI table: the air speed around the flame and the fuel flow. Shape shows the nozzle size. The PSI table lists conditions only; the smoke points found are summarised in the chart above.</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <FilterPlot
+        data={fuels.map((f) => {
+          const pts = points.filter((p) => p.fuel === f)
+          return { type: 'scatter', mode: 'markers', name: f, x: pts.map((p) => p.coflow_cm_s), y: pts.map((p) => p.fuel_flow_mg_s),
+            marker: { size: 8, color: FUEL_COLOR[f], symbol: pts.map((p) => nozzleSymbol(p.nozzle_mm)), line: { color: SURFACE, width: 1 }, opacity: 0.85 },
+            customdata: pts.map((p) => [p.nozzle_mm ?? '—']),
+            hovertemplate: `<b>${f}</b><br>co-flow %{x:.1f} cm/s · fuel %{y:.2f} mg/s<br>nozzle %{customdata[0]} mm<extra></extra>` }
+        })}
+        layout={{ ...LAYOUT, autosize: true, height: 320, margin: { l: 64, r: 16, t: 12, b: 56 },
+          xaxis: { ...AXIS, title: { text: 'Co-flow air speed (cm/s)', font: { color: '#d4d4d4' } }, rangemode: 'tozero' },
+          yaxis: { ...AXIS, title: { text: 'Fuel flow (mg/s)', font: { color: '#d4d4d4' } }, rangemode: 'tozero' } }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      <p className="px-2 pb-1 text-xs text-slate-400">Shapes: ● 0.41 mm, ■ 0.76 mm, ◆ 1.6 mm nozzle.</p>
+    </div>
+  </div>
+}
+
 function SamerEnvelope({ points }: { points: NonNullable<NonNullable<Evidence['detection']>['samer_points']> }) {
   const materials = Object.keys(MATERIAL_COLOR).filter((m) => points.some((p) => p.material === m))
   // Deterministic vertical jitter so tests at the same airflow do not overlap.
@@ -687,6 +741,8 @@ function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
     {data.samer_points && data.samer_points.length > 0 && <><Divider /><SamerEnvelope points={data.samer_points} /></>}
     {data.particle_sizes && <><Divider /><ParticleSizes data={data.particle_sizes} /></>}
     {data.size_factors && <><Divider /><SizeFactors data={data.size_factors} /></>}
+    {data.smoke_points && <><Divider /><SmokePoints data={data.smoke_points} /></>}
+    {data.spice_points && data.spice_points.length > 0 && <><Divider /><SpiceMap points={data.spice_points} /></>}
     <Divider />
     <section className="space-y-2">
       <Kicker>Measured particle findings (SAME)</Kicker>

@@ -47,6 +47,7 @@ export const SOURCES = {
   cfiPsi: { label: 'CFI PSI page, research impacts', url: 'https://doi.org/10.60555/m6pj-a914' },
   flameDesign: { label: 'ACME Flame Design final report (PSI-10)', url: 'https://doi.org/10.60555/w4zy-bt45' },
   spiceReport: { label: 'SPICE final report (PSI-107)', url: 'https://doi.org/10.60555/9kbh-e962' },
+  slicePsi: { label: 'SLICE PSI page (PSI-106)', url: 'https://doi.org/10.60555/pm12-rg61' },
   guide: { label: 'A Researcher’s Guide to ISS Combustion Science (NASA, 2015)', url: 'https://www.nasa.gov/missions/station/a-researchers-guide-to-combustion-science/' },
   hrr: { label: 'Babrauskas & Peacock 1992 (NIST)', url: 'https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=913061' },
   coneCal: { label: 'NBSIR 82-2611 cone calorimeter (NBS)', url: 'https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nbsir82-2611.pdf' },
@@ -124,6 +125,11 @@ export const PILLARS: Pillar[] = [
         text: 'ACME Flame Design showed that steady flames are possible without buoyancy: some spherical gas flames on the ISS burned at steady state for up to 870 s (14.5 minutes).',
         implication: 'A small fire in still microgravity air does not necessarily burn itself out; it can persist for many minutes and must be found and put out.',
         source: SOURCES.flameDesign,
+      },
+      {
+        text: 'SLICE studied how gas-jet flames stay attached to or lift off their burner in microgravity, aiming to find the liftoff velocity limits for different fuels and burner sizes, with and without nitrogen dilution; its PSI page lists insights into flame stability among its fire-safety impacts.',
+        implication: 'How much flow detaches a small gas flame from its source matters for judging how ventilation affects a gas-leak fire in a cabin.',
+        source: SOURCES.slicePsi,
       },
       {
         text: 'In slow airflow, flames over solids can spread preferentially into the oncoming flow, the opposite of normal gravity, and an external radiant heat flux makes materials ignite and spread faster.',
@@ -522,6 +528,14 @@ export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidenc
     out.push({ source: src,
       text: `${d.samer_counts.aging_measurements} of ${d.samer_counts.tests} SAME-R measurements re-sampled smoke after it had aged.`,
       implication: 'Smoke changes on its way to a detector (in SAME, particle numbers fell while mass stayed steady), so transport time and placement matter.' })
+    const sp = d.smoke_points
+    if (sp && sp.rows.length) {
+      const sorted = [...sp.rows].sort((a, b) => a.smoke_point_mm[0] - b.smoke_point_mm[0])
+      const first = sorted[0], eth = sp.rows.find((r) => r.fuel === 'Ethylene')
+      out.push({ source: { label: sp.source.label, url: sp.source.url },
+        text: `Of ${sp.total} smoke points SPICE measured on the ISS, ${first.fuel.toLowerCase()} flames began releasing soot at flame lengths as short as ${first.smoke_point_mm[0]} mm${eth ? `, while ethylene needed at least ${eth.smoke_point_mm[0]} mm` : ''}; faster co-flow lengthened smoke points.`,
+        implication: 'Sootier fuels and still air make a fire release smoke sooner, which affects how early a smoke detector can respond.' })
+    }
     const factors = d.size_factors?.factors ?? []
     const mat = factors.find((f) => f.factor === 'Material')
     if (mat) out.push({ source: { label: 'SAME-R report, Table 1 (NTRS 20140006579)', url: d.size_factors?.source.url },

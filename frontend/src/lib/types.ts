@@ -398,6 +398,11 @@ export interface SafetyEvidence {
       factors: { factor: string; low: number; high: number; basis: string; note: string }[]
       reading: string; implication: string; source: { label: string; url: string }
     }
+    smoke_points?: {
+      rows: { fuel: string; burner_mm: number[]; coflow_cm_s: number[]; smoke_point_mm: number[]; fuel_flow_mg_s: number[]; n: number }[]
+      total: number; source: { label: string; url: string }; reading: string; implication: string; limits: string[]
+    }
+    spice_points?: { test_id: string; fuel: string; coflow_cm_s: number; fuel_flow_mg_s: number; nozzle_mm: number | null }[]
     samer_points?: { test_id: string; material: string; flow_cm_s: number; aging_s: number; aged: boolean; heating: string | null }[]
     particle_sizes?: {
       rows: { material: string; state: string; geometric_mean_um: number | null; count_mean_um: number | null
