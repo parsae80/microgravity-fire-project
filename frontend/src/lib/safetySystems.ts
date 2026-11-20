@@ -13,7 +13,7 @@ export interface Source {
 
 const PDF = 'https://www.nasa.gov/wp-content/uploads/2025/07/'
 export const SOURCES = {
-  challenge: { label: 'Space Apps challenge' },
+  challenge: { label: 'NASA Space Apps 2026 challenge: Flame in Freefall', url: 'https://www.spaceappschallenge.org/2026/challenges/flame-in-freefall/?tab=details' },
   bass: { label: 'BASS fact sheet', url: `${PDF}burning-and-suppression-of-solids-bass.pdf` },
   flex: { label: 'FLEX fact sheet', url: `${PDF}flame-extinguishment-experiment-flex.pdf` },
   same: { label: 'SAME fact sheet', url: `${PDF}smoke-aerosol-measurement-experiment-same.pdf` },
@@ -37,6 +37,14 @@ export const SOURCES = {
   detector: { label: 'NASA spinoff: Fire Detector', url: 'https://spinoff.nasa.gov/node/9407' },
   fireAttire: { label: 'NASA spinoff: New Technology for Fire Attire', url: 'https://spinoff.nasa.gov/node/9918' },
   airTanks: { label: 'NASA spinoff: Fireman’s air tanks', url: 'https://spinoff.nasa.gov/node/9582' },
+  saffireImpact: { label: 'Saffire-I PSI page, research impacts', url: 'https://doi.org/10.60555/0t15-1z43' },
+  bass2Psi: { label: 'BASS-II PSI page, research impacts', url: 'https://doi.org/10.60555/4qc4-de67' },
+  bassPsi: { label: 'BASS PSI page, research impacts', url: 'https://doi.org/10.60555/58h4-dy80' },
+  samePsi: { label: 'SAME PSI page, research impacts', url: 'https://doi.org/10.60555/gd4k-8h62' },
+  flexImpact: { label: 'FLEX PSI page, research impacts', url: 'https://doi.org/10.60555/mbq8-0451' },
+  cldPsi: { label: 'ACME CLD PSI page, research impacts', url: 'https://doi.org/10.60555/23e1-9950' },
+  efieldPsi: { label: 'ACME E-FIELD PSI page, research impacts', url: 'https://doi.org/10.60555/se5a-8c73' },
+  cfiPsi: { label: 'CFI PSI page, research impacts', url: 'https://doi.org/10.60555/m6pj-a914' },
   flameDesign: { label: 'ACME Flame Design final report (PSI-10)', url: 'https://doi.org/10.60555/w4zy-bt45' },
   spiceReport: { label: 'SPICE final report (PSI-107)', url: 'https://doi.org/10.60555/9kbh-e962' },
   guide: { label: 'A Researcher’s Guide to ISS Combustion Science (NASA, 2015)', url: 'https://www.nasa.gov/missions/station/a-researchers-guide-to-combustion-science/' },
@@ -69,6 +77,13 @@ export interface EvidenceTiers {
   unavailable: string[]
 }
 
+export interface EarthUse {
+  setting: string
+  text: string
+  investigations: string[]
+  source: Source
+}
+
 export interface Pillar {
   id: SafetyFunction
   tiers: EvidenceTiers
@@ -78,6 +93,8 @@ export interface Pillar {
   findings: Finding[]
   equipment: Equipment[]
   gaps: Finding[]
+  /** Where this step's space research applies to fire safety on Earth (from PSI "Research impacts" and NASA sources). */
+  earth: EarthUse[]
   ask: string
 }
 
@@ -176,6 +193,20 @@ export const PILLARS: Pillar[] = [
         investigations: ['BASS-II', 'Saffire-III', 'ACME-BRE'],
       },
     ],
+    earth: [
+      {
+        setting: 'Mines, airplanes and submarines',
+        text: 'Saffire’s fires in a small sealed vehicle inform fire prevention in other closed spaces on Earth, such as mines, airplanes and submarines.',
+        investigations: ['Saffire-I', 'Saffire-II', 'Saffire-III'],
+        source: SOURCES.saffireImpact,
+      },
+      {
+        setting: 'Wildfires and building fires',
+        text: 'Flames without buoyancy are simpler, so BASS and BASS-II test fire models that are then used for flames on Earth, such as wildfires, building fires and energy recovery from waste.',
+        investigations: ['BASS', 'BASS-II'],
+        source: SOURCES.bass2Psi,
+      },
+    ],
     gaps: [
       { text: 'PSI has no partial-gravity (Moon or Mars) combustion data yet. LUCI (lunar-g combustion) and FM2, the first flame-spread measurements on the Moon, are expected to add some.', source: SOURCES.fm2 },
       { text: 'FLARE aims to propose a new screening test because the existing standard has shortcomings in low gravity.', source: SOURCES.flare },
@@ -256,6 +287,26 @@ export const PILLARS: Pillar[] = [
         investigations: ['Saffire-VI'],
       },
     ],
+    earth: [
+      {
+        setting: 'Submarines and underwater labs',
+        text: 'Smoke detectors developed from SAME, and the P-Trak counter redesigned in DAFT, can serve other extreme environments such as submarines and underwater laboratories, where accurate smoke detection saves lives.',
+        investigations: ['SAME', 'SAME-R', 'DAFT'],
+        source: SOURCES.samePsi,
+      },
+      {
+        setting: 'Mines and industry',
+        text: 'A 1970s NASA smoke detector for the Space Shuttle could tell smoke from dust, giving fewer nuisance alarms; it found uses in industry such as mining.',
+        investigations: [],
+        source: SOURCES.detector,
+      },
+      {
+        setting: 'Aircraft cabins',
+        text: 'A NASA Glenn detector that senses particles and gases together beat current aircraft smoke detectors in false-alarm rejection and real-fire detection in tests with the FAA.',
+        investigations: [],
+        source: SOURCES.guide,
+      },
+    ],
     gaps: [
       { text: 'Missions beyond low Earth orbit need more reliable detection with strong false-alarm resistance.', source: SOURCES.same },
     ],
@@ -325,6 +376,26 @@ export const PILLARS: Pillar[] = [
         investigations: ['FLEX'],
       },
     ],
+    earth: [
+      {
+        setting: 'Halon replacement on Earth',
+        text: 'Fine-water-mist extinguishers developed for the ISS replace banned Halon systems and have practical uses on Earth.',
+        investigations: [],
+        source: SOURCES.guide,
+      },
+      {
+        setting: 'Submarines and high-altitude aircraft',
+        text: 'FLEX results on CO₂, helium and SF₆ can improve fire safety in confined or low-pressure spaces such as submarines and high-altitude aircraft, and lead to suppressants with fewer toxic by-products.',
+        investigations: ['FLEX'],
+        source: SOURCES.flexImpact,
+      },
+      {
+        setting: 'Fire-suppression modeling',
+        text: 'Knowing what makes diffusion flames go out, measured in ACME CLD without buoyancy, is critical to suppressing fires on Earth.',
+        investigations: ['ACME-CLD', 'ACME-Flame-Design'],
+        source: SOURCES.cldPsi,
+      },
+    ],
     gaps: [
       { text: 'There is no partial-gravity suppression data in PSI; microgravity and 1 g results can only bound Moon and Mars conditions.', source: SOURCES.challenge },
       { text: 'Water-mist extinguishers now fly on the ISS, but none of the PSI investigations loaded here has water-mist suppression data to compare with FLEX’s inert gases.', source: SOURCES.guide },
@@ -343,7 +414,7 @@ export const ATMOSPHERES = [
 
 export interface Spinoff {
   name: string
-  pillar: SafetyFunction | 'protection'
+  pillar: SafetyFunction | 'protection' | 'energy'
   text: string
   sources: Source[]
 }
@@ -366,6 +437,12 @@ export const SPINOFFS: Spinoff[] = [
     pillar: 'protection',
     text: 'Fire-resistant materials first developed for spacesuits and spacecraft were used in lighter protective clothing, and lighter composite air tanks came from astronaut breathing systems.',
     sources: [SOURCES.challenge, SOURCES.fireAttire, SOURCES.airTanks],
+  },
+  {
+    name: 'Cleaner engines and power plants',
+    pillar: 'energy',
+    text: 'The same flames teach cleaner combustion: Flame Design is informing future coal power plants, E-FIELD shows electric fields can cut pollutants, and cool-flame studies (CFI) guide efficient low-emission engines.',
+    sources: [SOURCES.flameDesign, SOURCES.efieldPsi, SOURCES.cfiPsi],
   },
 ]
 

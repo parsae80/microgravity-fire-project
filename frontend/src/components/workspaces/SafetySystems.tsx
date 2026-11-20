@@ -8,7 +8,7 @@ import { useAppStore } from '@/store/useAppStore'
 import { Card, Notice } from '@/components/ui'
 import SafetyEvidence, { CoverageMap } from './SafetyEvidence'
 
-function PillarIcon({ id, className = 'h-6 w-6' }: { id: SafetyFunction | 'protection'; className?: string }) {
+function PillarIcon({ id, className = 'h-6 w-6' }: { id: SafetyFunction | 'protection' | 'energy' | 'earth'; className?: string }) {
   const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
@@ -16,6 +16,8 @@ function PillarIcon({ id, className = 'h-6 w-6' }: { id: SafetyFunction | 'prote
       {id === 'detection' && <path {...common} d="M4 12a8 8 0 0116 0M7.5 12a4.5 4.5 0 019 0M12 12v.01M12 16v5" />}
       {id === 'suppression' && <path {...common} d="M12 3c3 4 6 7 6 11a6 6 0 01-12 0c0-4 3-7 6-11zM9 15a3 3 0 003 3" />}
       {id === 'protection' && <path {...common} d="M6 4h12l-1 6H7L6 4zm1 6l-1 10h12l-1-10M10 14h4" />}
+      {id === 'energy' && <path {...common} d="M13 2L5 13h6l-1 9 8-11h-6l1-9z" />}
+      {id === 'earth' && <path {...common} d="M12 3a9 9 0 100 18 9 9 0 000-18zM3.5 9h17M3.5 15h17M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9M12 3C9.5 5.5 8.5 8.5 8.5 12s1 6.5 3.5 9" />}
     </svg>
   )
 }
@@ -175,6 +177,19 @@ export default function SafetySystems() {
       </div>
     </div>
 
+    {pillar.earth.length > 0 && <Card>
+      <div className="flex items-center gap-2 text-emerald-300"><PillarIcon id="earth" className="h-5 w-5" /><h3 className="text-xs font-semibold uppercase tracking-widest">{pillar.name} on Earth</h3></div>
+      <p className="mt-1 text-sm text-slate-300">Where this space research applies to fire safety back on Earth, as stated by NASA.</p>
+      <ul className={`mt-3 grid gap-3 md:grid-cols-2 ${pillar.earth.length > 2 ? "xl:grid-cols-3" : ""}`}>
+        {pillar.earth.map((use) => <li key={use.setting} className="flex flex-col rounded-xl border border-line/70 border-l-[3px] border-l-emerald-400 bg-emerald-400/[0.04] p-3">
+          <p className="font-semibold text-white">{use.setting}</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-300">{use.text}</p>
+          {use.investigations.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{use.investigations.map(chip)}</div>}
+          <div className="mt-auto pt-2"><SourceTag source={use.source} /></div>
+        </li>)}
+      </ul>
+    </Card>}
+
     <Card>
       <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">How strong is the evidence?</h3>
       {error ? <div className="mt-3"><Notice tone="error">Could not load investigations: {error}</Notice></div>
@@ -216,7 +231,7 @@ export default function SafetySystems() {
           Even 30% is more than a 40% increase over Earth’s air, making materials much more flammable, so all three steps need data at these conditions.
           The app uses this <span className="font-medium text-amber-200">30–34% O₂, 8.2–10.2 psi</span> band for Mission relevance; Fire scenarios predict at 30% and 10.2 psi.
         </p>
-        <div className="mt-2 flex flex-wrap gap-1.5"><SourceTag source={{ label: 'Space Apps challenge' }} /><SourceTag source={SOURCES.brePsi} /></div>
+        <div className="mt-2 flex flex-wrap gap-1.5"><SourceTag source={SOURCES.challenge} /><SourceTag source={SOURCES.brePsi} /></div>
         {evidence?.coverage && <div className="mt-5 border-t border-line/70 pt-4">
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-300">Where the PSI tests sit vs these atmospheres</h4>
           <CoverageMap data={evidence.coverage} highlight={COVERAGE_FOCUS[pillar.id]} focusLabel={pillar.name} />
@@ -228,7 +243,7 @@ export default function SafetySystems() {
       <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Beyond the three steps</p>
       <h3 id="spinoffs-title" className="mt-1 font-display text-lg font-semibold text-white">Back on Earth</h3>
       <p className="mt-1 text-sm text-slate-300">Space fire-safety work has also improved fire safety on the ground.</p>
-      <div className="mt-3 grid gap-3 md:grid-cols-3">
+      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {SPINOFFS.map((item) => <Card key={item.name}>
           <div className="flex items-center gap-2 text-orange-300"><PillarIcon id={item.pillar} className="h-5 w-5" /><p className="font-semibold text-white">{item.name}</p></div>
           <p className="mt-2 text-sm leading-relaxed text-slate-300">{item.text}</p>

@@ -133,6 +133,7 @@ export default function MissionRanking() {
         {flow && <span>Airflow past a fire <strong className="text-white">{flow.buoyant_cm_s > 0.05 ? `${flow.buoyant_cm_s.toFixed(1)} cm/s buoyant` : 'still air'}</strong> with ventilation off, <strong className="text-white">~{flow.ventilation_cm_s} cm/s</strong> with it on</span>}
         {habitat.assumption && <span className="text-amber-200">* Assumed atmosphere</span>}
       </div>}
+      {habitat && (habitat.gravity_g ?? 0) >= 0.95 && <p className="mt-2 text-xs text-slate-400">Earth confined spaces in 1 g: buoyancy is present, so the space tests rank by how well their conditions and findings carry over. The pressure band spans an airliner cabin (up to 8,000 ft cabin altitude) to sea level, as in a submarine.</p>}
       {habitat?.x_o2_range && <p className="mt-2 text-xs text-slate-400">Band from the challenge (“30% O₂ or greater”) and the NASA exploration atmospheres listed in the ACME BRE objectives (10.2 psia / 26.5% and 8.2 psia / 34% O₂). Fire scenarios use 30% at 10.2 psi.</p>}
     </div>
     {error && <Notice tone="error">Mission ranking is unavailable: {error}</Notice>}

@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 # Sources (the URL written in each corpus file).
-_CHALLENGE = 'NASA Space Apps 2026 challenge: Flame in Freefall'
+_CHALLENGE = 'https://www.spaceappschallenge.org/2026/challenges/flame-in-freefall/?tab=details'  # NASA Space Apps 2026 challenge: Flame in Freefall
 _OVERVIEW = 'https://www.nasa.gov/glenn/glenn-expertise-space-exploration/physical-sciences-program/combustion-science/'
 _PDF = 'https://www.nasa.gov/wp-content/uploads/2025/07/'
 _BASS = _PDF + 'burning-and-suppression-of-solids-bass.pdf'

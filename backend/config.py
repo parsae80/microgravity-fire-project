@@ -57,6 +57,11 @@ HABITATS = {
     'mars_base': Habitat('mars_base', 'Mars base (assumed lunar-base atmosphere)', .30, 10.2 * PSI_TO_KPA, .38, True, 'ASSUMPTION: lunar-base atmosphere reused; no direct Martian-gravity PSI data.', **_BAND),
     'spacesuit': Habitat('spacesuit', 'Spacesuit (illustrative atmosphere)', 1.0, 4.3 * PSI_TO_KPA, None, False, 'Oxygen-rich suit atmosphere; not a fire-safety certification.'),
 }
+# Earth confined spaces (challenge: applications of PSI data on Earth). Sea-level air in 1 g; the pressure band runs from a
+# pressurised airliner cabin (cabin altitude up to 8,000 ft, about 10.9 psi, 14 CFR 25.841) to sea level (submarines).
+HABITATS['earth_sealed'] = Habitat('earth_sealed', 'Sealed space on Earth (submarine, aircraft cabin)', .21, 14.7 * PSI_TO_KPA, 1.0, False,
+                                   'Earth gravity (1 g) and normal air; for ranking only. The predictive models are trained on microgravity tests.',
+                                   pressure_range_kpa=(10.9 * PSI_TO_KPA, 14.7 * PSI_TO_KPA))
 # Legacy alias (the frontend may already have a spacecraft preset).
 HABITATS['spacecraft'] = Habitat('spacecraft', 'Exploration spacecraft (conceptual)', .30, 10.2 * PSI_TO_KPA, 0., True, 'Conceptual spacecraft atmosphere, not an official flight atmosphere.', **_BAND)
 

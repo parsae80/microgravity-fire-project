@@ -56,6 +56,8 @@ export interface InvestigationSummary {
   /** From the loaded tests: conditions that changed between tests, and those that stayed constant (with value). */
   measured_variation?: { varied: string[]; fixed: string[] } | null
   /** Official PSI page text and publication list (from the downloaded i_Investigation.txt). */
+  /** Use on Earth, condensed from the PSI page's research-impact text. */
+  earth_use?: string | null
   psi_page?: {
     objective: string | null
     approach: string | null

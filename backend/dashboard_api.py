@@ -41,6 +41,26 @@ def _variation(tests) -> dict:
             fixed.append(f'{label} {value}{unit}')
     return {'varied':varied,'fixed':fixed}
 
+# Uses on Earth, condensed from each investigation's PSI "Research impacts" text (challenge: applications on Earth).
+EARTH_USE = {
+    'FLEX': 'Fire safety in confined or low-pressure spaces such as submarines and high-altitude aircraft, and suppressants with fewer toxic by-products.',
+    'FLEX-2': 'Cleaner, more efficient liquid-fuel combustion for transport, and fuel surrogates for testing future fuels.',
+    'CFI': 'Clean, high-efficiency engines (HCCI) and a better understanding of fuel octane and cetane numbers.',
+    'BASS': 'Combustion models validated on simpler microgravity flames, applied to many fire and combustion problems on Earth.',
+    'BASS-II': 'Fire models tested on its flames are used for flames on Earth, such as wildfires, building fires and energy recovery from waste.',
+    'Saffire-I': 'Fire prevention in sealed spaces on Earth, such as mines, airplanes and submarines.',
+    'Saffire-II': 'Fire prevention in sealed spaces on Earth, such as mines, airplanes and submarines.',
+    'Saffire-III': 'Fire prevention in sealed spaces on Earth, such as mines, airplanes and submarines.',
+    'ACME-CFI-G': 'Ultra-lean engines whose efficiency could rise from about 38% to 60%.',
+    'ACME-E-FIELD': 'Using electric fields to control flames and cut pollutants and soot from fossil-fuel combustion.',
+    'ACME-CLD': 'What makes flames go out, for suppressing fires and improving engine efficiency.',
+    'ACME-Flame-Design': 'More efficient, lower-emission combustors, including designs for future coal power plants.',
+    'SAME': 'Smoke detectors for other extreme environments, such as submarines and underwater laboratories.',
+    'SAME-R': 'Smoke detectors for other extreme environments, such as submarines and underwater laboratories.',
+    'DAFT': 'Particle instruments for challenging places such as submarines and underwater laboratories, where accurate smoke detection saves lives.',
+    'DAFT-2': 'Particle instruments for challenging places such as submarines and underwater laboratories, where accurate smoke detection saves lives.',
+}
+
 def _csv_functions(functions: str | None):
     return [f.strip() for f in functions.split(',') if f.strip()] if functions is not None else None
 
@@ -75,6 +95,7 @@ def investigations(habitat: str | None = None) -> list[dict]:
                        'usable_fraction':float((tests_only['x_o2'].notna() & tests_only['pressure_kpa'].notna()).mean())
                                          if len(tests_only) else None,
                        # Official PSI page text and publication list, when its i_Investigation.txt is downloaded.
+                       'earth_use':EARTH_USE.get(inv.investigation_id),
                        'psi_page':{k:meta[inv.investigation_id][k] for k in ('objective','approach','hypothesis',
                                    'research_impacts','keywords','publications','start_date','end_date')}
                                   if inv.investigation_id in meta else None})
