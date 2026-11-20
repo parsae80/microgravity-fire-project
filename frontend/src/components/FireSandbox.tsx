@@ -305,7 +305,9 @@ export default function FireSandbox() {
         )}
 
         <div className="grid gap-4 md:grid-cols-2">
-          {(result?.predictions ?? []).filter((p) => p.status !== 'withheld' && p.status !== 'not_trained').map((p) => (
+          {(result?.predictions ?? []).filter((p) => p.status !== 'withheld' && p.status !== 'not_trained')
+            .sort((a, b) => Number(!!a.low_data) - Number(!!b.low_data)) /* few-data (caution) models last */
+            .map((p) => (
             <PredictionCard
               key={p.target}
               p={p}
