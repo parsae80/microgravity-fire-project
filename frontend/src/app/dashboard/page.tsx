@@ -104,9 +104,6 @@ export default function DashboardPage() {
         {tab === 'systems' && <SafetySystems />}
         {tab === 'methods' && <MethodsData />}
       </section>
-      <footer className="mt-12 border-t border-line/70 pt-6 text-xs leading-relaxed text-slate-400">
-        Research decision support, not a certified fire-safety rating. PSI does not provide direct lunar/Martian partial-gravity combustion evidence. Catalog metadata, experimental measurements, model estimates and illustrations must not be conflated.
-      </footer>
     </main>
   </>
 }
