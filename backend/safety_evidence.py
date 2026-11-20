@@ -258,9 +258,119 @@ def gravity_pairs(df: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def _all(n, verb, none=False):
+    if n == 1: return f'{verb} in the only test'
+    if n == 2: return f"{verb} in {'either' if none else 'both'} test{'' if none else 's'}"
+    return f"{verb} in {'any of the' if none else 'all'} {n} tests"
+
+
+def _pct(v):
+    return None if v is None or pd.isna(v) else round(float(v) * 100, 1)
+
+
+def flammability_limits(df: pd.DataFrame, prev: dict) -> dict[str, Any]:
+    """Observed flammability bounds computed from the loaded tests: the edges of what burned or went out.
+    These are limits *observed within the tested conditions*, not certified material limits."""
+    rows = []
+    def add(experiment, subject, condition, observed, kind, n, inv, source=None):
+        rows.append({'experiment': experiment, 'subject': subject, 'condition': condition, 'observed': observed,
+                     'kind': kind, 'n_tests': int(n), 'investigation_id': inv, 'source': source})
+    # Solids: BASS-II and Saffire burn / no-burn edges by O2.
+    pts = pd.DataFrame(prev['solid_tests_by_oxygen'])
+    for (inv, mat), g in pts[pts['outcome'].isin(['Burned', 'Did not burn'])].groupby(['investigation_id', 'material']):
+        burned, unburned = g[g['outcome'].eq('Burned')], g[g['outcome'].eq('Did not burn')]
+        if len(unburned) == 0:
+            add(inv, mat, f"{burned['o2_pct'].min():.1f}–{burned['o2_pct'].max():.1f}% O₂",
+                f"{_all(len(burned), 'Burned')}; lowest O₂ that burned {burned['o2_pct'].min():.1f}%", 'No lower limit reached', len(g), inv)
+        elif len(burned) == 0:
+            add(inv, mat, f"{unburned['o2_pct'].min():.1f}–{unburned['o2_pct'].max():.1f}% O₂",
+                f"{_all(len(unburned), 'Did not burn', none=True)}", 'Not flammable at these conditions', len(g), inv)
+        else:
+            add(inv, mat, f"{g['o2_pct'].min():.1f}–{g['o2_pct'].max():.1f}% O₂",
+                f"Burned down to {burned['o2_pct'].min():.1f}% O₂; failed to ignite up to {unburned['o2_pct'].max():.1f}% O₂",
+                'Near the limit (airflow decides)', len(g), inv)
+    # Solids: BASS-II SIBAL fabric airflow limits (Summary Report table 7.1).
+    fab = pd.DataFrame(prev['bass2_fabric_outcomes'])
+    q = fab[fab['outcome'].eq('Quenched')]
+    if len(q):
+        add('BASS-II', 'sibal', f"{q['o2_pct'].min():.1f}–{q['o2_pct'].max():.1f}% O₂, concurrent flow",
+            f"Flame went out when airflow was slowed to {q['flow_end_cm_s'].min():g}–{q['flow_end_cm_s'].max():g} cm/s",
+            'Low-airflow (quenching) limit', len(q), 'BASS-II', prev.get('bass2_report'))
+    b = fab[fab['outcome'].eq('Blow-off')]
+    if len(b):
+        add('BASS-II', 'sibal', f"{b['o2_pct'].min():.1f}% O₂, concurrent flow",
+            f"Flame blew off at {b['flow_end_cm_s'].max():g} cm/s", 'High-airflow (blow-off) limit', len(b), 'BASS-II', prev.get('bass2_report'))
+    # Material emulator: lowest ambient O2 at which ACME BRE flames ignited.
+    bre = pts[pts['investigation_id'].eq('ACME-BRE')]
+    for mat, g in bre.groupby('material'):
+        add('ACME-BRE', mat, f"{g['o2_pct'].min():.0f}–{g['o2_pct'].max():.0f}% O₂, still air",
+            f"Flames ignited down to {g['o2_pct'].min():.0f}% O₂", 'Lowest O₂ that ignited (test-day records)', len(g), 'ACME-BRE')
+    # Droplets (FLEX): O2 at which flames kept burning vs went out, per fuel and suppressant.
+    t = df[df['record_type'].eq('test')]
+    f = t[t['investigation_id'].eq('FLEX')].dropna(subset=['outcome_extinguished', 'x_o2']).copy()
+    f['agent'] = 'no suppressant'
+    f.loc[f['x_co2'].fillna(0).gt(0), 'agent'] = 'CO₂ added'
+    f.loc[f['x_he'].fillna(0).gt(0), 'agent'] = 'helium added'
+    for (fuel, agent), g in f.groupby(['fuel_name', 'agent']):
+        kept, out = g[g['outcome_extinguished'].eq(0)], g[g['outcome_extinguished'].eq(1)]
+        if len(kept) == 0:
+            obs, kind = f"Went out in all {len(g)} tests up to {_pct(out['x_o2'].max())}% O₂", 'Suppressed across the tested range'
+        else:
+            obs = (f"Kept burning from {_pct(kept['x_o2'].min())}% O₂; went out in {len(out)} of {len(g)} tests "
+                   f"(up to {_pct(out['x_o2'].max())}% O₂)")
+            kind = 'Lowest O₂ where a flame kept burning'
+        add('FLEX', f"{fuel} droplet", f"{agent}, {_pct(g['x_o2'].min())}–{_pct(g['x_o2'].max())}% O₂", obs, kind, len(g), 'FLEX')
+    # Gas flames (ACME CFI-G, ambient O2): lowest O2 at which a flame kept burning until fuel shut-off.
+    c = t[t['investigation_id'].eq('ACME-CFI-G') & t['oxygen_location'].eq('ambient')].dropna(subset=['outcome_extinguished', 'x_o2'])
+    for fuel, g in c.groupby('fuel_name'):
+        kept = g[g['outcome_extinguished'].eq(0)]
+        if len(kept):
+            add('ACME-CFI-G', f"{fuel} gas flame", f"{_pct(g['x_o2'].min())}–{_pct(g['x_o2'].max())}% O₂",
+                f"Self-extinguished in every test below {_pct(kept['x_o2'].min())}% O₂; kept burning in {len(kept)} tests above it",
+                'Lowest O₂ where a flame kept burning', len(g), 'ACME-CFI-G')
+    gas = [float(c[c['fuel_name'].eq(fu) & c['outcome_extinguished'].eq(0)]['x_o2'].min()) * 100 for fu in c['fuel_name'].dropna().unique()
+           if c[c['fuel_name'].eq(fu) & c['outcome_extinguished'].eq(0)].shape[0]]
+    headline = {'gas_kept_o2_pct': [round(min(gas)), round(max(gas))] if gas else None,
+                'quench_flow_cm_s': [float(q['flow_end_cm_s'].min()), float(q['flow_end_cm_s'].max())] if len(q) else None}
+    return {'rows': rows, 'headline': headline,
+            'reading': 'The edges of burning seen in the loaded PSI tests: the lowest oxygen at which something kept '
+                       'burning, where it failed to ignite, and the airflows at which flames went out.',
+            'limits': ['Observed within the tested conditions only; a true limit may lie beyond the tested range.',
+                       'Solid-material limits were measured at or below 22.2% O₂ and 1 atm; none at Moon-base oxygen.',
+                       'ACME BRE rows are test-day records of O₂ levels where flames ignited, not individual tests.'],
+            'sources': _source('BASS-II', 'Saffire-I', 'Saffire-II', 'ACME-BRE', 'FLEX', 'ACME-CFI-G')}
+
+
+def efield_evidence(df: pd.DataFrame) -> dict[str, Any]:
+    """ACME E-FIELD as a stand-in for partial gravity: an electric field drives an 'ion wind' through the flame.
+    Flight campaign counts come from the PSI-22 table; velocities and effects from the E-FIELD requirements document."""
+    days = df[df['investigation_id'].eq('ACME-E-FIELD')]
+    ignited = pd.to_numeric(days.get('flames_ignited'), errors='coerce') if 'flames_ignited' in days else pd.Series(dtype=float)
+    g_levels = [('Microgravity (ISS)', 0.0), ('Moon', 0.17), ('Mars', 0.38), ('Earth', 1.0)]
+    # Buoyant velocity of a ~1 cm flame scales roughly with sqrt(g·L); ~1 m/s at 1 g (requirements document).
+    buoyant = [{'label': label, 'gravity_g': g, 'velocity_m_s': round(math.sqrt(g), 2)} for label, g in g_levels]
+    return {
+        'test_days': int(len(days)), 'flames_ignited': int(ignited.sum()) if len(ignited) else 0,
+        'fuels': sorted(days['fuel_name'].dropna().unique().tolist()) if len(days) else [],
+        'buoyant_velocity': buoyant, 'ion_wind_m_s': 1.0,
+        'effects': ['Reshaping of the reaction zone', 'Enhanced flammability limits', 'Controlled heat transfer',
+                    'Reduced or enhanced soot formation', 'Forced extinguishment'],
+        'reading': 'An electric field pushes on the ions inside a flame and drives an “ion wind” of about 1 m/s, the same '
+                   'order as the buoyant flow around a 1 cm flame on Earth. By changing the voltage, E-FIELD can add a '
+                   'flow comparable to what lunar or Martian gravity would produce.',
+        'limits': ['Buoyant velocities for the Moon and Mars are scaled from 1 g (∝ √g); they are estimates, not measurements.',
+                   'The PSI-22 table lists test days and flames ignited, not measured flame results; the flight results '
+                   'are in the 2022 Combustion and Flame paper listed on the PSI page.',
+                   'E-FIELD burned gas flames (methane and ethylene), not solid cabin materials.'],
+        'documents': [{'label': 'E-FIELD Flames requirements document (PSI-22)', 'url': 'https://doi.org/10.60555/se5a-8c73'},
+                      {'label': 'Flight results: Combustion and Flame 2022', 'url': 'http://dx.doi.org/10.1016/j.combustflame.2022.112443'}],
+        'sources': _source('ACME-E-FIELD'),
+    }
+
+
 def safety_evidence() -> dict[str, Any]:
     df = tests()
     if df.empty:
         return {'status': 'no_data'}
-    return {'status': 'ok', 'suppression': suppression(df), 'prevention': {**prevention(df), 'gravity_bounds': gravity_pairs(df)}, 'detection': detection(df),
+    return {'status': 'ok', 'suppression': suppression(df), 'prevention': (lambda p: {**p, 'gravity_bounds': gravity_pairs(df), 'flammability_limits': flammability_limits(df, p), 'efield': efield_evidence(df)})(prevention(df)), 'detection': detection(df),
             'coverage': coverage(df)}

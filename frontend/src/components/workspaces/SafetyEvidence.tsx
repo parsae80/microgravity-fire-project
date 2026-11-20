@@ -153,6 +153,77 @@ function GravityBounds({ data }: { data: NonNullable<NonNullable<Evidence['preve
   </div>
 }
 
+const LIMIT_GROUPS: { label: string; match: (inv: string) => boolean }[] = [
+  { label: 'Solid materials', match: (i) => i.startsWith('BASS') || i.startsWith('Saffire') },
+  { label: 'Material emulator (gas burner)', match: (i) => i === 'ACME-BRE' },
+  { label: 'Fuel droplets', match: (i) => i === 'FLEX' },
+  { label: 'Gas flames', match: (i) => i === 'ACME-CFI-G' },
+]
+
+// Display names for materials and fuels as written in the PSI tables.
+const MATERIAL_NAMES: Record<string, string> = { pmma: 'PMMA', sibal: 'SIBAL fabric', nomex: 'Nomex', silicone: 'Silicone' }
+const materialName = (s: string) => s.split(/(\s+|&)/).map((w) => MATERIAL_NAMES[w.toLowerCase()] ?? (/^[a-z]/.test(w) && w.length > 2 && !['gas', 'burner)', 'flame', 'droplet'].includes(w) ? w[0].toUpperCase() + w.slice(1) : w)).join('')
+
+function FlammabilityLimits({ data }: { data: NonNullable<NonNullable<Evidence['prevention']>['flammability_limits']> }) {
+  return <div className="space-y-2">
+    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Observed flammability limits</p>
+    {data.headline?.gas_kept_o2_pct && data.headline.quench_flow_cm_s && <Headline>
+      Gas flames needed at least {data.headline.gas_kept_o2_pct.join('–')}% O₂ to keep burning, while SIBAL fabric went out when the airflow dropped to {data.headline.quench_flow_cm_s.map((v) => Math.round(v * 10) / 10).join('–')} cm/s.
+    </Headline>}
+    <p className="text-sm text-slate-300">{data.reading}</p>
+    <div className="overflow-x-auto rounded-xl border border-line/70">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Experiment</th><th className="p-2">Material / fuel</th><th className="p-2">Tested</th><th className="p-2">What was observed</th><th className="p-2">Limit</th><th className="p-2 text-right">Tests</th></tr></thead>
+        {LIMIT_GROUPS.map((group) => {
+          const rows = data.rows.filter((r) => group.match(r.investigation_id))
+          if (!rows.length) return null
+          return <tbody key={group.label}>
+            <tr><th colSpan={6} className="bg-white/[0.03] px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">{group.label}</th></tr>
+            {rows.map((r, i) => <tr key={`${r.experiment}-${r.subject}-${r.condition}-${i}`} className="border-b border-line/40 align-top">
+              <td className="p-2 text-slate-300">{r.experiment}</td>
+              <td className="p-2 text-slate-100">{materialName(r.subject)}</td>
+              <td className="p-2 text-slate-300">{r.condition}</td>
+              <td className="p-2 text-slate-200">{r.observed}</td>
+              <td className="p-2"><span className="whitespace-nowrap rounded-full bg-orange-500/10 px-2 py-0.5 text-xs text-orange-200">{r.kind}</span></td>
+              <td className="p-2 text-right tabular-nums text-slate-300">{r.n_tests}</td>
+            </tr>)}
+          </tbody>
+        })}
+      </table>
+    </div>
+    <Limits items={data.limits} />
+    <Sources sources={data.sources} />
+  </div>
+}
+
+function EfieldEvidence({ data }: { data: NonNullable<NonNullable<Evidence['prevention']>['efield']> }) {
+  const v = data.buoyant_velocity
+  return <div className="space-y-2">
+    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Partial gravity without a Moon flight · ACME E-FIELD</p>
+    <Headline>An electric field gives a flame a flow of about {data.ion_wind_m_s} m/s, the same order as the buoyancy that Moon or Mars gravity would add.</Headline>
+    <p className="text-sm text-slate-300">{data.reading} On the ISS, E-FIELD ran {data.test_days} test days and ignited {data.flames_ignited} {data.fuels.join(' and ')} flames.</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <Plot
+        data={[{ type: 'bar', orientation: 'h', name: 'Buoyant flow (scaled estimate)', y: v.map((x) => `${x.label} · ${x.gravity_g} g`), x: v.map((x) => x.velocity_m_s),
+          marker: { color: v.map((x) => (x.gravity_g === 0 ? '#64748b' : x.gravity_g === 1 ? '#d95926' : '#3987e5')) },
+          text: v.map((x) => `${x.velocity_m_s.toFixed(2)} m/s`), textposition: 'outside', textfont: { color: '#e2e8f0' },
+          hovertemplate: '%{y}: about %{x:.2f} m/s buoyant flow<extra></extra>' }]}
+        layout={{ ...LAYOUT, autosize: true, height: 250, margin: { l: 150, r: 40, t: 28, b: 48 }, showlegend: false,
+          xaxis: { ...AXIS, title: { text: 'Flow past a ~1 cm flame (m/s)', font: { color: '#cbd5e1' } }, range: [0, 1.25] },
+          yaxis: { ...AXIS, autorange: 'reversed', showgrid: false },
+          shapes: [{ type: 'rect', xref: 'x', yref: 'paper', x0: 0, x1: data.ion_wind_m_s, y0: 0, y1: 1, fillcolor: 'rgba(201,133,0,0.10)', line: { width: 0 } },
+            { type: 'line', xref: 'x', yref: 'paper', x0: data.ion_wind_m_s, x1: data.ion_wind_m_s, y0: 0, y1: 1, line: { color: '#c98500', width: 1.5, dash: 'dot' } }],
+          annotations: [{ x: data.ion_wind_m_s / 2, y: 1.02, xref: 'x', yref: 'paper', yanchor: 'bottom', showarrow: false,
+            text: `E-FIELD ion wind: adjustable up to ~${data.ion_wind_m_s} m/s`, font: { color: '#fcd34d', size: 11 } }] }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+    </div>
+    <p className="text-sm text-slate-300"><span className="font-semibold text-slate-100">Electric-field effects on flames listed by the E-FIELD team: </span>{data.effects.join('; ').toLowerCase()}.</p>
+    <Limits items={data.limits} />
+    <div className="flex flex-wrap gap-1.5">{data.documents.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer"
+      className="whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{d.label} ↗</a>)}</div>
+  </div>
+}
+
 function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
   const rows = ['BASS-II', 'Saffire-I', 'Saffire-II', 'ACME-BRE']
   const outcomes = ['Burned', 'Did not burn', 'Flames ignited (BRE test day)', 'Outcome not in table'].filter((o) => data.solid_tests_by_oxygen.some((p) => p.outcome === o))
@@ -255,7 +326,9 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
     </div>
     <Limits items={data.limits} />
     <Sources sources={data.sources} />
+    {data.flammability_limits && <div className="border-t border-line/60 pt-4"><FlammabilityLimits data={data.flammability_limits} /></div>}
     {data.gravity_bounds && <div className="border-t border-line/60 pt-4"><GravityBounds data={data.gravity_bounds} /></div>}
+    {data.efield && <div className="border-t border-line/60 pt-4"><EfieldEvidence data={data.efield} /></div>}
   </div>
 }
 

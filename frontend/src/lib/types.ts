@@ -346,6 +346,17 @@ export interface SafetyEvidence {
     bass2_report: string
     gas_flame_o2_pct_range: [number, number] | null
     saffire_tests: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null; burned: boolean | null; spread_rate_mm_s: number | null }[]
+    flammability_limits?: {
+      rows: { experiment: string; subject: string; condition: string; observed: string; kind: string; n_tests: number; investigation_id: string; source: string | null }[]
+      headline?: { gas_kept_o2_pct: [number, number] | null; quench_flow_cm_s: [number, number] | null }
+      reading: string; limits: string[]; sources: EvidenceSource[]
+    }
+    efield?: {
+      test_days: number; flames_ignited: number; fuels: string[]
+      buoyant_velocity: { label: string; gravity_g: number; velocity_m_s: number }[]
+      ion_wind_m_s: number; effects: string[]; reading: string; limits: string[]
+      documents: { label: string; url: string }[]; sources: EvidenceSource[]
+    }
     gravity_bounds?: {
       pairs: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null
         sample_length_cm: number | null; ug_burn_as_reported: string | null; one_g_burn_as_reported: string | null; one_g_spread_as_reported: string | null
