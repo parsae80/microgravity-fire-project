@@ -52,11 +52,19 @@ export default function EvidenceScene() {
     { scope: root, dependencies: [reduced], revertOnUpdate: true },
   )
 
-  const countText = (key: string) => {
-    if (offline) return 'API offline'
-    if (!counts) return 'Loading…'
-    const n = counts[key] ?? 0
-    return n > 0 ? `${n} tests loaded` : 'Awaiting PSI tables'
+  const count = (key: string) => {
+    if (offline || !counts) return null
+    return counts[key] ?? 0
+  }
+  const status = offline ? 'API offline' : !counts ? 'Loading…' : null
+
+  // Bento layout on wide screens: the droplet family (the footage above) leads.
+  const SPAN: Record<string, string> = {
+    droplet: 'md:col-span-2 lg:col-span-3 lg:row-span-2',
+    flow_duct: 'lg:col-span-3',
+    gaseous: 'lg:col-span-3',
+    spacecraft_scale: 'lg:col-span-3',
+    detection: 'md:col-span-2 lg:col-span-3',
   }
 
   return (
@@ -71,26 +79,59 @@ export default function EvidenceScene() {
           that produced them, so like is only ever compared with like.
         </p>
 
-        <div className="family-grid mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {FAMILIES.map((f) => (
-            <article key={f.key} className="family-card rounded-2xl border border-line bg-panel p-6">
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="font-display text-xl font-semibold">{f.title}</h3>
-                <span className="whitespace-nowrap rounded-full bg-ink/5 px-2.5 py-1 text-xs text-muted">
-                  {countText(f.key)}
-                </span>
-              </div>
-              <p className="mt-2 text-xs uppercase tracking-wider text-muted">{f.hardware}</p>
-              <p className="mt-4 text-sm leading-relaxed text-ink/90">{f.role}</p>
-              <ul className="mt-5 flex flex-wrap gap-1.5" aria-label="Investigations">
-                {f.investigations.map((inv) => (
-                  <li key={inv} className="rounded-full bg-accent/10 px-2.5 py-1 text-xs text-accent">
-                    {inv}
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
+        <div className="family-grid mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+          {FAMILIES.map((f) => {
+            const featured = f.key === 'droplet'
+            const n = count(f.key)
+            return (
+              <article
+                key={f.key}
+                className={`family-card glass-card flex flex-col rounded-2xl p-6 sm:p-7 ${SPAN[f.key] ?? ''}`}
+              >
+                {featured && (
+                  // A still from the NASA droplet footage, fading into the card.
+                  // eslint-disable-next-line @next/next/no-img-element -- decorative static still
+                  <img
+                    src="/sequences/droplet/poster.webp"
+                    alt=""
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-0 right-0 h-full w-3/4 object-cover opacity-40 [mask-image:linear-gradient(to_left,black_20%,transparent)]"
+                  />
+                )}
+                <div className="relative z-10 flex h-full flex-col">
+                  <p className="text-xs uppercase tracking-wider text-muted">{f.hardware}</p>
+                  <h3 className={`mt-2 font-display font-semibold ${featured ? 'text-3xl sm:text-4xl' : 'text-xl'}`}>
+                    {f.title}
+                  </h3>
+                  <p className={`mt-3 leading-relaxed text-ink/85 ${featured ? 'max-w-sm text-[1rem]' : 'text-sm'}`}>
+                    {f.role}
+                  </p>
+
+                  <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-8">
+                    <div>
+                      <p
+                        className={`font-display font-semibold leading-none tracking-tight text-accent tabular-nums ${
+                          featured ? 'text-7xl sm:text-8xl' : 'text-5xl'
+                        }`}
+                      >
+                        {n === null ? '—' : n}
+                      </p>
+                      <p className="mt-2 text-xs uppercase tracking-wider text-muted">
+                        {status ?? (n ? 'tests loaded' : 'awaiting PSI tables')}
+                      </p>
+                    </div>
+                    <ul className="flex flex-wrap justify-end gap-1.5" aria-label="Investigations">
+                      {f.investigations.map((inv) => (
+                        <li key={inv} className="rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-xs text-accent">
+                          {inv}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </article>
+            )
+          })}
         </div>
       </div>
     </section>
