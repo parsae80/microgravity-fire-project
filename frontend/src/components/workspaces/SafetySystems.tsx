@@ -95,7 +95,7 @@ export default function SafetySystems() {
           <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${selected ? 'bg-orange-500 text-black' : 'bg-orange-500/15 text-orange-300'}`}><PillarIcon id={item.id} /></span>
           <span className="min-w-0">
             <span className="block text-xs font-bold text-orange-300">Step {index + 1}</span>
-            <span className="block text-base font-semibold text-white">{item.name}</span>
+            <span className="block text-[1rem] font-semibold text-white">{item.name}</span>
             <span className="mt-0.5 block text-sm text-slate-300">{item.question}</span>
             <span className="mt-1 block text-xs text-slate-400">{entries.length ? `${item.tiers.direct.length} direct · ${withData(item.tiers.direct)} with PSI test data` : ' '}</span>
           </span>

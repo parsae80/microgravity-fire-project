@@ -84,7 +84,7 @@ export default function DashboardPage() {
           const active = tab === item.id
           return <button type="button" key={item.id} onClick={() => navigate(item.id)} aria-current={active ? 'page' : undefined}
             className={`w-[200px] shrink-0 snap-start rounded-xl border px-4 py-3 text-left transition-colors sm:w-auto sm:min-h-[72px] ${active ? 'border-orange-400 bg-orange-500/15' : 'border-slate-600/60 bg-panel hover:border-slate-400'}`}>
-            <span className="block text-base font-semibold text-white">{item.name}</span>
+            <span className="block text-[1rem] font-semibold text-white">{item.name}</span>
             <span className="mt-1 block text-xs text-slate-300">{item.subtitle}</span>
           </button>
         })}

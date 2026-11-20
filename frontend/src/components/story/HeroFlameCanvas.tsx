@@ -30,7 +30,7 @@ export default function HeroFlameCanvas({
           toneMapping: THREE.ACESFilmicToneMapping,
           powerPreference: 'high-performance',
         }}
-        onCreated={({ gl }) => gl.setClearColor('#0a0d16', 0)}
+        onCreated={({ gl }) => gl.setClearColor('#000000', 0)}
         style={{ background: 'transparent' }}
       >
         {/* No <color attach="background" />: the page must show through. */}

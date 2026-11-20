@@ -14,8 +14,8 @@
     padding-right: var(--chat-dock, 0px);
     transition: padding-right 300ms ease;
     background-image:
-      radial-gradient(1100px 500px at 90% -10%, rgb(var(--color-accent) / 0.08), transparent 60%),
-      radial-gradient(900px 400px at -10% 110%, rgb(var(--color-accent-2) / 0.06), transparent 60%);
+      radial-gradient(1100px 500px at 90% -10%, rgb(var(--color-accent) / 0.04), transparent 60%),
+      radial-gradient(900px 400px at -10% 110%, rgb(var(--color-accent) / 0.025), transparent 60%);
   }
 
   :focus-visible {
@@ -56,7 +56,7 @@
 
   .eyebrow {
     font-size: 0.75rem;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.28em;
     text-transform: uppercase;
     font-weight: 600;
     color: rgb(var(--color-muted));

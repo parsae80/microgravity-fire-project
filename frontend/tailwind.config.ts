@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss'
+import colors from 'tailwindcss/colors'
 
 const token = (name: string) => `rgb(var(--color-${name}) / <alpha-value>)`
 
@@ -7,6 +8,8 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Neutral greys for the black theme: existing slate-* classes lose their blue tint.
+        slate: colors.neutral,
         base: token('base'),
         surface: token('surface'),
         panel: token('panel'),

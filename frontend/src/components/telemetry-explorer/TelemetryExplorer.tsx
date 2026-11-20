@@ -14,7 +14,7 @@ const Plot = dynamic(() => import('./LazyPlot'), {
   loading: () => <div className="flex h-full items-center justify-center text-sm text-slate-400">Loading scientific chart…</div>,
 })
 
-const palette = { ink: '#e6e9f0', muted: '#9da8bd', accent: '#ff7a3d', line: '#343b51', surface: '#121826', base: '#0a0d16' }
+const palette = { ink: '#ededed', muted: '#a1a1a6', accent: '#ff7a3d', line: '#2e2e33', surface: '#161619', base: '#000000' }
 const fieldNames: Array<[keyof FieldMapping, string]> = [
   ['testId', 'Test / experiment ID'], ['regime', 'Reported combustion regime'],
   ['fuel', 'Fuel / material'], ['outcome', 'Reported outcome'],
@@ -35,7 +35,7 @@ function FieldSelect({ label, value, columns, onChange, numericOnly = false, row
   return (
     <label className="flex min-w-0 flex-col gap-1 text-xs text-slate-300">
       <span className="font-medium">{label}</span>
-      <select aria-label={label} className="w-full min-w-0 rounded-lg border border-slate-700 bg-[#111a29] px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-400"
+      <select aria-label={label} className="w-full min-w-0 rounded-lg border border-slate-700 bg-[#0f0f11] px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-400"
         value={options.includes(value) ? value : ''} onChange={e => onChange(e.target.value)}>
         {optional && <option value="">Not mapped</option>}
         {options.map(col => <option key={col} value={col}>{col}</option>)}
@@ -49,7 +49,7 @@ function Badge({ children }: { children: ReactNode }) {
 }
 
 function ChartShell({ title, children, sub }: { title: string; children: ReactNode; sub?: string }) {
-  return <section className="min-w-0 rounded-xl border border-slate-700/70 bg-[#121826] p-3 sm:p-4">
+  return <section className="min-w-0 rounded-xl border border-slate-700/70 bg-[#161619] p-3 sm:p-4">
     <h4 className="text-sm font-semibold text-slate-100">{title}</h4>
     {sub && <p className="mt-1 text-xs text-slate-400">{sub}</p>}
     {children}
@@ -283,13 +283,13 @@ export default function TelemetryExplorer({ files, onFilesSelected, hideUpload =
       <ChartShell title="1 · Load your own experimental data" sub="Select the investigation family to configure suggested columns; NASA PSI is a catalog reference only.">
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <label className="flex flex-col gap-1 text-xs font-medium text-slate-300">Investigation type
-            <select className="rounded-lg border border-slate-700 bg-[#111a29] px-3 py-2 text-sm text-slate-100" value={investigation} onChange={e => setInvestigation(e.target.value as InvestigationId)}>
+            <select className="rounded-lg border border-slate-700 bg-[#0f0f11] px-3 py-2 text-sm text-slate-100" value={investigation} onChange={e => setInvestigation(e.target.value as InvestigationId)}>
               {INVESTIGATIONS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </label>
           {!hideUpload && <label className="flex flex-col gap-1 text-xs font-medium text-slate-300">Upload experiment and optional telemetry files
             <input aria-label="Upload CSV TSV or JSON experiment files" type="file" accept=".csv,.tsv,.txt,.json" multiple
-              className="block w-full rounded-lg border border-dashed border-slate-600 bg-[#111a29] px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-orange-600 file:px-3 file:py-1 file:text-white"
+              className="block w-full rounded-lg border border-dashed border-slate-600 bg-[#0f0f11] px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-orange-600 file:px-3 file:py-1 file:text-white"
               onChange={e => chooseFiles(Array.from(e.target.files || []))} />
           </label>}
         </div>
@@ -305,12 +305,12 @@ export default function TelemetryExplorer({ files, onFilesSelected, hideUpload =
         <ChartShell title="2 · Dataset and variable mapping" sub="Mappings are suggestions only. Verify column identity and original units before interpreting the plot.">
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <label className="flex flex-col gap-1 text-xs text-slate-300">Experiment / condition file
-              <select className="rounded-lg border border-slate-700 bg-[#111a29] px-3 py-2 text-sm" value={conditionTableId} onChange={e => setConditionTableId(e.target.value)}>
+              <select className="rounded-lg border border-slate-700 bg-[#0f0f11] px-3 py-2 text-sm" value={conditionTableId} onChange={e => setConditionTableId(e.target.value)}>
                 {tables.map(t => <option key={t.id} value={t.id}>{t.filename}</option>)}
               </select>
             </label>
             <label className="flex flex-col gap-1 text-xs text-slate-300">Time-series file (can be the same file)
-              <select className="rounded-lg border border-slate-700 bg-[#111a29] px-3 py-2 text-sm" value={telemetryTableId} onChange={e => setTelemetryTableId(e.target.value)}>
+              <select className="rounded-lg border border-slate-700 bg-[#0f0f11] px-3 py-2 text-sm" value={telemetryTableId} onChange={e => setTelemetryTableId(e.target.value)}>
                 {tables.map(t => <option key={t.id} value={t.id}>{t.filename}</option>)}
               </select>
             </label>
@@ -324,7 +324,7 @@ export default function TelemetryExplorer({ files, onFilesSelected, hideUpload =
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {[mapping.x, mapping.y, mapping.z].filter(Boolean).map(col => <label key={col} className="flex flex-col gap-1 text-xs text-slate-300">Unit for {col} (leave blank if unknown)
-                <input className="rounded-lg border border-slate-700 bg-[#111a29] px-3 py-2 text-sm text-slate-100" aria-label={`Unit for ${col}`} value={unit(col)} onChange={e => setUnitOverrides(old => ({ ...old, [col]: e.target.value }))} />
+                <input className="rounded-lg border border-slate-700 bg-[#0f0f11] px-3 py-2 text-sm text-slate-100" aria-label={`Unit for ${col}`} value={unit(col)} onChange={e => setUnitOverrides(old => ({ ...old, [col]: e.target.value }))} />
               </label>)}
             </div>
           </>}
@@ -336,7 +336,7 @@ export default function TelemetryExplorer({ files, onFilesSelected, hideUpload =
               <FieldSelect label="Recorded time column" value={telemetryTime} columns={telemetryTable.columns} onChange={setTelemetryTime} />
             </div>
             {!!telemetryTime && <label className="mt-3 flex max-w-xs flex-col gap-1 text-xs text-slate-300">Time unit (numeric timestamps only)
-              <input className="rounded-lg border border-slate-700 bg-[#111a29] px-3 py-2 text-sm text-slate-100" aria-label="Telemetry time unit" value={timeUnit} onChange={e => setUnitOverrides(old => ({ ...old, [telemetryTime]: e.target.value }))} />
+              <input className="rounded-lg border border-slate-700 bg-[#0f0f11] px-3 py-2 text-sm text-slate-100" aria-label="Telemetry time unit" value={timeUnit} onChange={e => setUnitOverrides(old => ({ ...old, [telemetryTime]: e.target.value }))} />
             </label>}
           </>}
         </ChartShell>
@@ -425,7 +425,7 @@ export default function TelemetryExplorer({ files, onFilesSelected, hideUpload =
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <FieldSelect label="Channel to inspect" columns={channels} value={activeAnomaly} onChange={setAnomalyChannel} optional={false} />
             <label className="flex flex-col gap-1 text-xs text-slate-300">Maximum allowed absolute change / time unit
-              <input type="number" inputMode="decimal" min="0" step="any" placeholder="Enter a positive threshold" value={anomalyThreshold} onChange={e => setAnomalyThreshold(e.target.value)} className="rounded-lg border border-slate-700 bg-[#111a29] px-3 py-2 text-sm" />
+              <input type="number" inputMode="decimal" min="0" step="any" placeholder="Enter a positive threshold" value={anomalyThreshold} onChange={e => setAnomalyThreshold(e.target.value)} className="rounded-lg border border-slate-700 bg-[#0f0f11] px-3 py-2 text-sm" />
             </label>
           </div>
           <p className="mt-3 text-xs text-slate-400">Rule: flag consecutive recorded samples when |Δ{activeAnomaly || 'signal'} / Δt| exceeds the chosen threshold. Units: {unit(activeAnomaly) || 'signal unit unspecified'} per {series?.isDateTime ? 'second' : timeUnit || 'uploaded time unit'}. No automatic threshold, assumption of stable/oscillatory flames, or fabricated outcomes.</p>

@@ -8,7 +8,7 @@ import { fmt, kpaToPsi } from '@/lib/units'
 import { Card, Notice } from './ui'
 
 const Plot = dynamic(() => import('./Plot'), { ssr: false, loading: () => <p className="p-4 text-sm text-slate-300">Loading scientific plot…</p> })
-const OUTCOME: Record<string, string> = { burned: '#ff9052', extinguished: '#60a5fa', 'no sustained flame': '#a3e635', 'no outcome data': '#94a3b8' }
+const OUTCOME: Record<string, string> = { burned: '#ff9052', extinguished: '#60a5fa', 'no sustained flame': '#a3e635', 'no outcome data': '#a3a3a3' }
 const AXIS = { gridcolor: 'rgba(255,255,255,0.12)', zerolinecolor: 'rgba(255,255,255,0.20)' }
 const DARK = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(255,255,255,0.02)', font: { color: '#eef2ff' } }
 
@@ -49,7 +49,7 @@ export default function HabitatEnvelope() {
       const points = ambient.filter((p) => outcomeOf(p) === outcome)
       return { type: 'scattergl', mode: 'markers', name: outcome,
         x: points.map((p) => p.x_o2 * 100), y: points.map((p) => kpaToPsi(p.pressure_kpa)),
-        customdata: points, marker: { color: OUTCOME[outcome], size: 10, line: { color: '#0a0d16', width: 1 } },
+        customdata: points, marker: { color: OUTCOME[outcome], size: 10, line: { color: '#000000', width: 1 } },
         hovertemplate: '%{x:.1f}% ambient O₂ · %{y:.2f} psi<extra>%{fullData.name}</extra>' }
     })
     // Isolines are optional. The backend may correctly return none when no measured coverage exists.
@@ -57,7 +57,7 @@ export default function HabitatEnvelope() {
       if (!Array.isArray(line?.x) || !Array.isArray(line?.pressure_kpa) || !Number.isFinite(line?.p_o2_kpa)) continue
       results.push({ type: 'scattergl', mode: 'lines', name: `O₂ partial pressure ${fmt(kpaToPsi(line.p_o2_kpa), 1)} psi`,
         x: line.x.map((x) => x * 100), y: line.pressure_kpa.map(kpaToPsi), customdata: [],
-        marker: { color: '#cbd5e1', size: 1, line: { color: 'transparent', width: 0 } },
+        marker: { color: '#d4d4d4', size: 1, line: { color: 'transparent', width: 0 } },
         hovertemplate: '%{fullData.name}<extra></extra>' })
     }
     return results
@@ -72,9 +72,9 @@ export default function HabitatEnvelope() {
       {!error && data && ambient.length === 0 && <Notice tone="info">No verified ambient-oxygen test records are currently loaded. A coverage map cannot be drawn without measurements.</Notice>}
       {ambient.length > 0 && <Plot data={traces}
         layout={{ ...DARK, autosize: true, height: 430, margin: { l: 64, r: 20, t: 20, b: 68 },
-          legend: { orientation: 'h', y: -0.2, font: { color: '#e2e8f0' } },
-          xaxis: { ...AXIS, title: { text: 'Ambient O₂ concentration (%)', font: { color: '#e2e8f0' } } },
-          yaxis: { ...AXIS, title: { text: 'Chamber pressure (psi)', font: { color: '#e2e8f0' } } } }}
+          legend: { orientation: 'h', y: -0.2, font: { color: '#e5e5e5' } },
+          xaxis: { ...AXIS, title: { text: 'Ambient O₂ concentration (%)', font: { color: '#e5e5e5' } } },
+          yaxis: { ...AXIS, title: { text: 'Chamber pressure (psi)', font: { color: '#e5e5e5' } } } }}
         config={{ responsive: true, displaylogo: false }} useResizeHandler style={{ width: '100%' }}
         onClick={(event: { points?: Array<{ customdata?: unknown }> }) => {
           const point = event.points?.[0]?.customdata

@@ -39,7 +39,7 @@ function Droplet({ radius }: { radius: number }) {
   return (
     <mesh>
       <sphereGeometry args={[radius, 48, 48]} />
-      <meshPhysicalMaterial color="#1e293b" roughness={0.15} metalness={0.1} clearcoat={1} />
+      <meshPhysicalMaterial color="#262626" roughness={0.15} metalness={0.1} clearcoat={1} />
     </mesh>
   )
 }
@@ -92,7 +92,7 @@ function SheetScene({
     <>
       <mesh>
         <boxGeometry args={[length, thickness, 1.2]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.6} />
+        <meshStandardMaterial color="#d4d4d4" roughness={0.6} />
       </mesh>
       <mesh ref={burned} position={[0, thickness / 2 + 0.002, 0]}>
         <boxGeometry args={[length, 0.003, 1.2]} />
@@ -122,7 +122,7 @@ function JetScene({ view }: { view: GravityView }) {
     <>
       <mesh position={[0, -0.8, 0]}>
         <cylinderGeometry args={[0.1, 0.12, 0.8, 48]} />
-        <meshStandardMaterial color="#64748b" metalness={0.7} roughness={0.3} />
+        <meshStandardMaterial color="#737373" metalness={0.7} roughness={0.3} />
       </mesh>
       <group position={[0, -0.15, 0]}>
         <FlameForGravity view={view} size={1.1} />

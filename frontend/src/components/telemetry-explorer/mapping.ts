@@ -94,5 +94,5 @@ export function regimeColor(regime: string): string {
   if (label.includes('extinct')) return '#fb7185'
   if (label.includes('inverse')) return '#22d3ee'
   if (label.includes('normal') && label.includes('convect')) return '#f59e0b'
-  return '#94a3b8'
+  return '#a3a3a3'
 }

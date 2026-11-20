@@ -45,7 +45,7 @@ function KeyMeasurements({ entries }: { entries: {label:string;value:string;unit
       return <div key={`${entry.label}-${index}`} className={`min-w-0 rounded-xl border ${tone.border} ${tone.bg} p-4`}>
         <div className="text-xs font-semibold text-slate-200">{entry.label}</div>
         <div className={`mt-2 break-words font-display text-2xl font-semibold tabular-nums md:text-3xl ${tone.text}`}>
-          {entry.value} {entry.unit && <span className="text-base font-medium text-slate-100">{entry.unit}</span>}
+          {entry.value} {entry.unit && <span className="text-[1rem] font-medium text-slate-100">{entry.unit}</span>}
         </div>
         <p className="mt-2 text-[11px] leading-4 text-slate-300">{entry.note}</p>
       </div>
@@ -389,7 +389,7 @@ export default function ExperimentalDataLab() {
             {visibleSeries.some(item=>item.metric==='Flame diameter')&&<p className="mt-3 text-xs text-amber-200">A source variable labelled flame diameter (such as df / Dflame) is not liquid-droplet diameter. No d²-law burning rate is inferred from it.</p>}
           </Card>}
           {selectedSeries&&<Card title="Selected series">
-            <p className="text-base font-semibold text-white">{selectedSeries.label}</p>
+            <p className="text-[1rem] font-semibold text-white">{selectedSeries.label}</p>
             <p className="mt-1 text-xs text-slate-300">Original columns {selectedSeries.sourceColumns.map((n)=>n+1).join(' / ')} · {selectedSeries.origin==='simulation'?'Explicitly headed “Simulation”':'Not marked “Simulation” in source'}</p>
             <div className="mt-4"><KeyMeasurements entries={[
               {label:'Samples',value:selectedSeries.points.length.toLocaleString(),unit:'',note:'Actual paired rows with both values'},
@@ -570,7 +570,7 @@ export default function ExperimentalDataLab() {
           </Card>}
         </>}
         {data&&<Card title="Scientific measurement guide · file coverage">
-          <h3 className="text-base font-semibold text-white">{profile.title}</h3>
+          <h3 className="text-[1rem] font-semibold text-white">{profile.title}</h3>
           <p className="mt-1 text-sm text-slate-200">{profile.description}</p>
           <p className="mt-2 text-xs font-semibold text-emerald-200">{coverage.filter(item=>item.columns.length>0).length}/{coverage.length} priority measurement types identifiable in this uploaded file</p>
           <details className="mt-3 rounded-lg border border-slate-700 bg-slate-900/40 p-3" open={false}>

@@ -388,7 +388,7 @@ function PredictionCard({
       ) : (
         <div className="mt-3">
           <div className="text-4xl font-bold tabular-nums">
-            {fmt(p.value)} <span className="text-base font-normal text-muted">{p.units}</span>
+            {fmt(p.value)} <span className="text-[1rem] font-normal text-muted">{p.units}</span>
           </div>
           <p className="text-sm text-muted">
             {confidence} interval: {fmt(p.interval?.[0])}–{fmt(p.interval?.[1])} {p.units}

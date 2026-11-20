@@ -55,7 +55,7 @@ export default function HabitatScene() {
         : `Oxygen partial pressure is ${fmt(po2Psi(selected))} psi, almost the same as Earth’s ${fmt(po2Psi(earth))} psi. But the oxygen fraction is ${ratio.toFixed(2)}× Earth’s, and flammability depends strongly on oxygen concentration.`
 
   return (
-    <section aria-labelledby="habitat-title" className="border-y border-line/60 bg-surface py-32">
+    <section aria-labelledby="habitat-title" className="border-y border-line/60 bg-surface/60 py-32 backdrop-blur-[2px]">
       <div className="section-shell grid gap-12 lg:grid-cols-[1fr_1.1fr]">
         <div>
           <p className="eyebrow">The habitats</p>
@@ -103,14 +103,14 @@ export default function HabitatScene() {
               <dt className="text-xs text-muted">Pressure</dt>
               <dd className="font-display text-2xl font-semibold tabular-nums sm:text-4xl">
                 {fmt(kpaToPsi(selected.pressure_kpa ?? 0), 1)}
-                <span className="ml-0.5 text-xs text-muted sm:ml-1 sm:text-base">psi</span>
+                <span className="ml-0.5 text-xs text-muted sm:ml-1 sm:text-[1rem]">psi</span>
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted">O₂ pressure</dt>
               <dd className="font-display text-2xl font-semibold tabular-nums sm:text-4xl">
                 {fmt(po2Psi(selected), 1)}
-                <span className="ml-0.5 text-xs text-muted sm:ml-1 sm:text-base">psi</span>
+                <span className="ml-0.5 text-xs text-muted sm:ml-1 sm:text-[1rem]">psi</span>
               </dd>
             </div>
           </dl>

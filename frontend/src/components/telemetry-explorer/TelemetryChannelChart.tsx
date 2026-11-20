@@ -56,14 +56,14 @@ function TelemetryChannelChart({ group, channels, series, anomalyChannel, anomal
 
   const layout = useMemo(() => ({
     height: 285, autosize: true, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { color: '#e6e9f0', family: 'Inter, sans-serif', size: 11 },
+    font: { color: '#ededed', family: 'Inter, sans-serif', size: 11 },
     margin: { t: 12, l: 58, r: 18, b: 65 },
     legend: { orientation: 'h', y: -0.33 },
     showlegend: true, hovermode: 'x', uirevision: `${selectedPointId}:telemetry`,
     xaxis: { title: series.isDateTime ? 'Recorded time (ISO)' : `${timeColumn}${timeUnit ? ` (${timeUnit})` : ' (unit not specified)'}`,
-      type: series.isDateTime ? 'date' : 'linear', color: '#9da8bd', gridcolor: '#343b51',
+      type: series.isDateTime ? 'date' : 'linear', color: '#a1a1a6', gridcolor: '#2e2e33',
       ...(range ? { range, autorange: false } : {}) },
-    yaxis: { title: 'Recorded values (units in legend)', color: '#9da8bd', gridcolor: '#343b51', zeroline: false },
+    yaxis: { title: 'Recorded values (units in legend)', color: '#a1a1a6', gridcolor: '#2e2e33', zeroline: false },
     shapes: cursor === null ? [] : [{ type: 'line', x0: cursor, x1: cursor, y0: 0, y1: 1,
       xref: 'x', yref: 'paper', line: { color: '#fbbf24', width: 1, dash: 'dot' } }],
   }), [selectedPointId, series.isDateTime, timeColumn, timeUnit, range, cursor])

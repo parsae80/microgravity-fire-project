@@ -7,21 +7,21 @@ import { SOURCES } from '@/lib/safetySystems'
 
 const Plot = dynamic(() => import('../Plot'), { ssr: false, loading: () => <p className="p-4 text-sm text-slate-300">Loading chart…</p> })
 
-// Categorical slots 1-3 of the dataviz reference palette, dark steps, validated against the panel (#121826).
+// Categorical slots 1-3 of the dataviz reference palette, dark steps, validated against the panel (#161619).
 const SERIES: Record<string, string> = { 'No suppressant': '#3987e5', 'CO₂': '#d95926', Helium: '#199e70' }
-const OUTCOME_COLOR: Record<string, string> = { Burned: '#d95926', 'Did not burn': '#3987e5', 'Flames ignited (BRE test day)': '#199e70', 'Outcome not in table': '#64748b' }
-const SURFACE = '#121826'
+const OUTCOME_COLOR: Record<string, string> = { Burned: '#d95926', 'Did not burn': '#3987e5', 'Flames ignited (BRE test day)': '#199e70', 'Outcome not in table': '#737373' }
+const SURFACE = '#161619'
 // Sequential blue (one hue, light -> dark) for sample thickness; categorical slots 1-4 + neutral for fabric outcomes.
 const THICKNESS = ['#b7d3f6', '#86b6ef', '#5598e7', '#3987e5', '#256abf']
 const FABRIC: Record<string, { color: string; symbol: string }> = {
   Quenched: { color: '#d95926', symbol: 'circle' }, 'Blow-off': { color: '#c98500', symbol: 'diamond' },
   'No blow-off': { color: '#3987e5', symbol: 'square' }, 'Burned (ending not summarised)': { color: '#199e70', symbol: 'circle' },
-  'No ignition': { color: '#64748b', symbol: 'x' },
+  'No ignition': { color: '#737373', symbol: 'x' },
 }
 const AXIS = { gridcolor: 'rgba(255,255,255,0.08)', zerolinecolor: 'rgba(255,255,255,0.16)', linecolor: 'rgba(255,255,255,0.2)',
-  tickfont: { color: '#cbd5e1' } }
-const LAYOUT = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e2e8f0', size: 12 },
-  hoverlabel: { bgcolor: '#0a0d16', bordercolor: '#334155', font: { color: '#f1f5f9' } } }
+  tickfont: { color: '#d4d4d4' } }
+const LAYOUT = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e5e5e5', size: 12 },
+  hoverlabel: { bgcolor: '#000000', bordercolor: '#404040', font: { color: '#f5f5f5' } } }
 const CONFIG = { displayModeBar: false, responsive: true }
 
 function Sources({ sources }: { sources: EvidenceSource[] }) {
@@ -71,9 +71,9 @@ function Suppression({ data }: { data: NonNullable<Evidence['suppression']> }) {
           }
         })}
         layout={{ ...LAYOUT, autosize: true, height: 340, margin: { l: 56, r: 16, t: 12, b: 52 },
-          legend: { orientation: 'h', y: 1.12, x: 0, font: { color: '#e2e8f0' } },
-          xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%, grouped)', font: { color: '#cbd5e1' } }, ticksuffix: '%' },
-          yaxis: { ...AXIS, title: { text: 'Flames that went out', font: { color: '#cbd5e1' } }, range: [0, 105], ticksuffix: '%' } }}
+          legend: { orientation: 'h', y: 1.12, x: 0, font: { color: '#e5e5e5' } },
+          xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%, grouped)', font: { color: '#d4d4d4' } }, ticksuffix: '%' },
+          yaxis: { ...AXIS, title: { text: 'Flames that went out', font: { color: '#d4d4d4' } }, range: [0, 105], ticksuffix: '%' } }}
         config={CONFIG} style={{ width: '100%' }} useResizeHandler />
       <p className="px-2 pb-1 text-xs text-slate-400">Filled markers: 5 or more tests. Hollow markers: fewer than 5 tests, not a reliable trend.</p>
     </div>
@@ -95,7 +95,7 @@ function Suppression({ data }: { data: NonNullable<Evidence['suppression']> }) {
 
 // Share of the sample burned: neutral for none, then one orange hue light -> dark (sequential).
 const BURN_BINS = [
-  { label: 'None (~0%)', color: '#64748b', test: (v: number) => v < 1 },
+  { label: 'None (~0%)', color: '#737373', test: (v: number) => v < 1 },
   { label: 'Part of the sample', color: '#f0a875', test: (v: number) => v >= 1 && v < 99 },
   { label: 'Whole sample', color: '#d95926', test: (v: number) => v >= 99 },
 ]
@@ -133,7 +133,7 @@ function GravityBounds({ data }: { data: NonNullable<NonNullable<Evidence['preve
           }),
         ]}
         layout={{ ...LAYOUT, autosize: true, height: 90 + pairs.length * 38, margin: { l: 230, r: 24, t: 36, b: 64 },
-          legend: { orientation: 'h', y: -0.06 - 60 / (90 + pairs.length * 38), x: 0, font: { color: '#e2e8f0' } },
+          legend: { orientation: 'h', y: -0.06 - 60 / (90 + pairs.length * 38), x: 0, font: { color: '#e5e5e5' } },
           xaxis: { ...AXIS, range: [-0.07, 1.07], tickmode: 'array', tickvals: [0, 0.17, 0.38, 1], ticktext: ['µg (ISS/Cygnus)', 'Moon', 'Mars', '1 g (Earth)'], side: 'top', showgrid: false, zeroline: false },
           yaxis: { ...AXIS, tickmode: 'array', tickvals: rows.map((_, i) => i), ticktext: rows, autorange: 'reversed', showgrid: false, zeroline: false },
           shapes: GRAVITY_MARKS.map((m) => ({ type: 'line', xref: 'x', yref: 'paper', x0: m.g, x1: m.g, y0: 0, y1: 1, line: { color: 'rgba(251,191,36,0.45)', width: 1, dash: 'dot' } })) }}
@@ -174,16 +174,16 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
             hovertemplate: `<b>%{customdata[0]}</b><br>%{customdata[1]} · %{x:.1f}% O₂<br>${outcome}<extra></extra>` }
         })}
         layout={{ ...LAYOUT, autosize: true, height: 330, margin: { l: 80, r: 16, t: 24, b: 92 },
-          legend: { orientation: 'h', y: -0.32, x: 0, font: { color: '#e2e8f0' } },
-          xaxis: { ...AXIS, title: { text: 'Measured ambient O₂ (%)', font: { color: '#cbd5e1' } }, range: [12, 42], ticksuffix: '%' },
+          legend: { orientation: 'h', y: -0.32, x: 0, font: { color: '#e5e5e5' } },
+          xaxis: { ...AXIS, title: { text: 'Measured ambient O₂ (%)', font: { color: '#d4d4d4' } }, range: [12, 42], ticksuffix: '%' },
           yaxis: { ...AXIS, tickmode: 'array', tickvals: rows.map((_, i) => i), ticktext: rows, range: [-0.6, rows.length - 0.4], zeroline: false },
           shapes: [
             { type: 'rect', xref: 'x', yref: 'paper', x0: 30, x1: 42, y0: 0, y1: 1, fillcolor: 'rgba(251,191,36,0.08)', line: { width: 0 } },
-            { type: 'line', xref: 'x', yref: 'paper', x0: 21, x1: 21, y0: 0, y1: 1, line: { color: '#94a3b8', width: 1, dash: 'dot' } },
+            { type: 'line', xref: 'x', yref: 'paper', x0: 21, x1: 21, y0: 0, y1: 1, line: { color: '#a3a3a3', width: 1, dash: 'dot' } },
             { type: 'line', xref: 'x', yref: 'paper', x0: 30, x1: 30, y0: 0, y1: 1, line: { color: '#fbbf24', width: 1, dash: 'dot' } },
           ],
           annotations: [
-            { x: 21, y: 1, xref: 'x', yref: 'paper', yanchor: 'bottom', text: 'ISS 21%', showarrow: false, font: { color: '#cbd5e1', size: 11 } },
+            { x: 21, y: 1, xref: 'x', yref: 'paper', yanchor: 'bottom', text: 'ISS 21%', showarrow: false, font: { color: '#d4d4d4', size: 11 } },
             { x: 36, y: 0.38, xref: 'x', yref: 'paper', text: 'Moon base ≥30%<br>no solid-material data', showarrow: false, font: { color: '#fcd34d', size: 11 } },
           ] }}
         config={CONFIG} style={{ width: '100%' }} useResizeHandler />
@@ -212,9 +212,9 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
               hovertemplate: `<b>%{text}</b><br>${mm} mm · %{x} cm/s → %{y:.3f} mm/s<extra></extra>` }
           })}
           layout={{ ...LAYOUT, autosize: true, height: 300, margin: { l: 64, r: 16, t: 12, b: 88 },
-            legend: { orientation: 'h', y: -0.32, x: 0, font: { color: '#e2e8f0' } },
-            xaxis: { ...AXIS, title: { text: 'Opposed airflow (cm/s)', font: { color: '#cbd5e1' } } },
-            yaxis: { ...AXIS, title: { text: 'Spread rate (mm/s)', font: { color: '#cbd5e1' } }, rangemode: 'tozero' } }}
+            legend: { orientation: 'h', y: -0.32, x: 0, font: { color: '#e5e5e5' } },
+            xaxis: { ...AXIS, title: { text: 'Opposed airflow (cm/s)', font: { color: '#d4d4d4' } } },
+            yaxis: { ...AXIS, title: { text: 'Spread rate (mm/s)', font: { color: '#d4d4d4' } }, rangemode: 'tozero' } }}
           config={CONFIG} style={{ width: '100%' }} useResizeHandler />
       </div>
     </div>}
@@ -232,9 +232,9 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
               hovertemplate: `<b>%{customdata[0]}</b> · %{x:.1f}% O₂<br>airflow %{customdata[1]} → %{y} cm/s<br>${outcome} (report: %{customdata[2]})<extra></extra>` }
           })}
           layout={{ ...LAYOUT, autosize: true, height: 300, margin: { l: 64, r: 16, t: 12, b: 88 },
-            legend: { orientation: 'h', y: -0.32, x: 0, font: { color: '#e2e8f0' } },
-            xaxis: { ...AXIS, title: { text: 'Measured ambient O₂ (%)', font: { color: '#cbd5e1' } }, ticksuffix: '%' },
-            yaxis: { ...AXIS, title: { text: 'Final airflow (cm/s)', font: { color: '#cbd5e1' } }, rangemode: 'tozero' } }}
+            legend: { orientation: 'h', y: -0.32, x: 0, font: { color: '#e5e5e5' } },
+            xaxis: { ...AXIS, title: { text: 'Measured ambient O₂ (%)', font: { color: '#d4d4d4' } }, ticksuffix: '%' },
+            yaxis: { ...AXIS, title: { text: 'Final airflow (cm/s)', font: { color: '#d4d4d4' } }, rangemode: 'tozero' } }}
           config={CONFIG} style={{ width: '100%' }} useResizeHandler />
       </div>
       <p className="text-xs text-slate-400">Source: {data.bass2_report}.</p>
@@ -330,9 +330,9 @@ export function CoverageMap({ data, highlight, focusLabel }: { data: CoverageEvi
             hovertemplate: '<b>%{text}</b><br>%{x}% O₂ · %{y} psi<br>Source: %{customdata}<extra></extra>' },
         ]}
         layout={{ ...LAYOUT, autosize: true, height: 420, margin: { l: 64, r: 16, t: 12, b: 92 },
-          legend: { orientation: 'h', y: -0.24, x: 0, font: { color: '#e2e8f0' } },
-          xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%)', font: { color: '#cbd5e1' } }, range: [10, 46], ticksuffix: '%' },
-          yaxis: { ...AXIS, title: { text: 'Pressure (psi)', font: { color: '#cbd5e1' } }, range: [0, 47] },
+          legend: { orientation: 'h', y: -0.24, x: 0, font: { color: '#e5e5e5' } },
+          xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%)', font: { color: '#d4d4d4' } }, range: [10, 46], ticksuffix: '%' },
+          yaxis: { ...AXIS, title: { text: 'Pressure (psi)', font: { color: '#d4d4d4' } }, range: [0, 47] },
           shapes: [{ type: 'rect', xref: 'x', yref: 'y', x0: 25, x1: 46, y0: 0, y1: 11.5, fillcolor: 'rgba(251,191,36,0.07)', line: { color: 'rgba(251,191,36,0.4)', width: 1, dash: 'dot' } }] }}
         config={CONFIG} style={{ width: '100%' }} useResizeHandler />
       <p className="px-2 pb-1 text-xs text-slate-400">Shaded box: near Moon-base conditions. Larger dots = more tests at that condition. The spacesuit (100% O₂, 4.3 psi) is off the chart.</p>

@@ -1,11 +1,11 @@
 /* Design tokens: RGB channels so Tailwind opacity modifiers (bg-accent/15) work. */
 :root {
-  --color-base: 10 13 22;
-  --color-surface: 15 20 32;
-  --color-panel: 18 24 38;
-  --color-line: 35 43 62;
-  --color-ink: 230 233 240;
-  --color-muted: 138 147 168;
+  --color-base: 11 11 13;
+  --color-surface: 17 17 19;
+  --color-panel: 22 22 25;
+  --color-line: 46 46 51;
+  --color-ink: 245 245 245;
+  --color-muted: 156 156 162;
   --color-accent: 255 122 61;
   --color-accent-2: 96 165 250;
   --color-highlight: 255 241 184;
