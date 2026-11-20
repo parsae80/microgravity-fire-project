@@ -33,8 +33,30 @@ const dataStatus = (e: InvestigationSummary): DataStatus => (e.n_tests > 0 ? 'te
 const STATUS_LABEL: Record<DataStatus, string> = { tests: 'Has test data', summary: 'Summary records only', catalog: 'Catalog only' }
 const SORTS = { tests: 'Most tests', az: 'Name A–Z', psi: 'PSI ID' } as const
 const STEPS: SafetyFunction[] = ['prevention', 'detection', 'suppression']
+type MatrixColumnId = 'investigation' | 'role' | 'objective' | 'hardware' | 'fuel' | 'oxygen' | 'pressure' | 'airflow' | 'changed' | 'sensors' | 'records'
+const MATRIX_COLUMNS: { id: MatrixColumnId; label: string }[] = [
+  { id: 'investigation', label: 'Investigation' }, { id: 'role', label: 'Fire-safety role' }, { id: 'objective', label: 'Objective' },
+  { id: 'hardware', label: 'Hardware / platform' }, { id: 'fuel', label: 'Fuel / sample' }, { id: 'oxygen', label: 'Ambient O₂' },
+  { id: 'pressure', label: 'Pressure' }, { id: 'airflow', label: 'Airflow' }, { id: 'changed', label: 'Changed between tests' },
+  { id: 'sensors', label: 'Sensors / measurements' }, { id: 'records', label: 'Available data' },
+]
 
 const list = (values: (string | null | undefined)[] | undefined) => (values ?? []).filter(Boolean).join(', ')
+function matrixSortValue(e: InvestigationSummary, key: MatrixColumnId): string | number | null {
+  switch (key) {
+    case 'investigation': return e.investigation_id
+    case 'role': return e.safety_functions.join(', ')
+    case 'objective': return e.objective || e.psi_page?.objective || null
+    case 'hardware': return `${e.hardware} ${e.platform ?? ''}`
+    case 'fuel': return `${list(e.fuels)} ${e.sample_shape ?? ''}`
+    case 'oxygen': return e.ranges?.x_o2?.[0] ?? null
+    case 'pressure': return e.ranges?.pressure_kpa?.[0] ?? null
+    case 'airflow': return e.ranges?.flow_cm_s?.[0] ?? null
+    case 'changed': return list(e.varied_vars) || list(e.measured_variation?.varied) || null
+    case 'sensors': return `${list(e.sensors)} ${list(e.measurement_types)}`.trim() || null
+    case 'records': return e.n_tests
+  }
+}
 const span = (r: Range | undefined, f: (n: number) => number, digits: number) => {
   if (!r || r.length !== 2 || !r.every(Number.isFinite)) return null
   const [a, b] = [f(r[0]).toFixed(digits), f(r[1]).toFixed(digits)]
@@ -91,7 +113,6 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
         {e.title && <p className="text-sm text-slate-200">{e.title}</p>}
         <p className="mt-0.5 text-xs text-slate-400">
           {e.psi_id ? (e.doi ? <a href={`https://doi.org/${e.doi}`} target="_blank" rel="noopener noreferrer" className="text-orange-300 hover:underline">{e.psi_id} ↗</a> : e.psi_id) : 'Not in PSI'}
-          {' · '}{e.hardware}{e.platform ? ` · ${e.platform}` : ''}
         </p>
       </div>
       <DataBadge e={e} />
@@ -212,14 +233,16 @@ function verdict(va: string, vb: string, note: string | null) {
 }
 
 export default function EvidenceExplorer() {
-  const { evidenceQuery, setEvidenceQuery } = useAppStore()
+  const { evidenceQuery, setEvidenceQuery, functions } = useAppStore()
   const [entries, setEntries] = useState<InvestigationSummary[]>([])
   const [error, setError] = useState('')
   const [group, setGroup] = useState('all')
   const [status, setStatus] = useState<DataStatus | 'all'>('all')
   const [sort, setSort] = useState<keyof typeof SORTS>('tests')
+  const [matrixSort, setMatrixSort] = useState<{ key: MatrixColumnId; direction: 'asc' | 'desc' }>({ key: 'investigation', direction: 'asc' })
   const [compare, setCompare] = useState<string[]>([])
   const comparisonRef = useRef<HTMLDivElement>(null)
+  const matrixRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (compare.length === 2) comparisonRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -233,11 +256,21 @@ export default function EvidenceExplorer() {
   const query = evidenceQuery.trim().toLowerCase()
   const searched = useMemo(() => entries.filter((e) => !query || [e.investigation_id, e.title, e.objective, e.psi_page?.objective, e.hardware,
     e.notes, e.psi_id, ...e.fuels, ...(e.sensors ?? []), ...(e.varied_vars ?? [])].filter(Boolean).join(' ').toLowerCase().includes(query)), [entries, query])
-  const matches = useMemo(() => searched
+  const focused = useMemo(() => searched.filter((e) => e.safety_functions.some((goal) => functions.includes(goal))), [searched, functions])
+  const matches = useMemo(() => focused
     .filter((e) => (group === 'all' || groupOf(e) === group) && (status === 'all' || dataStatus(e) === status))
     .sort((x, y) => sort === 'tests' ? (y.n_tests - x.n_tests) || ((y.n_summary_records ?? 0) - (x.n_summary_records ?? 0))
       : sort === 'az' ? x.investigation_id.localeCompare(y.investigation_id)
-      : (Number(x.psi_id?.split('-')[1] ?? 1e9) - Number(y.psi_id?.split('-')[1] ?? 1e9))), [searched, group, status, sort])
+      : (Number(x.psi_id?.split('-')[1] ?? 1e9) - Number(y.psi_id?.split('-')[1] ?? 1e9))), [focused, group, status, sort])
+  const matrixEntries = useMemo(() => [...entries].sort((a, b) => {
+    const av = matrixSortValue(a, matrixSort.key)
+    const bv = matrixSortValue(b, matrixSort.key)
+    if (av == null && bv == null) return a.investigation_id.localeCompare(b.investigation_id)
+    if (av == null) return 1
+    if (bv == null) return -1
+    const order = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' })
+    return (matrixSort.direction === 'asc' ? order : -order) || a.investigation_id.localeCompare(b.investigation_id)
+  }), [entries, matrixSort])
 
   const totals = useMemo(() => ({
     investigations: entries.length,
@@ -254,6 +287,10 @@ export default function EvidenceExplorer() {
     <header>
       <h2 className="font-display text-2xl font-semibold text-white">Explore NASA investigations</h2>
       <p className="mt-1 max-w-3xl text-sm text-slate-300">Every combustion investigation relevant to spacecraft fire safety, grouped by the hardware it flew on. Each card shows its objective, fuels and samples, test conditions, what changed between tests, and its sensors.</p>
+      <button type="button" onClick={() => matrixRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        className="mt-3 inline-flex items-center gap-2 rounded-lg border border-orange-400/50 bg-orange-500/10 px-3 py-2 text-sm font-semibold text-orange-200 hover:border-orange-300 hover:bg-orange-500/15">
+        View all-investigations comparison matrix <span aria-hidden>↓</span>
+      </button>
     </header>
 
     {entries.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -278,16 +315,16 @@ export default function EvidenceExplorer() {
         </label>
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by hardware">
-        <button type="button" className={chip(group === 'all')} onClick={() => setGroup('all')}>All hardware ({searched.length})</button>
+        <button type="button" className={chip(group === 'all')} onClick={() => setGroup('all')}>All hardware ({focused.length})</button>
         {HARDWARE_GROUPS.map((g) => {
-          const count = searched.filter((e) => groupOf(e) === g.id).length
+          const count = focused.filter((e) => groupOf(e) === g.id).length
           return count > 0 && <button key={g.id} type="button" className={chip(group === g.id)} onClick={() => setGroup(g.id)}>{g.name.split(' · ')[0]} ({count})</button>
         })}
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by data">
         <button type="button" className={chip(status === 'all')} onClick={() => setStatus('all')}>Any data</button>
         {(Object.keys(STATUS_LABEL) as DataStatus[]).map((s) => <button key={s} type="button" className={chip(status === s)} onClick={() => setStatus(s)}>
-          {STATUS_LABEL[s]} ({searched.filter((e) => dataStatus(e) === s).length})
+          {STATUS_LABEL[s]} ({focused.filter((e) => dataStatus(e) === s).length})
         </button>)}
       </div>
     </div>
@@ -313,5 +350,54 @@ export default function EvidenceExplorer() {
         </div>
       </section>
     })}
+
+    <section ref={matrixRef} id="all-investigations-matrix" aria-labelledby="all-investigations-heading" className="scroll-mt-5 space-y-3">
+      <div>
+        <h3 id="all-investigations-heading" className="font-display text-xl font-semibold text-white">All-investigations comparison matrix</h3>
+        <p className="mt-1 text-sm text-slate-400">A compact view of the full catalog, independent of the search and filters above. Scroll horizontally to compare all fields.</p>
+      </div>
+      <div className="max-h-[75vh] overflow-auto rounded-xl border border-line bg-panel">
+        <table className="w-full min-w-[1500px] border-collapse text-left text-xs">
+          <caption className="sr-only">Comparison of all NASA combustion investigations by purpose, apparatus, fuel, conditions, and data availability.</caption>
+          <thead className="sticky top-0 z-10 bg-slate-900 text-slate-200">
+            <tr className="border-b border-line">
+              {MATRIX_COLUMNS.map(({ id, label }) => <th key={id} scope="col" aria-sort={matrixSort.key === id ? (matrixSort.direction === 'asc' ? 'ascending' : 'descending') : 'none'} className="min-w-28 px-3 py-3 font-semibold">
+                <button type="button" onClick={() => setMatrixSort((current) => current.key === id ? { key: id, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { key: id, direction: 'asc' })}
+                  className="inline-flex items-center gap-1.5 text-left hover:text-orange-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+                  {label}<span aria-hidden className="text-orange-300">{matrixSort.key === id ? (matrixSort.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
+                </button>
+              </th>)}
+            </tr>
+          </thead>
+          <tbody>{matrixEntries.map((e) => {
+            const objective = e.objective || e.psi_page?.objective
+            const sourceUrl = e.doi ? `https://doi.org/${e.doi}` : e.source_refs.find((ref) => ref.startsWith('http'))
+            const oxygen = span(e.ranges?.x_o2, pct, 0)
+            const pressure = span(e.ranges?.pressure_kpa, kpaToPsi, 1)
+            const airflow = span(e.ranges?.flow_cm_s, (value) => value, 0)
+            const rows = [
+              e.n_tests ? `${e.n_tests.toLocaleString()} tests` : 'No test rows',
+              e.n_summary_records ? `${e.n_summary_records} summary records` : '',
+            ].filter(Boolean).join(' · ')
+            return <tr key={e.investigation_id} className="border-b border-line/60 align-top text-slate-200 odd:bg-black/10 hover:bg-orange-500/5">
+              <th scope="row" className="whitespace-nowrap px-3 py-3 font-semibold text-white">
+                {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="text-orange-200 underline decoration-orange-400/40 underline-offset-2 hover:decoration-orange-200">{e.investigation_id} ↗</a> : e.investigation_id}
+                {e.title && <span className="mt-1 block max-w-48 whitespace-normal font-normal text-slate-400">{e.title}</span>}
+              </th>
+              <td className="px-3 py-3 capitalize">{e.safety_functions.join(', ') || '—'}</td>
+              <td className="max-w-80 whitespace-normal px-3 py-3 leading-relaxed">{objective || 'Not documented'}</td>
+              <td className="max-w-56 whitespace-normal px-3 py-3">{e.hardware}{e.platform ? ` · ${e.platform}` : ''}</td>
+              <td className="max-w-64 whitespace-normal px-3 py-3">{[list(e.fuels), e.sample_shape].filter(Boolean).join(' · ') || '—'}</td>
+              <td className="whitespace-nowrap px-3 py-3">{oxygen ? `${oxygen}%` : '—'}</td>
+              <td className="whitespace-nowrap px-3 py-3">{pressure ? `${pressure} psi` : '—'}</td>
+              <td className="whitespace-nowrap px-3 py-3">{airflow ? `${airflow} cm/s` : '—'}</td>
+              <td className="max-w-56 whitespace-normal px-3 py-3">{list(e.varied_vars) || list(e.measured_variation?.varied) || '—'}</td>
+              <td className="max-w-64 whitespace-normal px-3 py-3">{[list(e.sensors), list(e.measurement_types)].filter(Boolean).join(' · ') || '—'}</td>
+              <td className="whitespace-nowrap px-3 py-3">{rows || (e.status && e.status !== 'archived' ? e.status : 'Catalog only')}</td>
+            </tr>
+          })}</tbody>
+        </table>
+      </div>
+    </section>
   </div>
 }
