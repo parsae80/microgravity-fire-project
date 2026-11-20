@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '@/lib/api'
 import type { InvestigationSummary, Range, SafetyFunction } from '@/lib/types'
 import { kpaToPsi } from '@/lib/units'
@@ -12,19 +12,19 @@ import { Card, Notice } from '@/components/ui'
  * attributes the challenge asks for: objective, fuels and samples, test conditions, what varied between tests, and
  * sensors. Any two cards can be compared side by side, with same/different marked per attribute.
  */
-const HARDWARE_GROUPS: { id: string; name: string; blurb: string; match: (e: InvestigationSummary) => boolean }[] = [
+const HARDWARE_GROUPS: { id: string; name: string; blurb: string; signature: string; match: (e: InvestigationSummary) => boolean }[] = [
   { id: 'mdca', name: 'Droplet flames · MDCA in the Combustion Integrated Rack', match: (e) => e.hardware.startsWith('MDCA'),
-    blurb: 'FLEX, FLEX-2 and CFI burned droplets of liquid fuel with the Multi-user Droplet Combustion Apparatus.' },
+    blurb: 'FLEX, FLEX-2 and CFI burned droplets of liquid fuel with the Multi-user Droplet Combustion Apparatus.', signature: 'Liquid droplets · flame spread and extinction' },
   { id: 'duct', name: 'Solid and gas-jet flames · SPICE flow duct in the Microgravity Science Glovebox', match: (e) => e.hardware.startsWith('SPICE flow duct'),
-    blurb: 'BASS, BASS-II, SPICE and SLICE used the modular fan-driven flow duct built for SPICE, with solid and gaseous fuels.' },
+    blurb: 'BASS, BASS-II, SPICE and SLICE used the modular fan-driven flow duct built for SPICE, with solid and gaseous fuels.', signature: 'Forced airflow · solid samples and gas jets' },
   { id: 'acme', name: 'Gas flames · ACME in the Combustion Integrated Rack', match: (e) => e.hardware.startsWith('ACME'),
-    blurb: 'The six ACME experiments burned gaseous fuels with the same modular hardware. BRE emulated burning materials; E-FIELD mimicked partial gravity.' },
+    blurb: 'The six ACME experiments burned gaseous fuels with the same modular hardware. BRE emulated burning materials; E-FIELD mimicked partial gravity.', signature: 'Gaseous fuels · burner and electric-field studies' },
   { id: 'saffire', name: 'Spacecraft-scale fires · Saffire on the Cygnus vehicle', match: (e) => e.platform === 'Cygnus',
-    blurb: 'Large samples burned in a departed Cygnus cargo vehicle, the only spacecraft-scale fire tests.' },
+    blurb: 'Large samples burned in a departed Cygnus cargo vehicle, the only spacecraft-scale fire tests.', signature: 'Large-scale material burning · inside an uncrewed vehicle' },
   { id: 'detection', name: 'Smoke and dust detection', match: (e) => e.family === 'detection',
-    blurb: 'SAME and SAME-R measured smoke from heated spacecraft materials; DAFT tested the particle counter with dust.' },
+    blurb: 'SAME and SAME-R measured smoke from heated spacecraft materials; DAFT tested the particle counter with dust.', signature: 'Fire cues and particles · sensors rather than flame behavior' },
   { id: 'future', name: 'Current and future experiments · no PSI data yet', match: () => true,
-    blurb: 'FM2 and LUCI will add the first partial-gravity data; SoFIE and FLARE are active NASA/JAXA projects.' },
+    blurb: 'FM2 and LUCI will add the first partial-gravity data; SoFIE and FLARE are active NASA/JAXA projects.', signature: 'Planned or active work · no PSI test records loaded' },
 ]
 const groupOf = (e: InvestigationSummary) => HARDWARE_GROUPS.find((g) => g.match(e))?.id ?? 'future'
 
@@ -144,9 +144,9 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
         className="mr-auto text-xs font-semibold text-orange-300 hover:underline">{open ? 'Hide details ▴' : 'Show details ▾'}</button>
-      <button type="button" onClick={onCompare} disabled={compareDisabled && !selected} aria-pressed={selected}
+      <button type="button" onClick={onCompare} aria-pressed={selected}
         className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${selected ? 'border-orange-400 bg-orange-500 text-black' : 'border-line text-slate-200 hover:border-orange-400'}`}>
-        {selected ? '✓ Comparing' : '+ Compare'}
+        {selected ? '✓ Selected' : compareDisabled ? '+ Add second study' : '+ Compare'}
       </button>
       <button type="button" onClick={() => openChat(`Summarize ${e.investigation_id}: its objective, fuels, test conditions, what varied between tests, and what it found for fire safety.`)}
         className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/50 px-3 py-1 text-xs font-semibold text-orange-200 hover:bg-orange-500/10">
@@ -179,6 +179,7 @@ function Comparison({ a, b, onClose }: { a: InvestigationSummary; b: Investigati
     ['Safety steps', list(a.safety_functions), list(b.safety_functions), null],
     ['Loaded tests', String(a.n_tests), String(b.n_tests), null],
   ]
+  const visibleRows = rows.filter(([, va, vb]) => [va, vb].some((value) => value.trim() && value !== '—'))
   return <Card>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Comparing {a.investigation_id} and {b.investigation_id}</h3>
@@ -186,7 +187,7 @@ function Comparison({ a, b, onClose }: { a: InvestigationSummary; b: Investigati
     </div>
     <p className="mt-1 text-xs text-slate-400">Descriptive comparison only; different investigations are not controlled experiments. Ranges are from loaded NASA PSI tests.</p>
     {/* Phones: one block per attribute, both investigations stacked, so nothing needs sideways scrolling. */}
-    <dl className="mt-3 divide-y divide-line/60 text-sm sm:hidden">{rows.map(([label, va, vb, note]) => <div key={label} className="py-2.5">
+    <dl className="mt-3 divide-y divide-line/60 text-sm sm:hidden">{visibleRows.map(([label, va, vb, note]) => <div key={label} className="py-2.5">
       <dt className="flex items-center justify-between gap-2 font-medium text-slate-300">{label}<span className="text-xs font-normal">{verdict(va, vb, note)}</span></dt>
       <dd className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <span className="text-xs font-semibold text-orange-300">{a.investigation_id}</span><span className="break-words text-slate-100">{va}</span>
@@ -195,7 +196,7 @@ function Comparison({ a, b, onClose }: { a: InvestigationSummary; b: Investigati
     </div>)}</dl>
     <div className="mt-3 hidden overflow-x-auto sm:block"><table className="w-full min-w-[620px] text-left text-sm">
       <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Attribute</th><th className="p-2">{a.investigation_id}</th><th className="p-2">{b.investigation_id}</th><th className="p-2">Same?</th></tr></thead>
-      <tbody>{rows.map(([label, va, vb, note]) => <tr key={label} className="border-b border-line/60 align-top">
+      <tbody>{visibleRows.map(([label, va, vb, note]) => <tr key={label} className="border-b border-line/60 align-top">
         <th className="p-2 font-medium text-slate-300">{label}</th>
         <td className="p-2 text-slate-100">{va}</td><td className="p-2 text-slate-100">{vb}</td>
         <td className="whitespace-nowrap p-2 text-xs">{verdict(va, vb, note)}</td>
@@ -218,6 +219,11 @@ export default function EvidenceExplorer() {
   const [status, setStatus] = useState<DataStatus | 'all'>('all')
   const [sort, setSort] = useState<keyof typeof SORTS>('tests')
   const [compare, setCompare] = useState<string[]>([])
+  const comparisonRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (compare.length === 2) comparisonRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [compare])
 
   useEffect(() => {
     api.investigations().then((value) => { setEntries(value); setError('') })
@@ -287,22 +293,23 @@ export default function EvidenceExplorer() {
     </div>
 
     {error && <Notice tone="error">Could not load the investigation catalog: {error}</Notice>}
-    {ca && cb && <Comparison a={ca} b={cb} onClose={() => setCompare([])} />}
-    {compare.length === 1 && <p className="text-sm text-orange-200">Comparing {compare[0]}: choose one more investigation with “+ Compare”.</p>}
-    {!error && entries.length > 0 && <p className="text-sm text-slate-300">{matches.length} of {entries.length} investigations. <span className="text-amber-200">NASA PSI has no direct Moon or Mars partial-gravity combustion data.</span></p>}
+    {ca && cb && <div ref={comparisonRef} className="scroll-mt-4"><Comparison a={ca} b={cb} onClose={() => setCompare([])} /></div>}
+    {compare.length === 1 && <Notice tone="info">{compare[0]} is selected. Choose another investigation and press “Add second study” to compare them.</Notice>}
+    {!error && entries.length > 0 && <p className="text-sm text-slate-300">{matches.length} of {entries.length} investigations.</p>}
     {!error && entries.length > 0 && matches.length === 0 && <Notice tone="info">No investigations match. Try another search or clear the filters.</Notice>}
 
-    {HARDWARE_GROUPS.map((g) => {
+    {HARDWARE_GROUPS.filter((g) => matches.some((e) => groupOf(e) === g.id)).map((g) => {
       const items = matches.filter((e) => groupOf(e) === g.id)
-      if (!items.length) return null
       return <section key={g.id} aria-labelledby={`group-${g.id}`} className="space-y-3">
+        <div aria-hidden className="mb-6 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
         <div>
           <h3 id={`group-${g.id}`} className="font-display text-lg font-semibold text-white">{g.name}</h3>
           <p className="text-sm text-slate-400">{g.blurb}</p>
+          <p className="mt-1 inline-flex rounded-full border border-orange-400/25 bg-orange-500/10 px-2.5 py-1 text-xs font-medium text-orange-200">Key difference: {g.signature}</p>
         </div>
         <div className="grid items-start gap-3 lg:grid-cols-2">
           {items.map((e) => <InvestigationCard key={e.investigation_id} e={e} selected={compare.includes(e.investigation_id)}
-            onCompare={() => toggleCompare(e.investigation_id)} compareDisabled={false} />)}
+            onCompare={() => toggleCompare(e.investigation_id)} compareDisabled={compare.length === 1 && !compare.includes(e.investigation_id)} />)}
         </div>
       </section>
     })}
