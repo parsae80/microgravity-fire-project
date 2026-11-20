@@ -123,6 +123,9 @@ export interface TargetPrediction {
   basis?: 'microgravity_bound'
   /** True when the inputs are outside the model's training data: shown, but with a caution and no interval. */
   extrapolated?: boolean
+  /** Served although validation was weak (few tests); data_note explains. */
+  low_data?: boolean
+  data_note?: string
   /** Training range of each model input, [min, max] in backend units. */
   ranges?: Record<string, [number, number]>
   bound_note?: string
@@ -388,7 +391,7 @@ export interface ModelDataInfo {
   n_sessions: number
   investigations: string[]
   units: Record<string, string>
-  status: 'trained' | 'insufficient_skill' | 'not_trained'
+  status: 'trained' | 'low_confidence' | 'insufficient_skill' | 'not_trained'
   /** passed: served and validated; borderline: served but the final holdout is below the rule; withheld: not served. */
   reliability: 'passed' | 'borderline' | 'withheld'
   cross_validation: { scheme?: string; n_sessions?: number; roc_auc?: number | null; mae?: number; baseline_mae?: number; passed?: boolean; rule?: string }

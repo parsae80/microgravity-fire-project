@@ -72,14 +72,14 @@ const FIELDS: Record<ModelFamily, Field[]> = {
 
 const FAMILY_LABELS: Record<ModelFamily, string> = {
   droplet: 'Droplet (FLEX, FLEX-2, CFI)',
-  flow_duct: 'Flow duct (BASS, BASS-II, SPICE, SLICE)',
+  flow_duct: 'Solid materials (BASS-II flow duct)',
   gaseous: 'Gas flames (ACME CFI-G)',
   oxygen_fed: 'Oxygen-fed flames (ACME CFI-G inverse)',
   spacecraft_scale: 'Spacecraft-scale (Saffire)',
 }
 
 // Fuels each trained model was fitted on (backend/models/specs.py FUEL_FEATURES); other fuels cannot be predicted.
-const MODEL_FUELS: Partial<Record<ModelFamily, string[]>> = { droplet: ['heptane', 'methanol'], gaseous: ['butane', 'ethane', 'propane'], oxygen_fed: ['butane', 'ethane', 'propane'] }
+const MODEL_FUELS: Partial<Record<ModelFamily, string[]>> = { droplet: ['heptane', 'methanol'], gaseous: ['butane', 'ethane', 'propane'], flow_duct: ['pmma', 'sibal'], oxygen_fed: ['butane', 'ethane', 'propane'] }
 
 const STATUS_LABEL: Record<string, string> = {
   out_of_scope: 'Outside tested range', withheld: 'Model withheld', not_trained: 'No model',
@@ -128,7 +128,7 @@ export default function FireSandbox() {
   const [servedFamilies, setServedFamilies] = useState<ModelFamily[] | null>(null)
   useEffect(() => {
     api.modelData()
-      .then((models) => setServedFamilies(Array.from(new Set(models.filter((m) => m.status === 'trained').map((m) => m.family as ModelFamily)))))
+      .then((models) => setServedFamilies(Array.from(new Set(models.filter((m) => m.status === 'trained' || m.status === 'low_confidence').map((m) => m.family as ModelFamily)))))
       .catch(() => setServedFamilies(null))
   }, [])
   const familyOptions = (Object.keys(FAMILY_LABELS) as ModelFamily[]).filter((f) => !servedFamilies || servedFamilies.includes(f))
@@ -343,7 +343,7 @@ export default function FireSandbox() {
                     {kModel != null && <span className="text-muted"> · model {fmt(kModel, 2)}</span>}</dd>
                 </>
               )}
-              {(family === 'flow_duct' || family === 'spacecraft_scale') && (
+              {(family === 'flow_duct' || family === 'spacecraft_scale') && result.physics.area_density_kg_m2 != null && (
                 <>
                   <dt className="text-muted">Area density</dt>
                   <dd className="tabular-nums">{fmt(result.physics.area_density_kg_m2, 3)} kg/m²</dd>
@@ -456,6 +456,7 @@ function PredictionCard({
       </div>
       {p.basis === 'microgravity_bound' && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-2 py-0.5 text-xs font-semibold text-sky-200"
         title={p.bound_note}>Microgravity (0 g) estimate for this atmosphere</p>}
+      {p.low_data && p.data_note && <p className="mt-2 inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-200">{p.data_note}</p>}
       {student && TARGET_GLOSSARY[p.target] && <p className="mt-1 text-sm text-muted">{TARGET_GLOSSARY[p.target]}</p>}
 
       {p.status !== 'ok' ? (

@@ -21,7 +21,7 @@ const ISS_KPA = psiToKpa(14.7)
 export const DEFAULT_INPUTS: Record<ModelFamily, Inputs> = {
   droplet: { fuel_name: null, x_o2: 0.21, pressure_kpa: ISS_KPA, x_co2: 0, x_he: 0, d0_mm: 3 },
   flow_duct: {
-    fuel_name: null,
+    fuel_name: 'pmma',
     x_o2: 0.21,
     pressure_kpa: ISS_KPA,
     flow_cm_s: 10,
