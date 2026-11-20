@@ -22,6 +22,16 @@ const NAV: { id: Tab; name: string; subtitle: string }[] = [
   { id: 'data', name: 'Data for modeling', subtitle: 'Extract PSI tables or upload your own' },
   { id: 'scenario', name: 'Fire scenarios', subtitle: 'Predictions checked against tests' },
 ]
+// Each section gets its own accent colour so the five tabs are easy to tell apart.
+// Class names are written out in full so Tailwind keeps them.
+const NAV_STYLE: Record<string, { bar: string; active: string; hover: string }> = {
+  evidence: { bar: 'bg-sky-400', active: 'border-sky-400 bg-sky-500/10 ring-1 ring-sky-400/40', hover: 'hover:border-sky-400/60' },
+  systems: { bar: 'bg-orange-400', active: 'border-orange-400 bg-orange-500/10 ring-1 ring-orange-400/40', hover: 'hover:border-orange-400/60' },
+  ranking: { bar: 'bg-amber-400', active: 'border-amber-400 bg-amber-500/10 ring-1 ring-amber-400/40', hover: 'hover:border-amber-400/60' },
+  data: { bar: 'bg-emerald-400', active: 'border-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-400/40', hover: 'hover:border-emerald-400/60' },
+  scenario: { bar: 'bg-violet-400', active: 'border-violet-400 bg-violet-500/10 ring-1 ring-violet-400/40', hover: 'hover:border-violet-400/60' },
+}
+
 const LEGACY: Record<string, Tab> = {
   explore: 'evidence', envelope: 'scenario', sandbox: 'scenario',
   telemetry: 'data', visualizer: 'scenario', models: 'methods',
@@ -81,10 +91,14 @@ export default function DashboardPage() {
         className="-mx-4 mb-6 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5">
         {NAV.map((item) => {
           const active = tab === item.id
+          const style = NAV_STYLE[item.id]
           return <button type="button" key={item.id} onClick={() => navigate(item.id)} aria-current={active ? 'page' : undefined}
-            className={`w-[200px] shrink-0 snap-start rounded-xl border px-4 py-3 text-left transition-colors sm:w-auto sm:min-h-[72px] ${active ? 'border-orange-400 bg-orange-500/15' : 'border-slate-600/60 bg-panel hover:border-slate-400'}`}>
-            <span className="block text-[1rem] font-semibold text-white">{item.name}</span>
-            <span className="mt-1 block text-xs text-slate-300">{item.subtitle}</span>
+            className={`relative flex w-[200px] shrink-0 snap-start items-start overflow-hidden rounded-xl border px-4 py-3 text-left transition-colors sm:w-auto sm:min-h-[72px] ${active ? style.active : `border-slate-600/60 bg-panel ${style.hover}`}`}>
+            <span aria-hidden className={`absolute inset-x-0 top-0 h-[3px] ${style.bar} ${active ? 'opacity-100' : 'opacity-50'}`} />
+            <span className="min-w-0">
+              <span className="block text-[1rem] font-semibold text-white">{item.name}</span>
+              <span className="mt-1 block text-xs text-slate-300">{item.subtitle}</span>
+            </span>
           </button>
         })}
       </nav>
