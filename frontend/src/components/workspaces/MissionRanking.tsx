@@ -123,12 +123,18 @@ export default function MissionRanking() {
         {!habitats.length && <span className="text-sm text-slate-400">Loading habitat presets…</span>}
       </div>
       {habitat && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
-        {habitat.x_o2 != null && <span>O₂ <strong className="text-white">{(habitat.x_o2 * 100).toFixed(1)}%</strong></span>}
-        {habitat.pressure_kpa != null && <span>Pressure <strong className="text-white">{kpaToPsi(habitat.pressure_kpa).toFixed(1)} psi</strong> <span className="text-slate-400">({habitat.pressure_kpa.toFixed(0)} kPa)</span></span>}
+        {habitat.x_o2_range
+          ? <span>O₂ <strong className="text-white">{Math.round(habitat.x_o2_range[0] * 100)}–{Math.round(habitat.x_o2_range[1] * 100)}%</strong></span>
+          : habitat.x_o2 != null && <span>O₂ <strong className="text-white">{(habitat.x_o2 * 100).toFixed(1)}%</strong></span>}
+        {habitat.pressure_range_kpa
+          ? <span>Pressure <strong className="text-white">{kpaToPsi(habitat.pressure_range_kpa[0]).toFixed(1)}–{kpaToPsi(habitat.pressure_range_kpa[1]).toFixed(1)} psi</strong> <span className="text-slate-400">({habitat.pressure_range_kpa[0].toFixed(0)}–{habitat.pressure_range_kpa[1].toFixed(0)} kPa)</span></span>
+          : habitat.pressure_kpa != null && <span>Pressure <strong className="text-white">{kpaToPsi(habitat.pressure_kpa).toFixed(1)} psi</strong> <span className="text-slate-400">({habitat.pressure_kpa.toFixed(0)} kPa)</span></span>}
         <span>Gravity <strong className="text-white">{(habitat.gravity_g ?? 0).toFixed(2)} g</strong></span>
         {flow && <span>Airflow past a fire <strong className="text-white">{flow.buoyant_cm_s > 0.05 ? `${flow.buoyant_cm_s.toFixed(1)} cm/s buoyant` : 'still air'}</strong> with ventilation off, <strong className="text-white">~{flow.ventilation_cm_s} cm/s</strong> with it on</span>}
         {habitat.assumption && <span className="text-amber-200">* Assumed atmosphere</span>}
       </div>}
+      {habitat && (habitat.gravity_g ?? 0) >= 0.95 && <p className="mt-2 text-xs text-slate-400">Earth confined spaces in 1 g: buoyancy is present, so the space tests rank by how well their conditions and findings carry over. The pressure band spans an airliner cabin (up to 8,000 ft cabin altitude) to sea level, as in a submarine.</p>}
+      {habitat?.x_o2_range && <p className="mt-2 text-xs text-slate-400">Band from the challenge (“30% O₂ or greater”) and the NASA exploration atmospheres listed in the ACME BRE objectives (10.2 psia / 26.5% and 8.2 psia / 34% O₂). Fire scenarios use 30% at 10.2 psi.</p>}
     </div>
     {error && <Notice tone="error">Mission ranking is unavailable: {error}</Notice>}
     {loading && <p role="status" className="text-sm text-slate-300">Loading mission relevance…</p>}
@@ -148,11 +154,11 @@ export default function MissionRanking() {
       {explain && <div className="mt-3 space-y-2 text-sm leading-relaxed text-slate-200">
         <p className="font-mono text-xs text-orange-200">relevance = (applicability × credibility × decision value)^(1/3)</p>
         <p>The factors multiply, so an investigation that is weak on any one of them cannot rank high: a lot of data at the wrong conditions, or the right conditions with only a few tests.</p>
-        <p><strong>Applicability</strong> compares the tests with the habitat on what controls a microgravity fire: the O₂ fraction and pressure (does the data bracket the habitat’s operating band?), the airflow past the flame, and whether the material is a real cabin material, an emulated one or a model fuel. In partial gravity a flame still sees the buoyant velocity u<sub>g</sub> = [α·g·(T<sub>f</sub> − T<sub>∞</sub>)/T<sub>∞</sub>]<sup>1/3</sup> when ventilation stops (≈5 cm/s on the Moon, ≈7 cm/s on Mars, none in orbit; α for air, flame at 1600 K), so tests at that airflow transfer best.</p>
+        <p><strong>Applicability</strong> compares the tests with the habitat on what controls a microgravity fire: the O₂ fraction and pressure (does the data bracket the habitat’s operating band? For the Moon, rovers and Mars that band is 30–34% O₂ at 8.2–10.2 psi), the airflow past the flame, and whether the material is a real cabin material, an emulated one or a model fuel. In partial gravity a flame still sees the buoyant velocity u<sub>g</sub> = [α·g·(T<sub>f</sub> − T<sub>∞</sub>)/T<sub>∞</sub>]<sup>1/3</sup> when ventilation stops (≈5 cm/s on the Moon, ≈7 cm/s on Mars, none in orbit; α for air, flame at 1600 K), so tests at that airflow transfer best.</p>
         <p><strong>Credibility</strong> counts distinct test conditions (not rows), checks whether results are per test and sourced, and whether a validated model trained on these tests covers the habitat’s atmosphere.</p>
         <p><strong>Decision value</strong> rewards data that maps where a flame switches between burning and going out near the habitat (the flammability boundary), measured smoke data for detection, and the match with the selected prevention, detection or suppression objective.</p>
         <p>Grades: strong transfer ≥ 0.70, partial ≥ 0.50, otherwise indirect evidence. Investigations with no PSI records are listed separately. This is a research relevance ranking, not a certified fire-risk rating.</p>
-        <p className="text-slate-300">Our own assumptions, not taken from a source: the credibility mix (0.4 conditions, 0.3 record quality, 0.3 model coverage), the grade cut-offs, 0.3 for unrecorded and 0.5 for not-applicable values, the habitat band (±2% O₂, ±7 kPa), a tested airflow within a factor of 3 counting as close, and the 1600 K flame temperature.</p>
+        <p className="text-slate-300">Our own assumptions, not taken from a source: the credibility mix (0.4 conditions, 0.3 record quality, 0.3 model coverage), the grade cut-offs, 0.3 for unrecorded and 0.5 for not-applicable values, the habitat band where none is stated (±2% O₂, ±7 kPa), a tested airflow within a factor of 3 counting as close, and the 1600 K flame temperature.</p>
         <div className="border-t border-line pt-3">
           <h4 className="text-xs font-semibold uppercase tracking-widest text-slate-400">References</h4>
           <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-300">

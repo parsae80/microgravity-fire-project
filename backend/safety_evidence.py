@@ -41,8 +41,24 @@ def suppression(df: pd.DataFrame) -> dict[str, Any]:
                        'share': round(float(group['outcome_extinguished'].mean()), 3),
                        'few_tests': len(group) < FEW_TESTS,
                        'suppressant_range': [_num(group['x_co2'].max() if agent == 'CO₂' else group['x_he'].max())] if agent != 'No suppressant' else None})
+    # Per agent and O2 group: median burning-rate constant K and the share of the droplet's volume left when the
+    # flame went out, (d_ext/d0)^3 (more fuel left = the flame was put out earlier).
+    flex = flex.assign(o2_bin=((flex['x_o2'] / O2_BIN).round() * O2_BIN).round(2),
+                       fuel_left=(flex['d_ext_mm'] / flex['d0_mm']) ** 3)
+    trends = []
+    for (agent, o2), g in flex.dropna(subset=['x_o2']).groupby(['agent', 'o2_bin']):
+        k, left = g['k_mm2_s'].dropna(), g.loc[g['test_end'].eq('Extinction'), 'fuel_left'].dropna()
+        trends.append({'agent': agent, 'o2_pct': round(o2 * 100),
+                       'k_median': _num(k.median()) if len(k) else None, 'n_k': int(len(k)),
+                       'fuel_left_median': _num(left.clip(upper=1).median()) if len(left) else None, 'n_left': int(len(left))})
+    flex_map = [{'test_id': r.test_id, 'agent': r.agent, 'fuel': str(r.fuel_name), 'o2_pct': round(float(r.x_o2) * 100, 1),
+                 'diluent_pct': round(float((r.x_co2 if r.agent == 'CO₂' else r.x_he if r.agent == 'Helium' else 0) or 0) * 100, 1),
+                 'end': str(r.test_end), 'pressure_kpa': _num(r.pressure_kpa)}
+                for r in flex.dropna(subset=['x_o2']).itertuples() if isinstance(r.test_end, str)]
     cfig = df[df['investigation_id'].eq('ACME-CFI-G') & df['oxygen_location'].eq('ambient')].dropna(subset=['outcome_extinguished'])
     return {
+        'flex_trends': trends,
+        'flex_map': flex_map,
         'flex_extinction_by_oxygen': points,
         'flex_counts': {'tests': int(len(flex)), 'known_outcome': int(len(known)),
                         'by_agent': flex['agent'].value_counts().to_dict()},
@@ -113,13 +129,13 @@ def prevention(df: pd.DataFrame) -> dict[str, Any]:
         'bass2_fabric_outcomes': fabric,
         'bass2_report': 'NASA/TM-20210011385 (BASS-II Summary Report), Tables 5.1 and 7.1',
         'reading': 'Measured ambient O₂ of every loaded solid-material test (BASS-II, Saffire) and of the ACME BRE '
-                   'material-emulator test days, against the ISS (21%) and the expected Moon base / rover atmosphere (≥30%).',
+                   'material-emulator test days, against the ISS (21%) and the Moon base / rover band (30–34% O₂; the challenge expects 30% or more).',
         'limits': [f'No loaded solid-material test was run above {max_solid:.1f}% O₂, so these data cannot show how '
-                   'cabin materials behave at the ≥30% O₂ expected on the Moon.' if max_solid else 'No solid-material O₂ data.',
+                   'cabin materials behave in the 30–34% O₂ band expected on the Moon.' if max_solid else 'No solid-material O₂ data.',
                    'Spread rates and outcomes exist only for the 47 BASS-II tests in the Summary Report tables (PMMA sheets '
                    'and SIBAL fabric); the other BASS-II samples (rods, sphere) have conditions only.',
                    'All BASS-II tests ran at 1 atm (Summary Report) and Saffire records no pressure, so the lower Moon-base '
-                   'pressure (≤10.2 psi) is not covered.',
+                   'pressure (8.2–10.2 psi) is not covered.',
                    'ACME BRE points are test days (O₂ levels at which flames ignited that day), not individual tests, and '
                    'BRE burns gas to emulate a material; it shows conditions, not how a real cabin material behaves.',
                    'Only gas flames (ACME BRE, CFI-G, Flame Design) reach 40% ambient O₂.'],
@@ -154,6 +170,32 @@ def particle_sizes() -> dict[str, Any]:
                        '(SAME-R), with the earlier SAME baseline results.'}
 
 
+def smoke_size_factors() -> dict[str, Any]:
+    """How much each factor changes the smoke's diameter of average mass, from the SAME-R report.
+    Material spread is computed from Table 1 (unaged); the others are stated in the report text for Figures 7-9."""
+    unaged = {m: am for m, st, _, _, am, _, study in PARTICLE_SIZES if study == 'SAME-R' and st == 'Unaged'}
+    lo_m, hi_m = min(unaged, key=unaged.get), max(unaged, key=unaged.get)
+    return {
+        'factors': [
+            {'factor': 'Material', 'low': 1.0, 'high': round(unaged[hi_m] / unaged[lo_m], 2), 'basis': 'Table 1 (computed)',
+             'note': f'{hi_m} smoke {unaged[hi_m]} µm vs {lo_m} {unaged[lo_m]} µm (unaged, 8 cm/s)'},
+            {'factor': 'Low airflow (8 → 0 cm/s)', 'low': 1.0, 'high': 2.5, 'basis': 'Figure 7 (report text)',
+             'note': 'Lower airflow keeps smoke concentrated longer; up to a factor of 2.5, largest for Kapton'},
+            {'factor': 'Aging (30 → 2000 s)', 'low': 1.55, 'high': 2.0, 'basis': 'Figure 8 (report text)',
+             'note': 'Smoke held in a poorly ventilated space grows 55–100% as particles coagulate'},
+            {'factor': 'Gravity (0 g vs 1 g, ≥ 8 cm/s)', 'low': 1.0, 'high': 1.0, 'basis': 'Figure 9 (report text)',
+             'note': 'Low- and normal-gravity sizes correlate with a slope of 1 at 8 cm/s or more'},
+        ],
+        'reading': 'How much each condition changed the size of the smoke particles (diameter of average mass, the size '
+                   'that matters for light-scattering detectors), as a multiple of the smaller value.',
+        'implication': 'At cabin ventilation speeds, smoke made in ground tests is a good stand-in for microgravity smoke, '
+                       'but smoke trapped in a still or enclosed space, such as an avionics enclosure, can be up to 2.5× larger. '
+                       'Small Teflon and Kapton smoke gives a weak signal, while dust is large, so a detector that measures '
+                       'more than one size moment can tell smoke from dust.',
+        'source': SAMER_REPORT,
+    }
+
+
 def detection(df: pd.DataFrame) -> dict[str, Any]:
     same = df[df['investigation_id'].eq('SAME-R')].copy()
     same['condition'] = same['heating_level'].fillna(same['flow_condition'].map({'none': 'no airflow', 'low': 'low airflow'}))
@@ -168,6 +210,11 @@ def detection(df: pd.DataFrame) -> dict[str, Any]:
                    'and much of the smoke was re-measured after aging. The PSI page reports 66 flight test points '
                    '(July 16 – September 9, 2010); the table also lists the aging re-measurements.',
         'particle_sizes': particle_sizes(),
+        'size_factors': smoke_size_factors(),
+        'samer_points': [{'test_id': r.test_id, 'material': str(r.fuel_name), 'flow_cm_s': _num(r.flow_cm_s),
+                          'aging_s': _num(r.net_aging_s), 'aged': bool(r.aging_measurement) if pd.notna(r.aging_measurement) else False,
+                          'heating': r.heating_level if isinstance(r.heating_level, str) else None}
+                         for r in same.itertuples() if pd.notna(r.net_aging_s) and pd.notna(r.flow_cm_s)],
         'limits': ['Particle sizes are per-material averages from the SAME and SAME-R reports, not per test; per-test '
                    'sizes appear only as plotted points in the reports.',
                    'No detection times or false-alarm rates were measured; those would need detector tests.'],
@@ -359,6 +406,8 @@ def efield_evidence(df: pd.DataFrame) -> dict[str, Any]:
                    'order as the buoyant flow around a 1 cm flame on Earth. By changing the voltage, E-FIELD can add a '
                    'flow comparable to what lunar or Martian gravity would produce.',
         'limits': ['Buoyant velocities for the Moon and Mars are scaled from 1 g (∝ √g); they are estimates, not measurements.',
+                   'This is the bulk flow rising around a whole flame. Mission relevance uses a different, smaller scale: the '
+                   'buoyant velocity at the edge of a spreading flame, [α·g·(T_f − T∞)/T∞]^(1/3) (≈10 cm/s at 1 g, ≈5 cm/s on the Moon).',
                    'The PSI-22 table lists test days and flames ignited, not measured flame results; the flight results '
                    'are in the 2022 Combustion and Flame paper listed on the PSI page.',
                    'E-FIELD burned gas flames (methane and ethylene), not solid cabin materials.'],
@@ -368,9 +417,55 @@ def efield_evidence(df: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def bre_evidence(df: pd.DataFrame) -> dict[str, Any]:
+    """ACME BRE: a gas burner that emulates a solid material, burned in still air across O2 levels.
+    Counts come from the PSI-20 table (per test day); findings and the property link from the PSI-20 investigation page."""
+    days = df[df['investigation_id'].eq('ACME-BRE')].copy()
+    if days.empty:
+        return {}
+    ignited = pd.to_numeric(days.get('flames_ignited'), errors='coerce').fillna(0)
+    levels_per_day = days['ambient_o2_pct_values'].fillna('').astype(str).map(
+        lambda s: sorted({float(v) for v in re.split(r'[;,]', s) if v.strip()}))
+    counts: dict[float, int] = {}
+    for levels in levels_per_day:
+        for v in levels:
+            counts[v] = counts.get(v, 0) + 1
+    only_21 = levels_per_day.map(lambda lv: lv == [21.0])
+    elevated = levels_per_day.map(lambda lv: any(v >= 26.5 for v in lv))
+    burners = sorted({int(v) for v in pd.to_numeric(days['burner_diameter_mm'], errors='coerce').dropna()})
+    fractions = sorted({round(float(v) * 100) for v in pd.to_numeric(days['fuel_fraction_in_bottle'], errors='coerce').dropna()})
+    return {
+        'test_days': int(len(days)), 'flames_ignited': int(ignited.sum()),
+        'fuels': sorted(days['fuel_name'].dropna().unique().tolist()), 'burner_diameters_mm': burners, 'fuel_percent_in_bottle': fractions,
+        'o2_levels': [{'o2_pct': k, 'test_days': counts[k]} for k in sorted(counts)],
+        'days_only_21': int(only_21.sum()), 'flames_only_21': int(ignited[only_21].sum()),
+        'days_elevated': int(elevated.sum()), 'flames_elevated': int(ignited[elevated].sum()),
+        'properties': [
+            {'property': 'Heat of combustion', 'role': 'Energy released per unit of fuel burned, set by the fuel gas and its dilution'},
+            {'property': 'Heat of gasification', 'role': 'Energy needed to turn the solid into fuel vapour, emulated by the fuel flow per unit heat flux into the burner'},
+            {'property': 'Smoke point', 'role': 'How sooty and radiant the flame is, set by the choice of methane or ethylene'},
+            {'property': 'Surface heat flux and re-radiation', 'role': 'Measured at the porous burner, which stands in for the material surface'},
+        ],
+        'reading': 'BRE feeds gas through a porous burner so that the flame behaves like a burning solid with chosen material '
+                   'properties. In still air on the ISS, flames reached quasi-steady burning corresponding to materials such as '
+                   'PMMA and nylon at elevated oxygen, while flames at 21% O₂ self-extinguished within a short time.',
+        'implication': 'Turning off ventilation, a standard step in fighting a spacecraft fire, may not put out a fire in the '
+                       'oxygen-enriched atmospheres planned for the Moon. BRE suggests NASA Test 2 (cone calorimeter), which '
+                       'measures these same material properties, could be used to build microgravity flammability maps for real materials.',
+        'limits': ['The PSI-20 table gives test days, the O₂ levels used that day and the number of flames ignited, not '
+                   'per-test burn or extinction results.',
+                   'Chamber pressure was varied but is not identified per test.',
+                   'The findings above are stated on the PSI-20 investigation page as preliminary.'],
+        'documents': [{'label': 'ACME BRE investigation (PSI-20)', 'url': 'https://doi.org/10.60555/vb93-3y72'},
+                      {'label': 'Flammability maps for microgravity burning, Combustion and Flame 2023', 'url': 'http://dx.doi.org/10.1016/j.combustflame.2023.112809'},
+                      {'label': 'Steady burning in a quiescent ambient, Proc. Combustion Institute 2023', 'url': 'http://dx.doi.org/10.1016/j.proci.2022.08.107'}],
+        'sources': _source('ACME-BRE'),
+    }
+
+
 def safety_evidence() -> dict[str, Any]:
     df = tests()
     if df.empty:
         return {'status': 'no_data'}
-    return {'status': 'ok', 'suppression': suppression(df), 'prevention': (lambda p: {**p, 'gravity_bounds': gravity_pairs(df), 'flammability_limits': flammability_limits(df, p), 'efield': efield_evidence(df)})(prevention(df)), 'detection': detection(df),
+    return {'status': 'ok', 'suppression': suppression(df), 'prevention': (lambda p: {**p, 'gravity_bounds': gravity_pairs(df), 'flammability_limits': flammability_limits(df, p), 'efield': efield_evidence(df), 'bre': bre_evidence(df)})(prevention(df)), 'detection': detection(df),
             'coverage': coverage(df)}

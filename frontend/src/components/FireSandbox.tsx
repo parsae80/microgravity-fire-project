@@ -232,7 +232,8 @@ export default function FireSandbox() {
         <Card title="Habitat presets">
           <div className="flex flex-wrap gap-2">
             {habitats
-              .filter((h) => h.x_o2 != null && h.pressure_kpa != null)
+              // Models are trained on microgravity tests, so Earth-gravity presets (ranking only) are not offered here.
+              .filter((h) => h.x_o2 != null && h.pressure_kpa != null && (h.gravity_g ?? 0) < 0.95)
               .map((h) => (
                 <button
                   key={h.key}

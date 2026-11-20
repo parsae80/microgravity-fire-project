@@ -11,13 +11,17 @@ export interface Habitat {
   x_o2: number | null
   pressure_kpa: number | null
   gravity_g: number | null
+  /** Operating band when the habitat atmosphere is a range (exploration habitats: 30–34% O₂ at 8.2–10.2 psia). */
+  x_o2_range?: [number, number] | null
+  pressure_range_kpa?: [number, number] | null
   assumption: boolean
   note: string
 }
 
 export interface DocumentedAtmosphere {
   x_o2: [number, number | null]
-  pressure_kpa: number
+  pressure_kpa: number | null
+  pressure_kpa_range?: [number, number] | null
   pressure: string
   note: string
   sources: string[]
@@ -52,6 +56,8 @@ export interface InvestigationSummary {
   /** From the loaded tests: conditions that changed between tests, and those that stayed constant (with value). */
   measured_variation?: { varied: string[]; fixed: string[] } | null
   /** Official PSI page text and publication list (from the downloaded i_Investigation.txt). */
+  /** Use on Earth, condensed from the PSI page's research-impact text. */
+  earth_use?: string | null
   psi_page?: {
     objective: string | null
     approach: string | null
@@ -335,6 +341,8 @@ export interface SafetyEvidence {
   status: 'ok' | 'no_data'
   coverage?: CoverageEvidence
   suppression?: {
+    flex_trends?: { agent: string; o2_pct: number; k_median: number | null; n_k: number; fuel_left_median: number | null; n_left: number }[]
+    flex_map?: { test_id: string; agent: string; fuel: string; o2_pct: number; diluent_pct: number; end: string; pressure_kpa: number | null }[]
     flex_extinction_by_oxygen: { agent: string; o2_pct: number; n_known: number; n_extinguished: number; share: number; few_tests: boolean }[]
     flex_counts: { tests: number; known_outcome: number; by_agent: Record<string, number> }
     cfig_self_extinguished: { tests: number; n_yes: number; o2_pct_range: [number, number] }
@@ -364,6 +372,14 @@ export interface SafetyEvidence {
       ion_wind_m_s: number; effects: string[]; reading: string; limits: string[]
       documents: { label: string; url: string }[]; sources: EvidenceSource[]
     }
+    bre?: {
+      test_days: number; flames_ignited: number; fuels: string[]; burner_diameters_mm: number[]; fuel_percent_in_bottle: number[]
+      o2_levels: { o2_pct: number; test_days: number }[]
+      days_only_21: number; flames_only_21: number; days_elevated: number; flames_elevated: number
+      properties: { property: string; role: string }[]
+      reading: string; implication: string; limits: string[]
+      documents: { label: string; url: string }[]; sources: EvidenceSource[]
+    }
     gravity_bounds?: {
       pairs: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null
         sample_length_cm: number | null; ug_burn_as_reported: string | null; one_g_burn_as_reported: string | null; one_g_spread_as_reported: string | null
@@ -378,6 +394,11 @@ export interface SafetyEvidence {
   detection?: {
     samer_test_matrix: { materials: string[]; conditions: string[]; counts: number[][] }
     samer_counts: { tests: number; aging_measurements: number; flow_cm_s_range: [number, number] }
+    size_factors?: {
+      factors: { factor: string; low: number; high: number; basis: string; note: string }[]
+      reading: string; implication: string; source: { label: string; url: string }
+    }
+    samer_points?: { test_id: string; material: string; flow_cm_s: number; aging_s: number; aged: boolean; heating: string | null }[]
     particle_sizes?: {
       rows: { material: string; state: string; geometric_mean_um: number | null; count_mean_um: number | null
         avg_mass_diameter_um: number | null; sigma_g: number | null; study: string }[]

@@ -26,7 +26,8 @@ from backend.data.loader import load_tests
 
 FUNCTIONS = ('prevention', 'detection', 'suppression')
 
-# Habitat operating envelope around the nominal atmosphere (off-nominal control band, cf. ISS 19.5-23.5% O2).
+# Habitat operating envelope around the nominal atmosphere (off-nominal control band, cf. ISS 19.5-23.5% O2),
+# used when the habitat has no stated range (exploration habitats state 30-34% O2 at 8.2-10.2 psia in config).
 ENVELOPE_HALF = {'x_o2': .02, 'pressure_kpa': 7.0}
 # Distance scales for "close to the habitat" (one standard unit) and the measurement tolerance of a test.
 ATM_SCALE = {'x_o2': .05, 'pressure_kpa': 15.0}
@@ -85,25 +86,53 @@ def _overlap(lo: float, hi: float, a: float, b: float) -> float:
     return max(0., min(hi, b) - max(lo, a)) / (b - a)
 
 
+def _envelope(h) -> dict:
+    """Habitat operating band: its stated range (e.g. 30-34% O2 for exploration habitats) or nominal ± ENVELOPE_HALF."""
+    ranges = {'x_o2': h.x_o2_range, 'pressure_kpa': h.pressure_range_kpa}
+    return {k: tuple(ranges[k]) if ranges[k] else (getattr(h, k) - ENVELOPE_HALF[k], getattr(h, k) + ENVELOPE_HALF[k]) for k in ENVELOPE_HALF}
+
+
+def _band_gap(v, lo: float, hi: float):
+    """Distance from a value (or Series) to the band [lo, hi]; 0 inside it."""
+    return (lo - v).clip(lower=0) + (v - hi).clip(lower=0) if isinstance(v, pd.Series) else max(lo - v, 0.) + max(v - hi, 0.)
+
+
+def _atm_d2(x, p, env: dict):
+    return (_band_gap(x, *env['x_o2']) / ATM_SCALE['x_o2']) ** 2 + (_band_gap(p, *env['pressure_kpa']) / ATM_SCALE['pressure_kpa']) ** 2
+
+
+def _habitat_text(h, env: dict) -> str:
+    (x0, x1), (p0, p1) = env['x_o2'], env['pressure_kpa']
+    if h.x_o2_range or h.pressure_range_kpa:
+        o2 = f'{_pct(x0)}–{_pct(x1)}' if x1 > x0 else _pct(x0)
+        kpa = f'{p0:.0f}–{p1:.0f}' if p1 > p0 else f'{p0:.0f}'
+        return f'{o2} O₂ at {kpa} kPa'
+    return f'{_pct(h.x_o2)} O₂ / {h.pressure_kpa:.0f} kPa'
+
+
 def _atmosphere(part: pd.DataFrame, investigation_id: str, h) -> dict:
     if h.x_o2 is None or h.pressure_kpa is None:
         return {'value': UNKNOWN, 'basis': None, 'n_near': 0, 'text': 'Habitat atmosphere not set.', 'gaps': []}
-    env = {k: (getattr(h, k) - ENVELOPE_HALF[k], getattr(h, k) + ENVELOPE_HALF[k]) for k in ENVELOPE_HALF}
+    env = _envelope(h)
     doc = DOCUMENTED_ATMOSPHERE.get(investigation_id)
     rows = part[part['oxygen_location'].eq('ambient') & part['x_o2'].notna()] if len(part) else part
-    if len(rows) and doc and rows['pressure_kpa'].isna().any():  # O2 recorded per test, pressure only in documents
-        rows = rows.assign(pressure_kpa=rows['pressure_kpa'].fillna(doc['pressure_kpa']))
+    if len(rows) and doc and doc.get('pressure_kpa') is not None and rows['pressure_kpa'].isna().any():
+        rows = rows.assign(pressure_kpa=rows['pressure_kpa'].fillna(doc['pressure_kpa']))  # O2 per test, pressure from documents
     rows = rows[rows['pressure_kpa'].notna()] if len(rows) else rows
     if len(rows):
         x, p, basis = rows['x_o2'], rows['pressure_kpa'], 'measured'
         x_lo, x_hi, p_lo, p_hi = x.min(), x.max(), p.min(), p.max()
-        d2 = ((x - h.x_o2) / ATM_SCALE['x_o2']) ** 2 + ((p - h.pressure_kpa) / ATM_SCALE['pressure_kpa']) ** 2
+        d2 = _atm_d2(x, p, env)
         near, n_near = math.exp(-.5 * float(d2.min())), int(d2.le(1.).sum())
     elif doc:
         lo, hi = doc['x_o2']
-        x_lo, x_hi, p_lo, p_hi, basis, n_near = lo, (hi if hi is not None else lo), doc['pressure_kpa'], doc['pressure_kpa'], 'documented', 0
-        x = min(max(h.x_o2, x_lo), x_hi)
-        near = math.exp(-.5 * (((x - h.x_o2) / ATM_SCALE['x_o2']) ** 2 + ((p_lo - h.pressure_kpa) / ATM_SCALE['pressure_kpa']) ** 2))
+        x_lo, x_hi = lo, (hi if hi is not None else lo)
+        p_lo, p_hi = doc['pressure_kpa_range'] if doc.get('pressure_kpa_range') else (doc['pressure_kpa'], doc['pressure_kpa'])
+        basis, n_near = 'documented', 0
+        # Closest documented point to the habitat band.
+        x = min(max(sum(env['x_o2']) / 2, x_lo), x_hi)
+        pp = min(max(sum(env['pressure_kpa']) / 2, p_lo), p_hi)
+        near = math.exp(-.5 * _atm_d2(x, pp, env))
     else:
         return {'value': UNKNOWN, 'basis': None, 'n_near': 0, 'text': 'O₂ and pressure are not recorded for these tests.',
                 'gaps': ['No recorded O₂ or pressure to compare with the habitat']}
@@ -113,14 +142,17 @@ def _atmosphere(part: pd.DataFrame, investigation_id: str, h) -> dict:
     value = .5 * near + .25 * bracket_x + .25 * bracket_p
     tested = f'{_pct(x_lo)}–{_pct(x_hi)} O₂' if x_hi > x_lo else f'{_pct(x_lo)} O₂'
     tested += f' at {p_lo:.0f}–{p_hi:.0f} kPa' if p_hi > p_lo else f' at {p_lo:.0f} kPa'
-    habitat = f'{_pct(h.x_o2)} O₂ / {h.pressure_kpa:.0f} kPa'
+    habitat = _habitat_text(h, env)
     cover = 'brackets' if min(bracket_x, bracket_p) > .9 else 'partly covers' if max(bracket_x, bracket_p) > 0 else 'does not reach'
     text = f'{"Tested" if basis == "measured" else "Documented"} {tested} {cover} the habitat ({habitat}).'
     gaps = []
+    (ex0, ex1), (ep0, ep1) = env['x_o2'], env['pressure_kpa']
     if bracket_x < .9:
-        gaps.append(f'No tests {"above" if x_hi < env["x_o2"][1] else "below"} {_pct(x_hi if x_hi < env["x_o2"][1] else x_lo)} O₂, the habitat runs at {_pct(h.x_o2)}')
+        gaps.append(f'No tests above {_pct(x_hi)} O₂; the habitat band reaches {_pct(ex1)}' if x_hi < ex1
+                    else f'No tests below {_pct(x_lo)} O₂; the habitat band starts at {_pct(ex0)}')
     if bracket_p < .9:
-        gaps.append(f'No tests near {h.pressure_kpa:.0f} kPa (tested {p_lo:.0f}–{p_hi:.0f} kPa)' if p_hi > p_lo else f'No tests near {h.pressure_kpa:.0f} kPa (tested only {p_lo:.0f} kPa)')
+        band = f'{ep0:.0f}–{ep1:.0f} kPa' if h.pressure_range_kpa else f'{h.pressure_kpa:.0f} kPa'
+        gaps.append(f'No tests across {band} (tested {p_lo:.0f}–{p_hi:.0f} kPa)' if p_hi > p_lo else f'No tests at {band} (tested only {p_lo:.0f} kPa)')
     return {'value': value, 'basis': basis, 'n_near': n_near, 'text': text, 'gaps': gaps}
 
 
@@ -229,7 +261,7 @@ def _boundary(part: pd.DataFrame, h, detection: bool = False) -> dict:
     if mixed:
         rows = part[part['oxygen_location'].eq('ambient') & part['x_o2'].notna() & part['pressure_kpa'].notna()]
         if len(rows) and h.x_o2 is not None and h.pressure_kpa is not None:
-            d2 = ((rows['x_o2'] - h.x_o2) / ATM_SCALE['x_o2']) ** 2 + ((rows['pressure_kpa'] - h.pressure_kpa) / ATM_SCALE['pressure_kpa']) ** 2
+            d2 = _atm_d2(rows['x_o2'], rows['pressure_kpa'], _envelope(h))
             near = rows[d2.le(4.)]
             if any(near[c].dropna().nunique() > 1 for c in mixed):
                 return {'value': 1., 'text': 'Both burning and extinction were observed near the habitat atmosphere: the flammability boundary is mapped where it matters.', 'gaps': []}

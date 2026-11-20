@@ -191,6 +191,7 @@ export default function ChatWidget() {
     chatOpen,
     setChatOpen,
     pendingChat,
+    pendingChatInputs,
     setPendingChat,
     habitatKey,
     habitats,
@@ -416,10 +417,10 @@ export default function ChatWidget() {
     if (chatOpen && pendingChat && !sending) {
       const message = pendingChat
       setPendingChat(null)
-      setIncludeInputs(true)
-      void send(message, true)
+      setIncludeInputs(pendingChatInputs)
+      void send(message, pendingChatInputs)
     }
-  }, [chatOpen, pendingChat, sending, setPendingChat, send])
+  }, [chatOpen, pendingChat, pendingChatInputs, sending, setPendingChat, send])
 
   // Focus management: input on open, launcher on close.
   useEffect(() => {

@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 # Sources (the URL written in each corpus file).
-_CHALLENGE = 'NASA Space Apps 2026 challenge: Flame in Freefall'
+_CHALLENGE = 'https://www.spaceappschallenge.org/2026/challenges/flame-in-freefall/?tab=details'  # NASA Space Apps 2026 challenge: Flame in Freefall
 _OVERVIEW = 'https://www.nasa.gov/glenn/glenn-expertise-space-exploration/physical-sciences-program/combustion-science/'
 _PDF = 'https://www.nasa.gov/wp-content/uploads/2025/07/'
 _BASS = _PDF + 'burning-and-suppression-of-solids-bass.pdf'
@@ -204,7 +204,8 @@ REGISTRY = {item.investigation_id: item for item in [
        varied_vars=['oxygen concentration'], notes='Last of the Saffire series.', **_SAFFIRE_COMMON),
 
     # --- Gas flames (ACME in the CIR) -------------------------------------------------------------
-    _i('ACME-BRE', 'ACME Burning Rate Emulator', 'gaseous', 'ACME / CIR', ('prevention',),
+    # A gas burner set to emulate solid materials (PMMA, nylon) via heat of combustion, heat of gasification and smoke point.
+    _i('ACME-BRE', 'ACME Burning Rate Emulator', 'gaseous', 'ACME / CIR', ('prevention',), material='emulated_material',
        source_refs=[_CHALLENGE, _OVERVIEW],
        objective='Study materials flammability in still atmospheres as a function of material properties, while '
                  'burning gaseous fuels.',
@@ -332,12 +333,20 @@ def psi_source_links(psi_id: str | None) -> dict[str, str]:
 # per test. Used (and labelled) as documented, not measured. Pressure is "ISS cabin ambient" in the documents;
 # its value is the nominal ISS cabin pressure used by the ISS habitat preset (14.7 psi).
 DOCUMENTED_ATMOSPHERE: dict[str, dict] = {
-    'SPICE': {'x_o2': [0.19, 0.24], 'pressure_kpa': 101.325, 'pressure': 'ISS cabin ambient',
+    'SPICE': {'x_o2': [0.19, 0.24], 'pressure_kpa': 101.325, 'pressure': 'ISS cabin pressure',
               'note': 'The glovebox was flushed with ISS cabin air between burns; cabin O₂ is held at 19–24%; '
                       'the glovebox runs about 1.3 mbar below cabin pressure.',
               'sources': ['SPICE Final Report (2012), PSI-107', 'SPICE Science Verification Report RPT-002 (2007), PSI-107']},
-    'BASS': {'x_o2': [0.21, None], 'pressure_kpa': 101.325, 'pressure': 'ISS cabin ambient',
+    'BASS': {'x_o2': [0.21, None], 'pressure_kpa': 101.325, 'pressure': 'ISS cabin pressure',
              'note': 'Burned in the ISS cabin atmosphere inside the glovebox; testing restricted to 21% O₂ or more; '
                      'ambient pressure (the requirements list "Shuttle ambient pressure", carried over from SPICE).',
              'sources': ['BASS Science Requirements Document (2010), PSI-26']},
+    # O2 per test day is in the PSI-20 table; pressure was varied but is not identified per test, so the pressure
+    # range is the set of NASA-considered atmospheres the BRE objectives list (8.2, 10.2 and 14.7 psia).
+    'ACME-BRE': {'x_o2': [0.21, 0.40], 'pressure_kpa': None, 'pressure_kpa_range': [56.537, 101.353],
+                 'pressure': '8.2–14.7 psia (planned exploration atmospheres; not identified per test)',
+                 'note': 'The PSI-20 table lists 21–40% O₂ per test day; chamber pressure was varied but is not identified '
+                         'per test. The objectives target NASA-considered atmospheres of 14.7 psia / 21%, 10.2 psia / 26.5% '
+                         'and 8.2 psia / 34% O₂.',
+                 'sources': ['PSI-20 experimental table, ACME BRE', 'ACME BRE investigation page (PSI-20), objectives']},
 }
