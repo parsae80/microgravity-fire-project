@@ -31,23 +31,34 @@ class Habitat:
     gravity_g: float | None
     assumption: bool = False
     note: str = ''
+    # Operating band around the nominal point, when the atmosphere is a range rather than one value.
+    x_o2_range: tuple[float, float] | None = None
+    pressure_range_kpa: tuple[float, float] | None = None
 
     def to_dict(self) -> dict:
         return {'key': self.key, 'label': self.label, 'x_o2': self.x_o2,
                 'pressure_kpa': self.pressure_kpa, 'gravity_g': self.gravity_g,
+                'x_o2_range': list(self.x_o2_range) if self.x_o2_range else None,
+                'pressure_range_kpa': list(self.pressure_range_kpa) if self.pressure_range_kpa else None,
                 'atmosphere_is_assumption': self.assumption, 'note': self.note,
                 'p_o2_kpa': self.x_o2 * self.pressure_kpa if self.x_o2 is not None and self.pressure_kpa is not None else None}
 
 # Nominal Earth/ISS and challenge-statement conceptual habitats; no Mars atmospheric measurement.
+# Exploration habitats: the challenge expects 30% O2 or more for the Moon base and rovers, and the NASA-considered
+# exploration atmospheres listed in the ACME BRE objectives (PSI-20) are 10.2 psia / 26.5% and 8.2 psia / 34% O2.
+# Band used: 30-34% O2 at 8.2-10.2 psia; the nominal point (30%, 10.2 psia) stays the input for predictions.
+EXPLORATION_O2 = (.30, .34)
+EXPLORATION_P_KPA = (8.2 * PSI_TO_KPA, 10.2 * PSI_TO_KPA)
+_BAND = {'x_o2_range': EXPLORATION_O2, 'pressure_range_kpa': EXPLORATION_P_KPA}
 HABITATS = {
     'iss': Habitat('iss', 'ISS (nominal)', .21, 14.7 * PSI_TO_KPA, 0., False, 'Nominal cabin scenario; not a PSI experiment.'),
-    'moon_base': Habitat('moon_base', 'Lunar base (conceptual)', .30, 10.2 * PSI_TO_KPA, .17, True, 'Conceptual habitat atmosphere; no direct lunar-gravity PSI combustion data.'),
-    'rover': Habitat('rover', 'Pressurized rover (conceptual)', .30, 10.2 * PSI_TO_KPA, .17, True, 'Conceptual rover atmosphere; no direct lunar-gravity PSI data.'),
-    'mars_base': Habitat('mars_base', 'Mars base (assumed lunar-base atmosphere)', .30, 10.2 * PSI_TO_KPA, .38, True, 'ASSUMPTION: lunar-base atmosphere reused; no direct Martian-gravity PSI data.'),
+    'moon_base': Habitat('moon_base', 'Lunar base (conceptual)', .30, 10.2 * PSI_TO_KPA, .17, True, 'Conceptual habitat atmosphere; no direct lunar-gravity PSI combustion data.', **_BAND),
+    'rover': Habitat('rover', 'Pressurized rover (conceptual)', .30, 10.2 * PSI_TO_KPA, .17, True, 'Conceptual rover atmosphere; no direct lunar-gravity PSI data.', **_BAND),
+    'mars_base': Habitat('mars_base', 'Mars base (assumed lunar-base atmosphere)', .30, 10.2 * PSI_TO_KPA, .38, True, 'ASSUMPTION: lunar-base atmosphere reused; no direct Martian-gravity PSI data.', **_BAND),
     'spacesuit': Habitat('spacesuit', 'Spacesuit (illustrative atmosphere)', 1.0, 4.3 * PSI_TO_KPA, None, False, 'Oxygen-rich suit atmosphere; not a fire-safety certification.'),
 }
 # Legacy alias (the frontend may already have a spacecraft preset).
-HABITATS['spacecraft'] = Habitat('spacecraft', 'Exploration spacecraft (conceptual)', .30, 10.2 * PSI_TO_KPA, 0., True, 'Conceptual spacecraft atmosphere, not an official flight atmosphere.')
+HABITATS['spacecraft'] = Habitat('spacecraft', 'Exploration spacecraft (conceptual)', .30, 10.2 * PSI_TO_KPA, 0., True, 'Conceptual spacecraft atmosphere, not an official flight atmosphere.', **_BAND)
 
 @dataclass(frozen=True)
 class AppConfig:

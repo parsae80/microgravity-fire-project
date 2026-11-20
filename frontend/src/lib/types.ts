@@ -11,13 +11,17 @@ export interface Habitat {
   x_o2: number | null
   pressure_kpa: number | null
   gravity_g: number | null
+  /** Operating band when the habitat atmosphere is a range (exploration habitats: 30–34% O₂ at 8.2–10.2 psia). */
+  x_o2_range?: [number, number] | null
+  pressure_range_kpa?: [number, number] | null
   assumption: boolean
   note: string
 }
 
 export interface DocumentedAtmosphere {
   x_o2: [number, number | null]
-  pressure_kpa: number
+  pressure_kpa: number | null
+  pressure_kpa_range?: [number, number] | null
   pressure: string
   note: string
   sources: string[]
@@ -362,6 +366,14 @@ export interface SafetyEvidence {
       test_days: number; flames_ignited: number; fuels: string[]
       buoyant_velocity: { label: string; gravity_g: number; velocity_m_s: number }[]
       ion_wind_m_s: number; effects: string[]; reading: string; limits: string[]
+      documents: { label: string; url: string }[]; sources: EvidenceSource[]
+    }
+    bre?: {
+      test_days: number; flames_ignited: number; fuels: string[]; burner_diameters_mm: number[]; fuel_percent_in_bottle: number[]
+      o2_levels: { o2_pct: number; test_days: number }[]
+      days_only_21: number; flames_only_21: number; days_elevated: number; flames_elevated: number
+      properties: { property: string; role: string }[]
+      reading: string; implication: string; limits: string[]
       documents: { label: string; url: string }[]; sources: EvidenceSource[]
     }
     gravity_bounds?: {

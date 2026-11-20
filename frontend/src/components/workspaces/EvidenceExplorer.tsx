@@ -83,7 +83,7 @@ function documentedAtmosphere(e: InvestigationSummary): string | null {
   const d = e.documented_atmosphere
   if (!d || e.ranges?.x_o2) return null
   const [lo, hi] = d.x_o2
-  return `O₂ ${hi != null ? `${Math.round(lo * 100)}–${Math.round(hi * 100)}%` : `≥${Math.round(lo * 100)}%`} at ${d.pressure} pressure`
+  return `O₂ ${hi != null ? `${Math.round(lo * 100)}–${Math.round(hi * 100)}%` : `≥${Math.round(lo * 100)}%`} at ${d.pressure}`
 }
 
 function DataBadge({ e }: { e: InvestigationSummary }) {

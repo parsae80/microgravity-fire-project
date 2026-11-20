@@ -224,6 +224,42 @@ function EfieldEvidence({ data }: { data: NonNullable<NonNullable<Evidence['prev
   </div>
 }
 
+function BreEvidence({ data }: { data: NonNullable<NonNullable<Evidence['prevention']>['bre']> }) {
+  const lv = data.o2_levels
+  return <div className="space-y-2">
+    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Material properties in still air · ACME BRE</p>
+    <Headline>In still air, emulated cabin materials kept burning at elevated oxygen, while flames at 21% O₂ went out on their own.</Headline>
+    <p className="text-sm text-slate-300">{data.reading}</p>
+    <p className="text-sm text-slate-300">
+      On the ISS, BRE ran {data.test_days} test days with {data.fuels.join(' and ')} on {data.burner_diameters_mm.join(' and ')} mm burners
+      ({data.fuel_percent_in_bottle.map((p) => `${p}%`).join(' or ')} fuel in the bottle) and ignited {data.flames_ignited} flames.
+      {data.days_only_21 > 0 && ` The ${data.days_only_21 === 1 ? 'one day' : `${data.days_only_21} days`} run only at 21% O₂ ignited ${data.flames_only_21} flame${data.flames_only_21 === 1 ? '' : 's'}; the ${data.days_elevated} days that included 26.5% O₂ or more ignited ${data.flames_elevated}.`}
+    </p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <Plot
+        data={[{ type: 'bar', name: 'Test days', x: lv.map((l) => l.o2_pct), y: lv.map((l) => l.test_days), width: lv.map(() => 1.6),
+          marker: { color: lv.map((l) => (l.o2_pct >= 30 ? '#c98500' : l.o2_pct > 21 ? '#3987e5' : '#64748b')), line: { color: SURFACE, width: 2 } },
+          text: lv.map((l) => String(l.test_days)), textposition: 'outside', textfont: { color: '#e2e8f0' },
+          hovertemplate: '%{x}% O₂: used on %{y} test days<extra></extra>' }]}
+        layout={{ ...LAYOUT, autosize: true, height: 260, margin: { l: 56, r: 16, t: 28, b: 52 }, showlegend: false,
+          xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%)', font: { color: '#cbd5e1' } }, range: [18, 43], ticksuffix: '%', tickvals: lv.map((l) => l.o2_pct) },
+          yaxis: { ...AXIS, title: { text: 'Test days using this O₂ level', font: { color: '#cbd5e1' } }, rangemode: 'tozero' },
+          shapes: [{ type: 'rect', xref: 'x', yref: 'paper', x0: 30, x1: 34, y0: 0, y1: 1, fillcolor: 'rgba(251,191,36,0.10)', line: { width: 0 } }],
+          annotations: [{ x: 32, y: 1.02, xref: 'x', yref: 'paper', yanchor: 'bottom', showarrow: false, text: 'Moon base band 30–34%', font: { color: '#fcd34d', size: 11 } }] }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+    </div>
+    <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-sm">
+      <thead><tr className="text-left text-xs text-slate-400"><th className="p-2">Material property emulated</th><th className="p-2">How BRE sets or measures it</th></tr></thead>
+      <tbody>{data.properties.map((p) => <tr key={p.property} className="border-t border-line align-top">
+        <td className="p-2 font-medium text-slate-200">{p.property}</td><td className="p-2 text-slate-300">{p.role}</td></tr>)}</tbody>
+    </table></div>
+    <p className="text-sm text-slate-300"><span className="font-semibold text-slate-100">Why it matters: </span>{data.implication}</p>
+    <Limits items={data.limits} />
+    <div className="flex flex-wrap gap-1.5">{data.documents.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer"
+      className="whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{d.label} ↗</a>)}</div>
+  </div>
+}
+
 function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
   const rows = ['BASS-II', 'Saffire-I', 'Saffire-II', 'ACME-BRE']
   const outcomes = ['Burned', 'Did not burn', 'Flames ignited (BRE test day)', 'Outcome not in table'].filter((o) => data.solid_tests_by_oxygen.some((p) => p.outcome === o))
@@ -328,6 +364,7 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
     <Sources sources={data.sources} />
     {data.flammability_limits && <div className="border-t border-line/60 pt-4"><FlammabilityLimits data={data.flammability_limits} /></div>}
     {data.gravity_bounds && <div className="border-t border-line/60 pt-4"><GravityBounds data={data.gravity_bounds} /></div>}
+    {data.bre && 'test_days' in data.bre && <div className="border-t border-line/60 pt-4"><BreEvidence data={data.bre} /></div>}
     {data.efield && <div className="border-t border-line/60 pt-4"><EfieldEvidence data={data.efield} /></div>}
   </div>
 }

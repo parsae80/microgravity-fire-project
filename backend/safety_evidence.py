@@ -368,9 +368,55 @@ def efield_evidence(df: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def bre_evidence(df: pd.DataFrame) -> dict[str, Any]:
+    """ACME BRE: a gas burner that emulates a solid material, burned in still air across O2 levels.
+    Counts come from the PSI-20 table (per test day); findings and the property link from the PSI-20 investigation page."""
+    days = df[df['investigation_id'].eq('ACME-BRE')].copy()
+    if days.empty:
+        return {}
+    ignited = pd.to_numeric(days.get('flames_ignited'), errors='coerce').fillna(0)
+    levels_per_day = days['ambient_o2_pct_values'].fillna('').astype(str).map(
+        lambda s: sorted({float(v) for v in re.split(r'[;,]', s) if v.strip()}))
+    counts: dict[float, int] = {}
+    for levels in levels_per_day:
+        for v in levels:
+            counts[v] = counts.get(v, 0) + 1
+    only_21 = levels_per_day.map(lambda lv: lv == [21.0])
+    elevated = levels_per_day.map(lambda lv: any(v >= 26.5 for v in lv))
+    burners = sorted({int(v) for v in pd.to_numeric(days['burner_diameter_mm'], errors='coerce').dropna()})
+    fractions = sorted({round(float(v) * 100) for v in pd.to_numeric(days['fuel_fraction_in_bottle'], errors='coerce').dropna()})
+    return {
+        'test_days': int(len(days)), 'flames_ignited': int(ignited.sum()),
+        'fuels': sorted(days['fuel_name'].dropna().unique().tolist()), 'burner_diameters_mm': burners, 'fuel_percent_in_bottle': fractions,
+        'o2_levels': [{'o2_pct': k, 'test_days': counts[k]} for k in sorted(counts)],
+        'days_only_21': int(only_21.sum()), 'flames_only_21': int(ignited[only_21].sum()),
+        'days_elevated': int(elevated.sum()), 'flames_elevated': int(ignited[elevated].sum()),
+        'properties': [
+            {'property': 'Heat of combustion', 'role': 'Energy released per unit of fuel burned, set by the fuel gas and its dilution'},
+            {'property': 'Heat of gasification', 'role': 'Energy needed to turn the solid into fuel vapour, emulated by the fuel flow per unit heat flux into the burner'},
+            {'property': 'Smoke point', 'role': 'How sooty and radiant the flame is, set by the choice of methane or ethylene'},
+            {'property': 'Surface heat flux and re-radiation', 'role': 'Measured at the porous burner, which stands in for the material surface'},
+        ],
+        'reading': 'BRE feeds gas through a porous burner so that the flame behaves like a burning solid with chosen material '
+                   'properties. In still air on the ISS, flames reached quasi-steady burning corresponding to materials such as '
+                   'PMMA and nylon at elevated oxygen, while flames at 21% O₂ self-extinguished within a short time.',
+        'implication': 'Turning off ventilation, a standard step in fighting a spacecraft fire, may not put out a fire in the '
+                       'oxygen-enriched atmospheres planned for the Moon. BRE suggests NASA Test 2 (cone calorimeter), which '
+                       'measures these same material properties, could be used to build microgravity flammability maps for real materials.',
+        'limits': ['The PSI-20 table gives test days, the O₂ levels used that day and the number of flames ignited, not '
+                   'per-test burn or extinction results.',
+                   'Chamber pressure was varied but is not identified per test.',
+                   'The findings above are stated on the PSI-20 investigation page as preliminary.'],
+        'documents': [{'label': 'ACME BRE investigation (PSI-20)', 'url': 'https://doi.org/10.60555/vb93-3y72'},
+                      {'label': 'Flammability maps for microgravity burning, Combustion and Flame 2023', 'url': 'http://dx.doi.org/10.1016/j.combustflame.2023.112809'},
+                      {'label': 'Steady burning in a quiescent ambient, Proc. Combustion Institute 2023', 'url': 'http://dx.doi.org/10.1016/j.proci.2022.08.107'}],
+        'sources': _source('ACME-BRE'),
+    }
+
+
 def safety_evidence() -> dict[str, Any]:
     df = tests()
     if df.empty:
         return {'status': 'no_data'}
-    return {'status': 'ok', 'suppression': suppression(df), 'prevention': (lambda p: {**p, 'gravity_bounds': gravity_pairs(df), 'flammability_limits': flammability_limits(df, p), 'efield': efield_evidence(df)})(prevention(df)), 'detection': detection(df),
+    return {'status': 'ok', 'suppression': suppression(df), 'prevention': (lambda p: {**p, 'gravity_bounds': gravity_pairs(df), 'flammability_limits': flammability_limits(df, p), 'efield': efield_evidence(df), 'bre': bre_evidence(df)})(prevention(df)), 'detection': detection(df),
             'coverage': coverage(df)}
