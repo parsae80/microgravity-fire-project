@@ -126,3 +126,22 @@
     @apply w-full min-w-0 rounded-lg border border-line bg-base px-3 py-2 text-sm text-ink placeholder:text-muted/70;
   }
 }
+
+/* Timeline thumb for the NASA footage player. */
+.footage-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: rgb(var(--color-ink));
+  box-shadow: 0 0 0 3px rgb(var(--color-accent) / 0.35);
+}
+.footage-range::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border: 0;
+  border-radius: 9999px;
+  background: rgb(var(--color-ink));
+  box-shadow: 0 0 0 3px rgb(var(--color-accent) / 0.35);
+}
