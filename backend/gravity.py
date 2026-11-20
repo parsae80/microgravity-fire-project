@@ -6,15 +6,13 @@ from backend.data.loader import load_tests
 
 # Paired microgravity / normal-gravity evidence in the loaded PSI data, by model family.
 ONE_G_EVIDENCE = {
-    'spacecraft_scale': 'Saffire-II (PSI-99) lists a 1 g burn for 8 of its microgravity samples: every sample burned at '
-                        'least as far in 1 g. See Fire-safety insights → Prevention → bounds for the Moon and Mars.',
-    'flow_duct': 'BASS and BASS-II tables hold microgravity tests only. The closest paired 1 g evidence is Saffire-II '
-                 '(PSI-99), where every sample burned at least as far in 1 g.',
-    'droplet': 'FLEX, FLEX-2 and CFI tables hold microgravity tests only; PSI has no paired 1 g droplet results.',
-    'gaseous': 'ACME tables hold microgravity tests only; PSI has no paired 1 g gas-flame results.',
+    'spacecraft_scale': 'Saffire-II also burned matching samples at 1 g; each burned at least as far as in microgravity.',
+    'flow_duct': 'BASS and BASS-II flew in microgravity. Saffire-II also burned matching samples at 1 g; each burned at '
+                 'least as far as in microgravity.',
+    'droplet': 'Droplet data: FLEX, FLEX-2 and CFI, all flown in microgravity.',
+    'gaseous': 'Gas-flame data: ACME, flown in microgravity.',
 }
-EMULATION = ('ACME E-FIELD (PSI-22) used an electric field acting on flame ions to mimic buoyancy, as a stand-in for '
-             'partial gravity in gas flames; it is not direct lunar or Martian data.')
+EMULATION = 'ACME E-FIELD used an electric field to mimic partial gravity in gas flames.'
 
 
 def gravity_bounds(family: str, habitat: Any | None, inputs: dict) -> dict:
@@ -31,10 +29,9 @@ def gravity_bounds(family: str, habitat: Any | None, inputs: dict) -> dict:
         subset = tests[(tests['family']==family) & tests['gravity_g'].between(.95,1.05)]
         refs = [{k:row.get(k) for k in ('test_id','investigation_id','source_ref')} for row in subset.to_dict('records')[:5]]
     partial = regime == 'partial_gravity_no_direct_data'
-    note = ('PSI has no combustion data at this gravity. The predictions shown are the microgravity (0 g) bound for '
-            'this atmosphere; if gravity’s effect is steady between 0 g and 1 g, the result here lies between that '
-            'bound and Earth-gravity behaviour, which these models do not predict.' if partial
-            else 'Gravity context only; not a partial-gravity prediction.')
+    note = (f'The predictions below use 0 g (microgravity) with this atmosphere. At {g} g the result is expected '
+            'between this 0 g estimate and Earth gravity (1 g).' if partial
+            else 'Gravity context for these predictions.')
     return {'gravity_g': g, 'requested_gravity_g': g, 'regime': regime, 'partial_gravity': partial,
             'habitat_label': habitat.label if habitat is not None else f'{g} g',
             'normal_gravity_reference': refs, 'one_g_evidence': ONE_G_EVIDENCE.get(family),

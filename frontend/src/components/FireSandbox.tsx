@@ -111,6 +111,18 @@ export default function FireSandbox() {
   const [loading, setLoading] = useState(false)
   const seq = useRef(0)
 
+  // Only hardware families with at least one validated (served) model are offered; withheld models are hidden.
+  const [servedFamilies, setServedFamilies] = useState<ModelFamily[] | null>(null)
+  useEffect(() => {
+    api.modelData()
+      .then((models) => setServedFamilies(Array.from(new Set(models.filter((m) => m.status === 'trained').map((m) => m.family as ModelFamily)))))
+      .catch(() => setServedFamilies(null))
+  }, [])
+  const familyOptions = (Object.keys(FAMILY_LABELS) as ModelFamily[]).filter((f) => !servedFamilies || servedFamilies.includes(f))
+  useEffect(() => {
+    if (servedFamilies?.length && !servedFamilies.includes(family)) setFamily(servedFamilies[0])
+  }, [servedFamilies, family, setFamily])
+
   // Keep the atmosphere in step with the selected habitat (it is shared with Mission relevance and can arrive
   // already set), so a habitat's label is never shown over another habitat's O₂ and pressure.
   useEffect(() => {
@@ -191,7 +203,7 @@ export default function FireSandbox() {
             onChange={(e) => setFamily(e.target.value as ModelFamily)}
             className="w-full rounded-lg border border-line bg-base px-3 py-2 text-sm"
           >
-            {(Object.keys(FAMILY_LABELS) as ModelFamily[]).map((f) => (
+            {familyOptions.map((f) => (
               <option key={f} value={f}>
                 {FAMILY_LABELS[f]}
               </option>
@@ -271,12 +283,12 @@ export default function FireSandbox() {
         {habitatKey === 'mars_base' && (
           <Notice tone="info">
             <strong>Context for further study:</strong> CO₂ is the main component of the Martian atmosphere, and FLEX
-            studied CO₂ dilution as a suppressant. This is not a validated recommendation.
+            studied CO₂ dilution as a suppressant.
           </Notice>
         )}
 
         <div className="grid gap-4 md:grid-cols-2">
-          {(result?.predictions ?? []).map((p) => (
+          {(result?.predictions ?? []).filter((p) => p.status !== 'withheld' && p.status !== 'not_trained').map((p) => (
             <PredictionCard
               key={p.target}
               p={p}
