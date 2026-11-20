@@ -120,6 +120,10 @@ export interface TargetPrediction {
   missing_inputs?: string[]
   /** 'microgravity_bound': a Moon/Mars/rover habitat predicted at 0 g with the same atmosphere. */
   basis?: 'microgravity_bound'
+  /** True when the inputs are outside the model's training data: shown, but with a caution and no interval. */
+  extrapolated?: boolean
+  /** Training range of each model input, [min, max] in backend units. */
+  ranges?: Record<string, [number, number]>
   bound_note?: string
   requested_gravity_g?: number | null
 }

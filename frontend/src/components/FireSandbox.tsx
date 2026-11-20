@@ -69,6 +69,15 @@ const FAMILY_LABELS: Record<ModelFamily, string> = {
 // Fuels each trained model was fitted on (backend/models/specs.py FUEL_FEATURES); other fuels cannot be predicted.
 const MODEL_FUELS: Partial<Record<ModelFamily, string[]>> = { droplet: ['heptane', 'methanol'], gaseous: ['butane', 'ethane', 'propane'] }
 
+const STATUS_LABEL: Record<string, string> = {
+  out_of_scope: 'Outside tested range', withheld: 'Model withheld', not_trained: 'No model',
+  missing_inputs: 'Missing inputs', invalid_input: 'Invalid input',
+}
+const INPUT_LABEL: Record<string, string> = {
+  x_o2: 'O₂', pressure_kpa: 'pressure', x_co2: 'CO₂', x_he: 'helium', d0_mm: 'droplet size',
+  fuel_flow_mg_s: 'fuel flow', fuel_fraction: 'fuel fraction', flow_cm_s: 'airflow', thickness_mm: 'thickness',
+}
+
 const num = (v: InputValue | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
 function dilute(i: Inputs, key: 'x_co2' | 'x_he', amount: number): Inputs {
@@ -164,6 +173,14 @@ export default function FireSandbox() {
   }
 
   const keys = new Set(fields.map((f) => f.key))
+  // Range covered by every served model of this family (overlap of their training ranges), for the input hints.
+  const testedRanges: Record<string, [number, number]> = {}
+  for (const p of result?.predictions ?? []) {
+    for (const [k, [lo, hi]] of Object.entries(p.ranges ?? {})) {
+      const prev = testedRanges[k]
+      testedRanges[k] = prev ? [Math.max(prev[0], lo), Math.min(prev[1], hi)] : [lo, hi]
+    }
+  }
 
   return (
     <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
@@ -212,6 +229,7 @@ export default function FireSandbox() {
                 field={f}
                 value={current[f.key] ?? null}
                 fuels={fuels}
+                range={testedRanges[f.key]}
                 onChange={(v) => setInputs(family, { [f.key]: v })}
               />
             ))}
@@ -269,25 +287,34 @@ export default function FireSandbox() {
         </div>
         {loading && <p className="text-sm text-muted">Updating predictions…</p>}
 
-        {result && (
-          <Card title="Physics features (approximate, near 300 K)">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm md:grid-cols-3">
+        {result && (() => {
+          const kModel = result.predictions.find((p) => p.status === 'ok' && p.kind === 'regression' && p.units === 'mm²/s')?.value ?? null
+          return (
+          <Card title="Derived quantities">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm md:grid-cols-4">
               <dt className="text-muted">O₂ partial pressure</dt>
               <dd className="tabular-nums">
                 {fmt(result.physics.p_o2_kpa != null ? kpaToPsi(result.physics.p_o2_kpa) : null)} psi
               </dd>
-              <dt className="text-muted">Thermal diffusivity</dt>
-              <dd className="tabular-nums">
-                {result.physics.alpha_mix_m2_s != null ? result.physics.alpha_mix_m2_s.toExponential(2) : '—'} m²/s
-              </dd>
-              {family === 'droplet' && (
+              {family === 'droplet' && result.physics.burn_time_pred_s != null && (
                 <>
-                  <dt className="text-muted">Spalding B</dt>
-                  <dd className="tabular-nums">{fmt(result.physics.spalding_B)}</dd>
-                  <dt className="text-muted">d²-law K</dt>
-                  <dd className="tabular-nums">{fmt(result.physics.k_pred_mm2_s, 3)} mm²/s</dd>
-                  <dt className="text-muted">d²-law burn time</dt>
+                  <dt className="text-muted" title="d² law: burn time = d₀² / K, using the model's predicted K">Burn time (d₀²/K)</dt>
                   <dd className="tabular-nums">{fmt(result.physics.burn_time_pred_s, 1)} s</dd>
+                </>
+              )}
+              {family === 'droplet' && result.physics.alpha_film_m2_s != null && (
+                <>
+                  <dt className="text-muted" title={`Ambient gas k/(ρ·cp) at ${result.physics.film_temperature_k ?? 1000} K; falls as pressure rises`}>Gas thermal diffusivity</dt>
+                  <dd className="tabular-nums">{result.physics.alpha_film_m2_s.toExponential(2)} m²/s</dd>
+                </>
+              )}
+              {family === 'droplet' && result.physics.spalding_B != null && (
+                <>
+                  <dt className="text-muted" title="Transfer number: how strongly the flame drives evaporation">Spalding B</dt>
+                  <dd className="tabular-nums">{fmt(result.physics.spalding_B, 2)}</dd>
+                  <dt className="text-muted" title="K = 8k/(ρ_l·cp)·ln(1+B), classical d² law">Textbook K</dt>
+                  <dd className="tabular-nums">{fmt(result.physics.k_textbook_mm2_s, 2)} mm²/s
+                    {kModel != null && <span className="text-muted"> · model {fmt(kModel, 2)}</span>}</dd>
                 </>
               )}
               {(family === 'flow_duct' || family === 'spacecraft_scale') && (
@@ -297,9 +324,12 @@ export default function FireSandbox() {
                 </>
               )}
             </dl>
+            {family === 'droplet' && result.physics.spalding_B != null && <p className="mt-3 text-xs text-muted">
+              Spalding B, gas diffusivity and textbook K are classical d²-law estimates from typical property values (gas at {result.physics.film_temperature_k ?? 1000} K), not NASA measurements. The textbook formula ignores radiation and soot, so it usually over-predicts the K measured in microgravity; the model K is trained on FLEX data.</p>}
             {audience === 'student' && <p className="mt-3 text-sm text-muted">{CONCEPTS.p_o2}</p>}
           </Card>
-        )}
+          )
+        })()}
       </div>
     </div>
   )
@@ -310,11 +340,13 @@ function FieldInput({
   value,
   fuels,
   onChange,
+  range,
 }: {
   field: Field
   value: InputValue
   fuels: string[]
   onChange: (v: InputValue) => void
+  range?: [number, number]
 }) {
   const label = (
     <span className="text-sm">
@@ -360,8 +392,23 @@ function FieldInput({
         }}
         className="mt-1 w-full rounded-lg border border-line bg-base px-3 py-1.5 text-sm tabular-nums"
       />
+      {range && (() => {
+        const show = (v: number) => Number((field.toDisplay ? field.toDisplay(v) : v).toPrecision(3))
+        const outside = typeof value === 'number' && (value < range[0] - 1e-9 || value > range[1] + 1e-9)
+        return <span className={`mt-1 block text-xs ${outside ? 'text-amber-300' : 'text-muted'}`}>
+          Tested: {show(range[0])}–{show(range[1])}{field.unit ? ` ${field.unit}` : ''}{outside ? ' · outside, use with caution' : ''}
+        </span>
+      })()}
     </label>
   )
+}
+
+function Caution({ p }: { p: TargetPrediction }) {
+  const out = p.coverage?.out_of_range ?? []
+  return <p className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+    Outside the tested range{out.length ? ` (${out.map((k) => INPUT_LABEL[k] ?? k).join(', ')})` : ': no training test has this combination of inputs'}.
+    Model estimate only; use with caution.
+  </p>
 }
 
 function PredictionCard({
@@ -379,25 +426,26 @@ function PredictionCard({
     <Card>
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-semibold">{p.label}</h3>
-        {p.coverage && <CoverageBadge flag={p.coverage.flag} />}
+        {p.coverage && p.coverage.flag !== 'extrapolation' && <CoverageBadge flag={p.coverage.flag} />}
       </div>
       {p.basis === 'microgravity_bound' && <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-2 py-0.5 text-xs font-semibold text-sky-200"
-        title={p.bound_note}>0 g bound · not a {p.requested_gravity_g ?? ''} g result</p>}
+        title={p.bound_note}>Microgravity (0 g) estimate for this atmosphere</p>}
       {student && TARGET_GLOSSARY[p.target] && <p className="mt-1 text-sm text-muted">{TARGET_GLOSSARY[p.target]}</p>}
 
       {p.status !== 'ok' ? (
         <div className="mt-3 text-sm text-muted">
-          <Pill tone="warn">{p.status.replace('_', ' ')}</Pill>
+          <Pill tone="warn">{STATUS_LABEL[p.status] ?? p.status.replace(/_/g, ' ')}</Pill>
           <p className="mt-2">{p.message}</p>
           {p.missing_inputs && <p className="mt-1">Missing: {p.missing_inputs.join(', ')}</p>}
+          {(p.coverage?.out_of_range?.length ?? 0) > 0 && <p className="mt-1">Outside the tested range: {p.coverage!.out_of_range.map((k) => INPUT_LABEL[k] ?? k).join(', ')}</p>}
         </div>
       ) : p.kind === 'classification' ? (
         <div className="mt-3">
           <div className="text-4xl font-bold tabular-nums">{fmt((p.probability ?? 0) * 100, 0)}%</div>
-          <p className="text-sm text-muted">
+          {p.extrapolated ? <Caution p={p} /> : <p className="text-sm text-muted">
             {confidence} conformal set:{' '}
             {p.prediction_set?.length ? `{${p.prediction_set.join(', ')}}` : 'empty (atypical input)'}
-          </p>
+          </p>}
           {scenario?.probability != null && (
             <p className="mt-2 text-sm">
               What-if: <span className="font-semibold">{fmt(scenario.probability * 100, 0)}%</span>
@@ -409,9 +457,9 @@ function PredictionCard({
           <div className="text-4xl font-bold tabular-nums">
             {fmt(p.value)} <span className="text-[1rem] font-normal text-muted">{p.units}</span>
           </div>
-          <p className="text-sm text-muted">
+          {p.extrapolated ? <Caution p={p} /> : <p className="text-sm text-muted">
             {confidence} interval: {fmt(p.interval?.[0])}–{fmt(p.interval?.[1])} {p.units}
-          </p>
+          </p>}
           {p.physics_baseline != null && (
             <p className="text-sm text-muted">
               Physics baseline (d² law): {fmt(p.physics_baseline, 3)} {p.units}
