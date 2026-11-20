@@ -16,7 +16,7 @@ from backend.droplet_physics import droplet_estimates
 def predict_payload(family: str, inputs: dict, habitat_key: str | None) -> dict:
     habitat=HABITATS.get(habitat_key) if habitat_key else None
     if habitat_key and habitat is None: raise UnknownHabitat(habitat_key)
-    if family not in {'droplet','flow_duct','gaseous','spacecraft_scale'}: raise ValueError('Unknown model family')
+    if family not in {'droplet','flow_duct','gaseous','spacecraft_scale','oxygen_fed'}: raise ValueError('Unknown model family')
     conditions=dict(inputs or {})
     if habitat and 'gravity_g' not in conditions and habitat.gravity_g is not None: conditions['gravity_g']=habitat.gravity_g
     # A habitat with no fixed gravity (a spacesuit is worn in orbit and on the Moon) is evaluated at 0 g, so the

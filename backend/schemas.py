@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-ModelFamily = Literal["droplet", "flow_duct", "gaseous", "spacecraft_scale"]
+ModelFamily = Literal["droplet", "flow_duct", "gaseous", "spacecraft_scale", "oxygen_fed"]
 
 
 class PredictRequest(BaseModel):

@@ -26,6 +26,8 @@ FEATURE_CANDIDATES={
     # ACME CFI-G normal flames: ambient O2, pressure, fuel flow from the burner, fuel fraction in that flow, fuel type.
     'gaseous':['x_o2','pressure_kpa','fuel_flow_mg_s','fuel_fraction','fuel_is_propane','fuel_is_ethane'],
     'spacecraft_scale':['x_o2','pressure_kpa','flow_cm_s','thickness_mm'],
+    # CFI-G inverse flames: O2 in the burner stream, pressure, fuel fraction in the chamber, O2 mass flow, fuel type.
+    'oxygen_fed':['burner_x_o2','pressure_kpa','fuel_fraction','o2_flow_mg_s','fuel_is_propane','fuel_is_ethane'],
 }
 
 # Per-model inputs where a model needs fewer than its family. The burned/not-burned BASS-II tests include SIBAL
@@ -69,7 +71,9 @@ def training_rows(spec: ModelSpec, tests: pd.DataFrame) -> pd.DataFrame:
     """The exact rows a model trains on: ambient-oxygen microgravity tests of its family with every input, the
     target and a source reference. Shared with the model-ready CSV export so the two cannot drift apart."""
     needed=_features(spec)+[spec.target,'investigation_id','test_id','source_ref','gravity_g','oxygen_location']
-    part=tests[(tests['family']==spec.family) & (tests['oxygen_location']=='ambient') & tests['gravity_g'].le(.05)].copy()
+    # Oxygen-fed flames are the burner-supplied-oxygen gas tests; every other model uses ambient-oxygen tests.
+    data_family,o2_source=('gaseous','burner_supplied') if spec.family=='oxygen_fed' else (spec.family,'ambient')
+    part=tests[(tests['family']==data_family) & (tests['oxygen_location']==o2_source) & tests['gravity_g'].le(.05)].copy()
     part=part.dropna(subset=needed)
     part=part[part['source_ref'].astype(str).str.strip().ne('')]
     if spec.kind=='classification': part=part[part[spec.target].isin((0,1))]

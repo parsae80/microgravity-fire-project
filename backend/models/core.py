@@ -67,7 +67,7 @@ def predict_target(artifact: dict[str,Any], inputs: dict, spec: ModelSpec | None
                 coverage={'flag':'extrapolation','distance':nearest,'threshold':c['loo_p95'],'out_of_range':[],'nearest':[]}
     extrapolated=coverage['flag']=='extrapolation'
     names={'x_o2':'O₂','pressure_kpa':'pressure','x_co2':'CO₂','x_he':'helium','d0_mm':'droplet size','fuel_flow_mg_s':'fuel flow',
-           'fuel_fraction':'fuel fraction','flow_cm_s':'airflow','thickness_mm':'thickness'}
+           'fuel_fraction':'fuel fraction','flow_cm_s':'airflow','thickness_mm':'thickness','burner_x_o2':'burner O₂','o2_flow_mg_s':'O₂ flow'}
     caution=('Outside the tested range' + (f" ({', '.join(names.get(f,f) for f in out)})" if out else ': this combination of inputs is far from any training test')
              + '. Model estimate only; use with caution.')
     base={'label':label,'kind':kind,'units':units,'ranges':ranges,'coverage':coverage,'extrapolated':extrapolated}

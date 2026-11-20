@@ -19,6 +19,11 @@ SPECS = [
     # Every CFI-G flame burned, so 'burned' carries no information; whether the flame self-extinguished before the
     # fuel flow was stopped does (PSI-159 'Self-ext or flow term' column).
     ModelSpec('gaseous_extinguished','Gas-flame self-extinction (ACME CFI-G)','gaseous','classification','outcome_extinguished',None),
+    # FLEX: droplet diameter when the flame went out (smaller = flame survived longer).
+    ModelSpec('droplet_d_ext','Droplet extinction diameter (FLEX)','droplet','regression','d_ext_mm','mm'),
+    # CFI-G inverse ('inside-out') flames: an O2/N2 stream from the burner into a chamber of fuel gas and N2,
+    # i.e. a flame fed by an oxygen leak, up to 85% O2.
+    ModelSpec('oxygen_fed_extinguished','Oxygen-fed flame self-extinction (ACME CFI-G)','oxygen_fed','classification','outcome_extinguished',None),
     ModelSpec('spacecraft_spread','Spacecraft-scale spread rate','spacecraft_scale','regression','spread_rate_mm_s','mm/s'),
 ]
 

@@ -174,6 +174,89 @@
   },
   {
     "spec": {
+      "id": "droplet_d_ext",
+      "label": "Droplet extinction diameter (FLEX)",
+      "family": "droplet",
+      "kind": "regression",
+      "target": "d_ext_mm",
+      "units": "mm"
+    },
+    "status": "trained",
+    "n_rows": 196,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 39,
+        "calibration_n": 37,
+        "test_mae": 0.4233949097583694,
+        "baseline_mae": 0.8342200854700854
+      },
+      "grouped_cross_validation": {
+        "scheme": "5-fold grouped by session",
+        "n_sessions": 71,
+        "mae": 0.4354701404363174,
+        "baseline_mae": 0.8562359433569346,
+        "passed": true,
+        "rule": "MAE at least 10% below the always-mean baseline"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "5-fold grouped by session",
+      "n_sessions": 71,
+      "mae": 0.4354701404363174,
+      "baseline_mae": 0.8562359433569346,
+      "passed": true,
+      "rule": "MAE at least 10% below the always-mean baseline"
+    }
+  },
+  {
+    "spec": {
+      "id": "oxygen_fed_extinguished",
+      "label": "Oxygen-fed flame self-extinction (ACME CFI-G)",
+      "family": "oxygen_fed",
+      "kind": "classification",
+      "target": "outcome_extinguished",
+      "units": null
+    },
+    "status": "trained",
+    "n_rows": 139,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 25,
+        "calibration_n": 37,
+        "test_accuracy": 0.68,
+        "test_roc_auc": 0.34558823529411764,
+        "test_average_precision": 0.26703656841524487
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 12,
+        "roc_auc": 0.8084291187739462,
+        "passed": true,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "leave-one-session-out",
+      "n_sessions": 12,
+      "roc_auc": 0.8084291187739462,
+      "passed": true,
+      "rule": "ROC-AUC >= 0.7"
+    }
+  },
+  {
+    "spec": {
       "id": "spacecraft_spread",
       "label": "Spacecraft-scale spread rate",
       "family": "spacecraft_scale",
