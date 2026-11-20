@@ -324,7 +324,7 @@ export default function FireSandbox() {
               </dd>
               {family === 'droplet' && result.physics.burn_time_pred_s != null && (
                 <>
-                  <dt className="text-muted" title="d² law: burn time = d₀² / K, using the model's predicted K">Burn time (d₀²/K)</dt>
+                  <dt className="text-muted" title="d² law: time to burn the whole droplet = d₀² / K, using the model's predicted K; the flame may go out sooner">Full burnout time (d₀²/K)</dt>
                   <dd className="tabular-nums">{fmt(result.physics.burn_time_pred_s, 1)} s</dd>
                 </>
               )}

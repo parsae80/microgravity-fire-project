@@ -15,10 +15,10 @@ from backend.data.registry import REGISTRY, psi_source_links
 
 # record_type: 'test' (one experiment run) or a summary row such as 'test_day', 'condition_summary',
 # 'session' or 'maintenance'. Only 'test' rows count as tests.
-COLUMNS = ['test_id','investigation_id','series_id','record_type','source_ref','source_file','source_url','psi_record_url','family','hardware','platform','fuel_name','fuel_phase','material_class','x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','flow_direction','d0_mm','thickness_mm','density_kg_m3','gravity_g','oxygen_location','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s','fuel_flow_mg_s','fuel_fraction','d_ext_mm','o2_flow_mg_s','flow_cm_s_values','spread_rate_mm_s_values']
-NUMERIC = ['x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','d0_mm','thickness_mm','density_kg_m3','gravity_g','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s','fuel_flow_mg_s','fuel_fraction','d_ext_mm','o2_flow_mg_s']
+COLUMNS = ['test_id','investigation_id','series_id','record_type','source_ref','source_file','source_url','psi_record_url','family','hardware','platform','fuel_name','fuel_phase','material_class','x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','flow_direction','d0_mm','thickness_mm','density_kg_m3','gravity_g','oxygen_location','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s','fuel_flow_mg_s','fuel_fraction','d_ext_mm','o2_flow_mg_s','burn_time_s','flow_cm_s_values','spread_rate_mm_s_values']
+NUMERIC = ['x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','d0_mm','thickness_mm','density_kg_m3','gravity_g','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s','fuel_flow_mg_s','fuel_fraction','d_ext_mm','o2_flow_mg_s','burn_time_s']
 FRACTIONS = ['x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','fuel_fraction']
-NONNEGATIVE = ['fuel_flow_mg_s','o2_flow_mg_s','d_ext_mm','pressure_kpa','d0_mm','thickness_mm','density_kg_m3','gravity_g','k_mm2_s','spread_rate_mm_s']
+NONNEGATIVE = ['fuel_flow_mg_s','o2_flow_mg_s','d_ext_mm','burn_time_s','pressure_kpa','d0_mm','thickness_mm','density_kg_m3','gravity_g','k_mm2_s','spread_rate_mm_s']
 
 @dataclass(frozen=True)
 class ProvenanceEntry:

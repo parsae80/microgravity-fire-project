@@ -21,6 +21,8 @@ SPECS = [
     ModelSpec('gaseous_extinguished','Gas-flame self-extinction (ACME CFI-G)','gaseous','classification','outcome_extinguished',None),
     # FLEX: droplet diameter when the flame went out (smaller = flame survived longer).
     ModelSpec('droplet_d_ext','Droplet extinction diameter (FLEX)','droplet','regression','d_ext_mm','mm'),
+    # FLEX: how long the droplet flame lasted.
+    ModelSpec('droplet_burn_time','Droplet burn time (FLEX)','droplet','regression','burn_time_s','s'),
     # CFI-G inverse ('inside-out') flames: an O2/N2 stream from the burner into a chamber of fuel gas and N2,
     # i.e. a flame fed by an oxygen leak, up to 85% O2.
     ModelSpec('oxygen_fed_extinguished','Oxygen-fed flame self-extinction (ACME CFI-G)','oxygen_fed','classification','outcome_extinguished',None),
