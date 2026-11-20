@@ -102,6 +102,13 @@ export default function FireSandbox() {
   const [loading, setLoading] = useState(false)
   const seq = useRef(0)
 
+  // Keep the atmosphere in step with the selected habitat (it is shared with Mission relevance and can arrive
+  // already set), so a habitat's label is never shown over another habitat's O₂ and pressure.
+  useEffect(() => {
+    const h = habitats.find((item) => item.key === habitatKey)
+    if (h && h.x_o2 != null && h.pressure_kpa != null) setInputs(family, { x_o2: h.x_o2, pressure_kpa: h.pressure_kpa })
+  }, [habitatKey, family, habitats, setInputs])
+
   useEffect(() => {
     let alive = true
     api

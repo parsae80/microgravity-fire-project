@@ -38,4 +38,4 @@ def gravity_bounds(family: str, habitat: Any | None, inputs: dict) -> dict:
     return {'gravity_g': g, 'requested_gravity_g': g, 'regime': regime, 'partial_gravity': partial,
             'habitat_label': habitat.label if habitat is not None else f'{g} g',
             'normal_gravity_reference': refs, 'one_g_evidence': ONE_G_EVIDENCE.get(family),
-            'emulation_reference': EMULATION if family == 'gaseous' or partial else '', 'note': note}
+            'emulation_reference': EMULATION if family == 'gaseous' else '', 'note': note}

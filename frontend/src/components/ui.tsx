@@ -27,12 +27,14 @@ export function Card({
 
 const COVERAGE: Record<CoverageFlag, { label: string; cls: string }> = {
   inside: { label: 'Inside tested range', cls: 'bg-emerald-500/15 text-emerald-300' },
+  // Backend flag for inputs inside the training ranges and close to a real training test.
+  inside_box: { label: 'Inside tested range', cls: 'bg-emerald-500/15 text-emerald-300' },
   extrapolation: { label: 'Extrapolation: use with caution', cls: 'bg-amber-500/15 text-amber-300' },
   no_data: { label: 'No data', cls: 'bg-slate-500/20 text-slate-300' },
 }
 
 export function CoverageBadge({ flag }: { flag: CoverageFlag }) {
-  const c = COVERAGE[flag]
+  const c = COVERAGE[flag] ?? COVERAGE.no_data
   return <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${c.cls}`}>{c.label}</span>
 }
 
