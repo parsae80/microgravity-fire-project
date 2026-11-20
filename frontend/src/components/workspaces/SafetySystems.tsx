@@ -61,7 +61,7 @@ export default function SafetySystems() {
   const near = evidence?.coverage?.near_moon ?? []
   const nearTotal = near.reduce((sum, n) => sum + n.n_tests, 0)
   const nearSolid = near.some((n) => n.group === 'Solid materials')
-  const contextSummary = `Moon base ≥30% O₂ at ≤10.2 psi${evidence?.coverage ? ` · ${nearTotal} PSI tests nearby · ${nearSolid ? 'some' : 'none'} with solid cabin materials` : ''}`
+  const contextSummary = `Moon base 30–34% O₂ at 8.2–10.2 psi${evidence?.coverage ? ` · ${nearTotal} PSI tests nearby · ${nearSolid ? 'some' : 'none'} with solid cabin materials` : ''}`
 
   const byId = useMemo(() => new Map(entries.map((entry) => [entry.investigation_id, entry])), [entries])
   const pillar = PILLARS.find((item) => item.id === active) ?? PILLARS[0]
@@ -140,8 +140,9 @@ export default function SafetySystems() {
         </button>
     </Card>
 
-    <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card>
+    {/* Equipment on the left; publications and gaps stacked on the right. Both columns share one height. */}
+    <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="h-full">
           <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Equipment this research informs</h3>
           <ul className="mt-3 space-y-3">
             {pillar.equipment.map((item) => <li key={item.name} className="rounded-xl border border-line/70 bg-black/10 p-3">
@@ -151,7 +152,7 @@ export default function SafetySystems() {
             </li>)}
           </ul>
         </Card>
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         {keyPublications(pillar.id, entries).length > 0 && <Card>
           <h3 className="text-xs font-semibold uppercase tracking-widest text-orange-300">Key publications</h3>
           <p className="mt-1 text-xs text-slate-400">From the NASA PSI pages of these investigations.</p>
@@ -162,7 +163,7 @@ export default function SafetySystems() {
             </li>)}
           </ul>
         </Card>}
-        <Card>
+        <Card className="flex-1">
           <h3 className="text-xs font-semibold uppercase tracking-widest text-amber-300">Evidence gaps</h3>
           <ul className="mt-3 space-y-3">
             {pillar.gaps.map((gap) => <li key={gap.text}>
@@ -211,8 +212,9 @@ export default function SafetySystems() {
           </div>)}
         </div>
         <p className="mt-3 text-sm leading-relaxed text-slate-300">
-          A Moon base at 30% oxygen is more than a 40% increase over Earth’s air, making materials much more flammable. All three steps need data at these conditions.
-          NASA has also considered 26.5% O₂ at 10.2 psia and 34% O₂ at 8.2 psia for exploration vehicles.
+          The challenge expects a Moon base and rovers at <span className="font-medium text-amber-200">30% oxygen or more</span>, and NASA has considered up to 34% O₂ at 8.2 psia for exploration vehicles (26.5% at 10.2 psia is another option).
+          Even 30% is more than a 40% increase over Earth’s air, making materials much more flammable, so all three steps need data at these conditions.
+          The app uses this <span className="font-medium text-amber-200">30–34% O₂, 8.2–10.2 psi</span> band for Mission relevance; Fire scenarios predict at 30% and 10.2 psi.
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5"><SourceTag source={{ label: 'Space Apps challenge' }} /><SourceTag source={SOURCES.brePsi} /></div>
         {evidence?.coverage && <div className="mt-5 border-t border-line/70 pt-4">

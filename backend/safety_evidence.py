@@ -113,13 +113,13 @@ def prevention(df: pd.DataFrame) -> dict[str, Any]:
         'bass2_fabric_outcomes': fabric,
         'bass2_report': 'NASA/TM-20210011385 (BASS-II Summary Report), Tables 5.1 and 7.1',
         'reading': 'Measured ambient O₂ of every loaded solid-material test (BASS-II, Saffire) and of the ACME BRE '
-                   'material-emulator test days, against the ISS (21%) and the expected Moon base / rover atmosphere (≥30%).',
+                   'material-emulator test days, against the ISS (21%) and the Moon base / rover band (30–34% O₂; the challenge expects 30% or more).',
         'limits': [f'No loaded solid-material test was run above {max_solid:.1f}% O₂, so these data cannot show how '
-                   'cabin materials behave at the ≥30% O₂ expected on the Moon.' if max_solid else 'No solid-material O₂ data.',
+                   'cabin materials behave in the 30–34% O₂ band expected on the Moon.' if max_solid else 'No solid-material O₂ data.',
                    'Spread rates and outcomes exist only for the 47 BASS-II tests in the Summary Report tables (PMMA sheets '
                    'and SIBAL fabric); the other BASS-II samples (rods, sphere) have conditions only.',
                    'All BASS-II tests ran at 1 atm (Summary Report) and Saffire records no pressure, so the lower Moon-base '
-                   'pressure (≤10.2 psi) is not covered.',
+                   'pressure (8.2–10.2 psi) is not covered.',
                    'ACME BRE points are test days (O₂ levels at which flames ignited that day), not individual tests, and '
                    'BRE burns gas to emulate a material; it shows conditions, not how a real cabin material behaves.',
                    'Only gas flames (ACME BRE, CFI-G, Flame Design) reach 40% ambient O₂.'],
@@ -359,6 +359,8 @@ def efield_evidence(df: pd.DataFrame) -> dict[str, Any]:
                    'order as the buoyant flow around a 1 cm flame on Earth. By changing the voltage, E-FIELD can add a '
                    'flow comparable to what lunar or Martian gravity would produce.',
         'limits': ['Buoyant velocities for the Moon and Mars are scaled from 1 g (∝ √g); they are estimates, not measurements.',
+                   'This is the bulk flow rising around a whole flame. Mission relevance uses a different, smaller scale: the '
+                   'buoyant velocity at the edge of a spreading flame, [α·g·(T_f − T∞)/T∞]^(1/3) (≈10 cm/s at 1 g, ≈5 cm/s on the Moon).',
                    'The PSI-22 table lists test days and flames ignited, not measured flame results; the flight results '
                    'are in the 2022 Combustion and Flame paper listed on the PSI page.',
                    'E-FIELD burned gas flames (methane and ethylene), not solid cabin materials.'],

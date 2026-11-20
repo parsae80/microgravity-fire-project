@@ -117,7 +117,7 @@ export const PILLARS: Pillar[] = [
       },
       {
         text: 'The highest-oxygen microgravity flames in PSI (ACME CFI-G, up to 85% O₂) were “inside-out” flames: the chamber held nitrogen and fuel gas, and an oxygen–nitrogen mix flowed out of the spherical burner. Its ambient-oxygen tests reached about 40% O₂, but burned fuel gases, not cabin materials.',
-        implication: 'These tests show how gas flames behave where oxygen is fed locally, not how fabrics or plastics burn in a whole cabin at ≥30% O₂, so they cannot stand in for Moon-base material data. The ranking flags them as burner-fed oxygen.',
+        implication: 'These tests show how gas flames behave where oxygen is fed locally, not how fabrics or plastics burn in a whole cabin at 30–34% O₂, so they cannot stand in for Moon-base material data. The ranking flags them as burner-fed oxygen.',
         source: SOURCES.cfigPsi,
       },
       {
@@ -252,7 +252,7 @@ export const PILLARS: Pillar[] = [
       {
         text: 'Shutting off ventilation is an established step in fighting spacecraft fires, but in ACME BRE, flames emulating PMMA and nylon kept burning without any airflow in oxygen-enriched atmospheres, while at 21% O₂ they self-extinguished quickly.',
         source: SOURCES.brePsi,
-        implication: 'In a ≥30% O₂ Moon-base atmosphere, stopping the airflow alone may not put a fire out; active suppressants and procedures must be planned for.',
+        implication: 'In a 30–34% O₂ Moon-base atmosphere, stopping the airflow alone may not put a fire out; active suppressants and procedures must be planned for.',
       },
       {
         text: 'One way to fight a fire is to isolate and vent the cabin, so FLEX tested suppressants at pressures from 0.5 to 1.0 atm.',
@@ -288,7 +288,7 @@ export const PILLARS: Pillar[] = [
 /** Atmospheres from the challenge statement, for the Moon-base oxygen callout. */
 export const ATMOSPHERES = [
   { name: 'Earth sea level', o2: '21%', pressure: '14.7 psi' },
-  { name: 'Moon base / rover (expected)', o2: '≥30%', pressure: '≤10.2 psi' },
+  { name: 'Moon base / rover (expected)', o2: '30–34%', pressure: '8.2–10.2 psi' },
   { name: 'Spacesuit', o2: '100%', pressure: '4.3 psi' },
 ]
 
@@ -341,7 +341,7 @@ export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidenc
       const lo = none[0], hi = none[none.length - 1]
       out.push({ source: flex,
         text: `With no suppressant, the share that went out fell from ${Math.round(lo.share * 100)}% at ~${lo.o2_pct}% O₂ (${lo.n_known} tests) to ${Math.round(hi.share * 100)}% at ~${hi.o2_pct}% O₂ (${hi.n_known} tests${hi.few_tests ? ', too few for a firm trend' : ''}).`,
-        implication: 'Flames were harder to put out at higher oxygen, which matters for ≥30% O₂ Moon-base and rover atmospheres.' })
+        implication: 'Flames were harder to put out at higher oxygen, which matters for 30–34% O₂ Moon-base and rover atmospheres.' })
     }
     const shared = reliable.filter((p) => p.agent === 'CO₂').map((p) => [p, reliable.find((q) => q.agent === 'Helium' && q.o2_pct === p.o2_pct)] as const).find(([, he]) => he)
     if (shared) {
@@ -355,7 +355,7 @@ export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidenc
     const p = evidence.prevention
     if (p.max_solid_o2_pct != null) out.push({ source: psi('BASS-II + Saffire', 'PSI-25/98/99'),
       text: `None of the ${p.solid_tests_by_oxygen.filter((t) => t.investigation_id !== 'ACME-BRE').length} loaded solid-material tests ran above ${p.max_solid_o2_pct}% O₂.`,
-      implication: 'Cabin-material flammability at ≥30% O₂ has to be tested before Moon-base materials are chosen.' })
+      implication: 'Cabin-material flammability in the 30–34% O₂ Moon band has to be tested before Moon-base materials are chosen.' })
     const tested = p.saffire_tests.filter((t) => t.burned != null)
     const byMaterial = new Map<string, { yes: number; n: number }>()
     tested.forEach((t) => { const m = byMaterial.get(t.material) ?? { yes: 0, n: 0 }; m.n += 1; if (t.burned) m.yes += 1; byMaterial.set(t.material, m) })

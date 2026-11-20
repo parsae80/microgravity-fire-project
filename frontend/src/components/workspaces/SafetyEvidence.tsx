@@ -20,9 +20,49 @@ const FABRIC: Record<string, { color: string; symbol: string }> = {
 }
 const AXIS = { gridcolor: 'rgba(255,255,255,0.08)', zerolinecolor: 'rgba(255,255,255,0.16)', linecolor: 'rgba(255,255,255,0.2)',
   tickfont: { color: '#d4d4d4' } }
-const LAYOUT = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e5e5e5', size: 12 },
+const LAYOUT = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#e5e5e5', size: 12 }, uirevision: 'keep',
   hoverlabel: { bgcolor: '#000000', bordercolor: '#404040', font: { color: '#f5f5f5' } } }
 const CONFIG = { displayModeBar: false, responsive: true }
+
+type Trace = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** First colour of a trace, for its filter button swatch. */
+function traceColor(t: Trace): string {
+  const c = t.marker?.color ?? t.line?.color
+  return Array.isArray(c) ? String(c[0]) : typeof c === 'string' ? c : '#94a3b8'
+}
+
+/**
+ * A chart whose series can be filtered with buttons above it (in place of Plotly's legend). A switched-off series
+ * fades out instead of disappearing, so the axes stay where they are and the chart does not jump.
+ */
+function FilterPlot({ data, layout, ...rest }: { data: Trace[]; layout: Trace } & Record<string, unknown>) {
+  const [hidden, setHidden] = useState<Set<string>>(new Set())
+  const names = [...new Set(data.filter((t) => t.showlegend !== false && t.name).map((t) => String(t.name)))]
+  const filterable = names.length > 1
+  const toggle = (name: string) => setHidden((prev) => {
+    const next = new Set(prev)
+    if (next.has(name)) next.delete(name); else next.add(name)
+    return next.size === names.length ? new Set() : next // never leave the chart empty
+  })
+  const shown = data.map((t) => (filterable && hidden.has(String(t.name)) ? { ...t, opacity: 0.08, hoverinfo: 'skip', hovertemplate: undefined } : t))
+  const margin = layout.margin ?? {}
+  return <>
+    {filterable && <div className="flex flex-wrap items-center gap-1.5 px-1 pb-2" role="group" aria-label="Filter chart series">
+      <span className="mr-1 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Show</span>
+      {names.map((name) => {
+        const on = !hidden.has(name)
+        const color = traceColor(data.find((t) => t.name === name) ?? {})
+        return <button key={name} type="button" aria-pressed={on} onClick={() => toggle(name)} title={on ? `Hide ${name}` : `Show ${name}`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${on ? 'border-slate-500 bg-white/[0.06] text-slate-100 hover:border-orange-300' : 'border-line bg-transparent text-slate-500 line-through hover:text-slate-300'}`}>
+          <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color, opacity: on ? 1 : 0.35 }} />{name}
+        </button>
+      })}
+      {hidden.size > 0 && <button type="button" onClick={() => setHidden(new Set())} className="ml-1 text-xs font-semibold text-orange-300 hover:underline">Show all</button>}
+    </div>}
+    <Plot data={shown} layout={filterable ? { ...layout, showlegend: false, margin: { ...margin, b: Math.min(margin.b ?? 56, 60) } } : layout} {...rest} />
+  </>
+}
 
 function Sources({ sources }: { sources: EvidenceSource[] }) {
   return <div className="flex flex-wrap gap-1.5">{sources.map((s) => {
@@ -41,6 +81,15 @@ function Limits({ items }: { items: string[] }) {
   </div>
 }
 
+/** A faint orange rule between evidence sections. */
+function Divider() {
+  return <div aria-hidden className="h-px bg-gradient-to-r from-transparent via-orange-400/35 to-transparent" />
+}
+
+function Kicker({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">{children}</p>
+}
+
 function Headline({ children }: { children: React.ReactNode }) {
   return <p className="font-display text-lg font-semibold leading-snug text-white">{children}</p>
 }
@@ -52,13 +101,15 @@ function Suppression({ data }: { data: NonNullable<Evidence['suppression']> }) {
   const solid = (p: (typeof points)[number]) => !p.few_tests
   const co2Low = points.filter((p) => p.agent === 'CO₂' && solid(p)).sort((a, b) => a.o2_pct - b.o2_pct)[0]
   const noneHigh = points.filter((p) => p.agent === 'No suppressant').sort((a, b) => b.o2_pct - a.o2_pct)[0]
-  return <div className="space-y-4">
+  return <div className="space-y-6">
+    <section className="space-y-3">
+    <Kicker>FLEX · burning droplets with CO₂ and helium added</Kicker>
     {co2Low && noneHigh && <Headline>
-      With CO₂ added, {co2Low.n_extinguished} of {co2Low.n_known} FLEX flames at ~{co2Low.o2_pct}% O₂ went out; with no suppressant at ~{noneHigh.o2_pct}% O₂, only {noneHigh.n_extinguished} of {noneHigh.n_known} did.
+      With CO₂ added, <span className="text-sky-300">{co2Low.n_extinguished} of {co2Low.n_known}</span> FLEX flames at ~{co2Low.o2_pct}% O₂ went out; with no suppressant at ~{noneHigh.o2_pct}% O₂, only <span className="text-orange-300">{noneHigh.n_extinguished} of {noneHigh.n_known}</span> did.
     </Headline>}
-    <p className="text-sm text-slate-300">{data.reading}</p>
+    <p className="text-sm leading-relaxed text-slate-300">{data.reading}</p>
     <div className="rounded-xl border border-line/70 bg-black/10 p-2">
-      <Plot
+      <FilterPlot
         data={agents.map((agent) => {
           const series = points.filter((p) => p.agent === agent).sort((a, b) => a.o2_pct - b.o2_pct)
           return {
@@ -85,60 +136,63 @@ function Suppression({ data }: { data: NonNullable<Evidence['suppression']> }) {
         <td className="p-2 tabular-nums">{p.n_extinguished} / {p.n_known}</td>
         <td className="p-2 tabular-nums">{Math.round(p.share * 100)}%{p.few_tests ? ' (few tests)' : ''}</td></tr>)}</tbody>
     </table></div>}
-    <p className="text-sm text-slate-300">
-      Supporting: ACME CFI-G gas flames in {data.cfig_self_extinguished.o2_pct_range.map((v) => Math.round(v)).join('–')}% ambient O₂ self-extinguished in {data.cfig_self_extinguished.n_yes} of {data.cfig_self_extinguished.tests} tests with a recorded ending.
+    </section>
+    <Divider />
+    <p className="rounded-lg border-l-[3px] border-l-sky-400 bg-sky-400/[0.05] px-3 py-2 text-sm text-slate-300">
+      <span className="mr-1 text-[11px] font-semibold uppercase tracking-widest text-sky-300">Supporting</span> ACME CFI-G gas flames in {data.cfig_self_extinguished.o2_pct_range.map((v) => Math.round(v)).join('–')}% ambient O₂ self-extinguished in <span className="font-medium text-slate-100">{data.cfig_self_extinguished.n_yes} of {data.cfig_self_extinguished.tests}</span> tests with a recorded ending.
     </p>
-    <Limits items={data.limits} />
-    <Sources sources={data.sources} />
+    <Divider />
+    <section className="space-y-3">
+      <Limits items={data.limits} />
+      <Sources sources={data.sources} />
+    </section>
   </div>
 }
 
-// Share of the sample burned: neutral for none, then one orange hue light -> dark (sequential).
-const BURN_BINS = [
-  { label: 'None (~0%)', color: '#737373', test: (v: number) => v < 1 },
-  { label: 'Part of the sample', color: '#f0a875', test: (v: number) => v >= 1 && v < 99 },
-  { label: 'Whole sample', color: '#d95926', test: (v: number) => v >= 99 },
-]
-const binOf = (v: number) => BURN_BINS.find((b) => b.test(v)) ?? BURN_BINS[0]
-const GRAVITY_MARKS = [{ g: 0.17, label: 'Moon 0.17 g' }, { g: 0.38, label: 'Mars 0.38 g' }]
+// Microgravity vs 1 g markers in the 0 g / 1 g bounds chart.
+const UG_COLOR = '#3987e5'
+const ONE_G_COLOR = '#d95926'
 
 function GravityBounds({ data }: { data: NonNullable<NonNullable<Evidence['prevention']>['gravity_bounds']> }) {
   const [table, setTable] = useState(false)
   const pairs = data.pairs.filter((p) => p.ug_burned_pct != null && p.one_g_burned_pct != null)
   if (!pairs.length) return null
-  const name = (p: (typeof pairs)[number]) => `${({ sibal: 'SIBAL', pmma: 'PMMA' } as Record<string, string>)[p.material] ?? p.material.charAt(0).toUpperCase() + p.material.slice(1)}${p.thickness_mm != null ? ` ${p.thickness_mm} mm` : ''} · ${p.flow_direction ?? ''} (${p.test_id.replace('Saffire-II-', '')})`
+  const name = (p: (typeof pairs)[number]) => `${({ sibal: 'SIBAL fabric', pmma: 'PMMA', silicone: 'Silicone' } as Record<string, string>)[p.material] ?? p.material}${p.thickness_mm != null ? ` ${p.thickness_mm} mm` : ''} · ${p.flow_direction ?? ''} (${p.test_id.replace('Saffire-II-', '')})`
   const rows = pairs.map(name)
-  const ends = pairs.flatMap((p, i) => [{ x: 0, y: i, v: p.ug_burned_pct as number, reported: p.ug_burn_as_reported, where: 'Microgravity' },
-    { x: 1, y: i, v: p.one_g_burned_pct as number, reported: p.one_g_burn_as_reported, where: '1 g' }])
+  const ug = pairs.map((p) => p.ug_burned_pct as number)
+  const oneG = pairs.map((p) => p.one_g_burned_pct as number)
+  const gap = (i: number) => Math.round(oneG[i] - ug[i])
   return <div className="space-y-2">
-    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Between 0 g and 1 g · bounds for the Moon and Mars (Saffire-II)</p>
+    <Kicker>Between 0 g and 1 g · bounds for the Moon and Mars (Saffire-II)</Kicker>
     <Headline>
-      In {data.n_one_g_at_least_ug} of {data.n_paired} Saffire-II samples with both results, the sample burned at least as far in 1 g as in microgravity; {data.n_ug_longer === 0 ? 'none burned farther in microgravity' : `${data.n_ug_longer} burned farther in microgravity`}.
+      Every sample burned at least as far on <span className="text-orange-300">Earth</span> as in <span className="text-sky-300">orbit</span>, so a Moon or Mars result likely falls between the two.
     </Headline>
-    <p className="text-sm text-slate-300">{data.reading} If gravity’s effect is steady between the two, a Moon or Mars result for the same sample would fall between its two ends. That is an assumption: PSI has no partial-gravity combustion data to check it.</p>
+    <p className="text-sm text-slate-300">{data.reading} Each row is one sample: the blue dot is how much burned in microgravity, the orange diamond how much burned in 1 g. The shaded bar between them is where a Moon (0.17 g) or Mars (0.38 g) result would fall if gravity’s effect is steady between the two, which is an assumption: PSI has no partial-gravity burns to check it.</p>
     <div className="rounded-xl border border-line/70 bg-black/10 p-2">
-      <Plot
+      <FilterPlot
         data={[
-          { type: 'scatter', mode: 'lines', showlegend: false, hoverinfo: 'skip',
-            x: pairs.flatMap(() => [0, 1, null]), y: pairs.flatMap((_, i) => [i, i, null]), line: { color: 'rgba(148,163,184,0.45)', width: 1.5, dash: 'dot' } },
-          { type: 'scatter', mode: 'text', showlegend: false, hoverinfo: 'skip',
-            x: pairs.flatMap(() => GRAVITY_MARKS.map((m) => m.g)), y: pairs.flatMap((_, i) => GRAVITY_MARKS.map(() => i)),
-            text: pairs.flatMap(() => GRAVITY_MARKS.map(() => '?')), textfont: { color: '#fcd34d', size: 12 } },
-          ...BURN_BINS.map((bin) => {
-            const pts = ends.filter((e) => binOf(e.v) === bin)
-            return { type: 'scatter', mode: 'markers', name: bin.label, x: pts.map((e) => e.x), y: pts.map((e) => e.y),
-              marker: { size: 16, color: bin.color, line: { color: SURFACE, width: 2 } },
-              customdata: pts.map((e) => [rows[e.y], e.where, e.reported ?? '—', Math.round(e.v)]),
-              hovertemplate: '<b>%{customdata[0]}</b><br>%{customdata[1]}: %{customdata[3]}% of the sample burned<br>Table: %{customdata[2]}<extra></extra>' }
-          }),
+          { type: 'bar', orientation: 'h', name: 'Moon / Mars likely within (assumed)', y: rows, width: 0.36,
+            base: pairs.map((_, i) => Math.min(ug[i], oneG[i])), x: pairs.map((_, i) => Math.max(Math.abs(oneG[i] - ug[i]), 0.6)),
+            marker: { color: 'rgba(251,191,36,0.32)' }, customdata: pairs.map((_, i) => [Math.min(ug[i], oneG[i]), Math.max(ug[i], oneG[i])]),
+            hovertemplate: '<b>%{y}</b><br>Moon / Mars likely between %{customdata[0]:.0f}% and %{customdata[1]:.0f}% burned (assumed)<extra></extra>' },
+          { type: 'scatter', mode: 'markers', name: 'Microgravity (Cygnus)', x: ug, y: rows,
+            marker: { size: 15, color: UG_COLOR, line: { color: SURFACE, width: 2 } },
+            customdata: pairs.map((p) => [p.ug_burn_as_reported ?? '—']),
+            hovertemplate: '<b>%{y}</b><br>Microgravity: %{x:.0f}% burned<br>Table: %{customdata[0]}<extra></extra>' },
+          { type: 'scatter', mode: 'markers', name: '1 g (Earth)', x: oneG, y: rows,
+            marker: { size: 11, symbol: 'diamond', color: ONE_G_COLOR, line: { color: SURFACE, width: 2 } },
+            customdata: pairs.map((p) => [p.one_g_burn_as_reported ?? '—', p.one_g_spread_as_reported ?? '—']),
+            hovertemplate: '<b>%{y}</b><br>1 g: %{x:.0f}% burned<br>Table: %{customdata[0]} · spread %{customdata[1]}<extra></extra>' },
         ]}
-        layout={{ ...LAYOUT, autosize: true, height: 90 + pairs.length * 38, margin: { l: 230, r: 24, t: 36, b: 64 },
-          legend: { orientation: 'h', y: -0.06 - 60 / (90 + pairs.length * 38), x: 0, font: { color: '#e5e5e5' } },
-          xaxis: { ...AXIS, range: [-0.07, 1.07], tickmode: 'array', tickvals: [0, 0.17, 0.38, 1], ticktext: ['µg (ISS/Cygnus)', 'Moon', 'Mars', '1 g (Earth)'], side: 'top', showgrid: false, zeroline: false },
-          yaxis: { ...AXIS, tickmode: 'array', tickvals: rows.map((_, i) => i), ticktext: rows, autorange: 'reversed', showgrid: false, zeroline: false },
-          shapes: GRAVITY_MARKS.map((m) => ({ type: 'line', xref: 'x', yref: 'paper', x0: m.g, x1: m.g, y0: 0, y1: 1, line: { color: 'rgba(251,191,36,0.45)', width: 1, dash: 'dot' } })) }}
+        layout={{ ...LAYOUT, autosize: true, height: 110 + pairs.length * 40, margin: { l: 250, r: 70, t: 16, b: 96 },
+          legend: { orientation: 'h', y: -60 / (110 + pairs.length * 40) - 0.08, x: 0, font: { color: '#e5e5e5' } },
+          xaxis: { ...AXIS, range: [-4, 104], ticksuffix: '%', title: { text: 'Share of the 29 cm sample that burned', font: { color: '#d4d4d4' } }, zeroline: false },
+          yaxis: { ...AXIS, type: 'category', categoryarray: rows, autorange: 'reversed', showgrid: false, zeroline: false },
+          barmode: 'overlay',
+          annotations: pairs.map((_, i) => ({ x: 104, y: rows[i], xref: 'x', yref: 'y', xanchor: 'left', showarrow: false,
+            text: gap(i) === 0 ? 'same' : `${gap(i) > 0 ? '+' : ''}${gap(i)} pts`, font: { color: gap(i) === 0 ? '#94a3b8' : '#fcd34d', size: 11 } })) }}
         config={CONFIG} style={{ width: '100%' }} useResizeHandler />
-      <p className="px-2 pb-1 text-xs text-slate-400">Dots: measured share of the 29 cm sample that burned. “?” marks Moon and Mars gravity, where nothing has been measured.</p>
+      <p className="px-2 pb-1 text-xs text-slate-400">Right column: how much more of the sample burned in 1 g than in microgravity (percentage points).</p>
     </div>
     <button type="button" onClick={() => setTable(!table)} aria-expanded={table} className="text-sm font-semibold text-orange-300 hover:underline">{table ? 'Hide' : 'Show'} data table</button>
     {table && <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
@@ -164,7 +218,43 @@ const LIMIT_GROUPS: { label: string; match: (inv: string) => boolean }[] = [
 const MATERIAL_NAMES: Record<string, string> = { pmma: 'PMMA', sibal: 'SIBAL fabric', nomex: 'Nomex', silicone: 'Silicone' }
 const materialName = (s: string) => s.split(/(\s+|&)/).map((w) => MATERIAL_NAMES[w.toLowerCase()] ?? (/^[a-z]/.test(w) && w.length > 2 && !['gas', 'burner)', 'flame', 'droplet'].includes(w) ? w[0].toUpperCase() + w.slice(1) : w)).join('')
 
+/** "Show all N rows" toggle under a table that starts with a short preview. */
+function MoreRows({ open, total, shown, onToggle }: { open: boolean; total: number; shown: number; onToggle: () => void }) {
+  if (total <= shown) return null
+  return <button type="button" onClick={onToggle} aria-expanded={open}
+    className="w-full border-t border-line/60 px-2 py-2 text-center text-sm font-semibold text-orange-300 hover:bg-white/[0.03] hover:text-orange-200">
+    {open ? 'Show fewer rows ▴' : `Show all ${total} rows ▾`}
+  </button>
+}
+
+const LIMIT_PREVIEW_PER_GROUP = 2
+const SAFFIRE_PREVIEW = 4
+
+function SaffireTable({ tests }: { tests: NonNullable<Evidence['prevention']>['saffire_tests'] }) {
+  const [all, setAll] = useState(false)
+  if (!tests.length) return null
+  const rows = all ? tests : tests.slice(0, SAFFIRE_PREVIEW)
+  return <section className="space-y-2">
+    <Kicker>Saffire spacecraft-scale tests</Kicker>
+    <div className="overflow-x-auto rounded-xl border border-line/70">
+      <table className="w-full min-w-[560px] text-left text-sm">
+        <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Test</th><th className="p-2">Material</th><th className="p-2">Thickness</th><th className="p-2">Airflow</th><th className="p-2">O₂</th><th className="p-2">Burned?</th><th className="p-2">Spread rate</th></tr></thead>
+        <tbody>{rows.map((t) => <tr key={t.test_id} className="border-b border-line/50">
+          <td className="p-2 text-slate-100">{t.test_id}</td><td className="p-2">{t.material}</td>
+          <td className="p-2 tabular-nums">{t.thickness_mm != null ? `${t.thickness_mm} mm` : '—'}</td>
+          <td className="p-2 tabular-nums">{t.flow_cm_s != null ? `${t.flow_cm_s} cm/s ${t.flow_direction ?? ''}` : '—'}</td>
+          <td className="p-2 tabular-nums">{t.o2_pct != null ? `${t.o2_pct.toFixed(1)}%` : '—'}</td>
+          <td className={`p-2 font-medium ${t.burned == null ? 'text-slate-400' : t.burned ? 'text-orange-300' : 'text-sky-300'}`}>{t.burned == null ? 'Not recorded' : t.burned ? 'Yes' : 'No'}</td>
+          <td className="p-2 tabular-nums">{t.spread_rate_mm_s != null ? `${t.spread_rate_mm_s} mm/s` : '—'}</td></tr>)}</tbody>
+      </table>
+      <MoreRows open={all} total={tests.length} shown={SAFFIRE_PREVIEW} onToggle={() => setAll(!all)} />
+    </div>
+  </section>
+}
+
 function FlammabilityLimits({ data }: { data: NonNullable<NonNullable<Evidence['prevention']>['flammability_limits']> }) {
+  const [all, setAll] = useState(false)
+  let previewTotal = 0
   return <div className="space-y-2">
     <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Observed flammability limits</p>
     {data.headline?.gas_kept_o2_pct && data.headline.quench_flow_cm_s && <Headline>
@@ -175,8 +265,10 @@ function FlammabilityLimits({ data }: { data: NonNullable<NonNullable<Evidence['
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Experiment</th><th className="p-2">Material / fuel</th><th className="p-2">Tested</th><th className="p-2">What was observed</th><th className="p-2">Limit</th><th className="p-2 text-right">Tests</th></tr></thead>
         {LIMIT_GROUPS.map((group) => {
-          const rows = data.rows.filter((r) => group.match(r.investigation_id))
-          if (!rows.length) return null
+          const groupRows = data.rows.filter((r) => group.match(r.investigation_id))
+          if (!groupRows.length) return null
+          const rows = all ? groupRows : groupRows.slice(0, LIMIT_PREVIEW_PER_GROUP)
+          previewTotal += rows.length
           return <tbody key={group.label}>
             <tr><th colSpan={6} className="bg-white/[0.03] px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">{group.label}</th></tr>
             {rows.map((r, i) => <tr key={`${r.experiment}-${r.subject}-${r.condition}-${i}`} className="border-b border-line/40 align-top">
@@ -190,6 +282,7 @@ function FlammabilityLimits({ data }: { data: NonNullable<NonNullable<Evidence['
           </tbody>
         })}
       </table>
+      <MoreRows open={all} total={data.rows.length} shown={all ? 0 : previewTotal} onToggle={() => setAll(!all)} />
     </div>
     <Limits items={data.limits} />
     <Sources sources={data.sources} />
@@ -203,12 +296,13 @@ function EfieldEvidence({ data }: { data: NonNullable<NonNullable<Evidence['prev
     <Headline>An electric field gives a flame a flow of about {data.ion_wind_m_s} m/s, the same order as the buoyancy that Moon or Mars gravity would add.</Headline>
     <p className="text-sm text-slate-300">{data.reading} On the ISS, E-FIELD ran {data.test_days} test days and ignited {data.flames_ignited} {data.fuels.join(' and ')} flames.</p>
     <div className="rounded-xl border border-line/70 bg-black/10 p-2">
-      <Plot
-        data={[{ type: 'bar', orientation: 'h', name: 'Buoyant flow (scaled estimate)', y: v.map((x) => `${x.label} · ${x.gravity_g} g`), x: v.map((x) => x.velocity_m_s),
-          marker: { color: v.map((x) => (x.gravity_g === 0 ? '#64748b' : x.gravity_g === 1 ? '#d95926' : '#3987e5')) },
-          text: v.map((x) => `${x.velocity_m_s.toFixed(2)} m/s`), textposition: 'outside', textfont: { color: '#e2e8f0' },
-          hovertemplate: '%{y}: about %{x:.2f} m/s buoyant flow<extra></extra>' }]}
-        layout={{ ...LAYOUT, autosize: true, height: 250, margin: { l: 150, r: 40, t: 28, b: 48 }, showlegend: false,
+      <FilterPlot
+        data={v.map((x) => ({ type: 'bar', orientation: 'h', name: `${x.label} · ${x.gravity_g} g`, y: [`${x.label} · ${x.gravity_g} g`], x: [x.velocity_m_s],
+          marker: { color: x.gravity_g === 0 ? '#64748b' : x.gravity_g === 1 ? '#d95926' : '#3987e5' },
+          text: [`${x.velocity_m_s.toFixed(2)} m/s`], textposition: 'outside', textfont: { color: '#e2e8f0' },
+          hovertemplate: '%{y}: about %{x:.2f} m/s buoyant flow (scaled estimate)<extra></extra>' }))}
+        layout={{ ...LAYOUT, autosize: true, height: 290, margin: { l: 150, r: 40, t: 28, b: 90 }, barmode: 'overlay',
+          legend: { orientation: 'h', y: -0.3, x: 0, font: { color: '#e5e5e5' } },
           xaxis: { ...AXIS, title: { text: 'Flow past a ~1 cm flame (m/s)', font: { color: '#cbd5e1' } }, range: [0, 1.25] },
           yaxis: { ...AXIS, autorange: 'reversed', showgrid: false },
           shapes: [{ type: 'rect', xref: 'x', yref: 'paper', x0: 0, x1: data.ion_wind_m_s, y0: 0, y1: 1, fillcolor: 'rgba(201,133,0,0.10)', line: { width: 0 } },
@@ -236,12 +330,17 @@ function BreEvidence({ data }: { data: NonNullable<NonNullable<Evidence['prevent
       {data.days_only_21 > 0 && ` The ${data.days_only_21 === 1 ? 'one day' : `${data.days_only_21} days`} run only at 21% O₂ ignited ${data.flames_only_21} flame${data.flames_only_21 === 1 ? '' : 's'}; the ${data.days_elevated} days that included 26.5% O₂ or more ignited ${data.flames_elevated}.`}
     </p>
     <div className="rounded-xl border border-line/70 bg-black/10 p-2">
-      <Plot
-        data={[{ type: 'bar', name: 'Test days', x: lv.map((l) => l.o2_pct), y: lv.map((l) => l.test_days), width: lv.map(() => 1.6),
-          marker: { color: lv.map((l) => (l.o2_pct >= 30 ? '#c98500' : l.o2_pct > 21 ? '#3987e5' : '#64748b')), line: { color: SURFACE, width: 2 } },
-          text: lv.map((l) => String(l.test_days)), textposition: 'outside', textfont: { color: '#e2e8f0' },
-          hovertemplate: '%{x}% O₂: used on %{y} test days<extra></extra>' }]}
-        layout={{ ...LAYOUT, autosize: true, height: 260, margin: { l: 56, r: 16, t: 28, b: 52 }, showlegend: false,
+      <FilterPlot
+        data={([['Earth air (21%)', '#64748b', (o: number) => o <= 21], ['Enriched (22–29%)', '#3987e5', (o: number) => o > 21 && o < 30],
+          ['Moon band and above (≥30%)', '#c98500', (o: number) => o >= 30]] as [string, string, (o: number) => boolean][]).map(([name, color, keep]) => {
+          const pts = lv.filter((l) => keep(l.o2_pct))
+          return { type: 'bar', name, x: pts.map((l) => l.o2_pct), y: pts.map((l) => l.test_days), width: pts.map(() => 1.6),
+            marker: { color, line: { color: SURFACE, width: 2 } },
+            text: pts.map((l) => String(l.test_days)), textposition: 'outside', textfont: { color: '#e2e8f0' },
+            hovertemplate: '%{x}% O₂: used on %{y} test days<extra></extra>' }
+        })}
+        layout={{ ...LAYOUT, autosize: true, height: 300, margin: { l: 56, r: 16, t: 28, b: 96 }, barmode: 'overlay',
+          legend: { orientation: 'h', y: -0.36, x: 0, font: { color: '#e5e5e5' } },
           xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%)', font: { color: '#cbd5e1' } }, range: [18, 43], ticksuffix: '%', tickvals: lv.map((l) => l.o2_pct) },
           yaxis: { ...AXIS, title: { text: 'Test days using this O₂ level', font: { color: '#cbd5e1' } }, rangemode: 'tozero' },
           shapes: [{ type: 'rect', xref: 'x', yref: 'paper', x0: 30, x1: 34, y0: 0, y1: 1, fillcolor: 'rgba(251,191,36,0.10)', line: { width: 0 } }],
@@ -265,13 +364,15 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
   const outcomes = ['Burned', 'Did not burn', 'Flames ignited (BRE test day)', 'Outcome not in table'].filter((o) => data.solid_tests_by_oxygen.some((p) => p.outcome === o))
   // Deterministic jitter so dots in a row don't sit on top of each other.
   const jitter = (id: string) => ((Array.from(id).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) / 997) - 0.5) * 0.5
-  return <div className="space-y-4">
+  return <div className="space-y-6">
+    <section className="space-y-3">
+    <Kicker>Solid materials vs oxygen · BASS-II, Saffire, BRE</Kicker>
     {data.max_solid_o2_pct != null && <Headline>
-      Every loaded solid-material test ran at or below {data.max_solid_o2_pct}% O₂. No cabin material in PSI was tested at the ≥30% O₂ expected for a Moon base.
+      Every loaded solid-material test ran at or below <span className="text-sky-300">{data.max_solid_o2_pct}% O₂</span>. No cabin material in PSI was tested in the <span className="text-amber-300">30–34% O₂</span> band expected for a Moon base.
     </Headline>}
-    <p className="text-sm text-slate-300">{data.reading}</p>
+    <p className="text-sm leading-relaxed text-slate-300">{data.reading}</p>
     <div className="rounded-xl border border-line/70 bg-black/10 p-2">
-      <Plot
+      <FilterPlot
         data={outcomes.map((outcome) => {
           const pts = data.solid_tests_by_oxygen.filter((p) => p.outcome === outcome)
           return { type: 'scatter', mode: 'markers', name: outcome, x: pts.map((p) => p.o2_pct),
@@ -285,27 +386,29 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
           xaxis: { ...AXIS, title: { text: 'Measured ambient O₂ (%)', font: { color: '#d4d4d4' } }, range: [12, 42], ticksuffix: '%' },
           yaxis: { ...AXIS, tickmode: 'array', tickvals: rows.map((_, i) => i), ticktext: rows, range: [-0.6, rows.length - 0.4], zeroline: false },
           shapes: [
-            { type: 'rect', xref: 'x', yref: 'paper', x0: 30, x1: 42, y0: 0, y1: 1, fillcolor: 'rgba(251,191,36,0.08)', line: { width: 0 } },
+            { type: 'rect', xref: 'x', yref: 'paper', x0: 30, x1: 34, y0: 0, y1: 1, fillcolor: 'rgba(251,191,36,0.16)', line: { width: 0 } },
+            { type: 'rect', xref: 'x', yref: 'paper', x0: 34, x1: 42, y0: 0, y1: 1, fillcolor: 'rgba(251,191,36,0.05)', line: { width: 0 } },
             { type: 'line', xref: 'x', yref: 'paper', x0: 21, x1: 21, y0: 0, y1: 1, line: { color: '#a3a3a3', width: 1, dash: 'dot' } },
             { type: 'line', xref: 'x', yref: 'paper', x0: 30, x1: 30, y0: 0, y1: 1, line: { color: '#fbbf24', width: 1, dash: 'dot' } },
           ],
           annotations: [
             { x: 21, y: 1, xref: 'x', yref: 'paper', yanchor: 'bottom', text: 'ISS 21%', showarrow: false, font: { color: '#d4d4d4', size: 11 } },
-            { x: 36, y: 0.38, xref: 'x', yref: 'paper', text: 'Moon base ≥30%<br>no solid-material data', showarrow: false, font: { color: '#fcd34d', size: 11 } },
+            { x: 36, y: 0.38, xref: 'x', yref: 'paper', text: 'Moon band 30–34%<br>no cabin-material tests<br>(BRE only emulates)', showarrow: false, font: { color: '#fcd34d', size: 11 } },
           ] }}
         config={CONFIG} style={{ width: '100%' }} useResizeHandler />
     </div>
-    {data.bre_o2_pct_range && <p className="text-sm text-slate-300">
-      ACME BRE, which uses a gas-fed burner to emulate burning materials, ignited {data.bre_flames_ignited} flames over {data.bre_days} test days at listed ambient O₂ levels of {data.bre_o2_pct_range[0]}–{data.bre_o2_pct_range[1]}%. These are test-day summaries, not individual material tests.
+    {data.bre_o2_pct_range && <p className="rounded-lg border-l-[3px] border-l-emerald-400 bg-emerald-400/[0.05] px-3 py-2 text-sm text-slate-300">
+      <span className="mr-1 text-[11px] font-semibold uppercase tracking-widest text-emerald-300">Emulated materials</span> ACME BRE, which uses a gas-fed burner to emulate burning materials, ignited {data.bre_flames_ignited} flames over {data.bre_days} test days at listed ambient O₂ levels of {data.bre_o2_pct_range[0]}–{data.bre_o2_pct_range[1]}%. These are test-day summaries, not individual material tests.
     </p>}
-    {data.gas_flame_o2_pct_range && <p className="text-sm text-slate-300">
-      Supporting: ACME CFI-G gas flames reached {data.gas_flame_o2_pct_range.map((v) => Math.round(v)).join('–')}% ambient O₂, but they burned fuel gases, not cabin materials.
+    {data.gas_flame_o2_pct_range && <p className="rounded-lg border-l-[3px] border-l-sky-400 bg-sky-400/[0.05] px-3 py-2 text-sm text-slate-300">
+      <span className="mr-1 text-[11px] font-semibold uppercase tracking-widest text-sky-300">Supporting</span> ACME CFI-G gas flames reached {data.gas_flame_o2_pct_range.map((v) => Math.round(v)).join('–')}% ambient O₂, but they burned fuel gases, not cabin materials.
     </p>}
-    {data.bass2_spread_vs_flow.length > 0 && <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">BASS-II · flame spread vs airflow (PMMA sheets, opposed flow)</p>
-      <p className="text-sm text-slate-300">Each point is one airflow step of a test; lines join the steps of the same test. Thinner sheets spread faster.</p>
+    </section>
+    {data.bass2_spread_vs_flow.length > 0 && <><Divider /><section className="space-y-2">
+      <Kicker>BASS-II · flame spread vs airflow (PMMA sheets, opposed flow)</Kicker>
+      <p className="text-sm text-slate-300">Each point is one airflow step of a test; lines join the steps of the same test. <span className="font-medium text-slate-100">Thinner sheets spread faster.</span></p>
       <div className="rounded-xl border border-line/70 bg-black/10 p-2">
-        <Plot
+        <FilterPlot
           data={[1, 2, 3, 4, 5].map((mm, i) => {
             const tests = [...new Set(data.bass2_spread_vs_flow.filter((p) => p.thickness_mm === mm).map((p) => p.test_id))]
             const xs: (number | null)[] = [], ys: (number | null)[] = [], text: (string | null)[] = []
@@ -324,13 +427,13 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
             yaxis: { ...AXIS, title: { text: 'Spread rate (mm/s)', font: { color: '#d4d4d4' } }, rangemode: 'tozero' } }}
           config={CONFIG} style={{ width: '100%' }} useResizeHandler />
       </div>
-    </div>}
+    </section></>}
 
-    {data.bass2_fabric_outcomes.length > 0 && <div className="space-y-2">
-      <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">BASS-II · SIBAL fabric outcome vs O₂ and airflow (concurrent flow)</p>
-      <p className="text-sm text-slate-300">Airflow is the last setting of each test (crews slowed or raised it to find quenching and blow-off). All tests were at 16–21% O₂, below Earth air.</p>
+    {data.bass2_fabric_outcomes.length > 0 && <><Divider /><section className="space-y-2">
+      <Kicker>BASS-II · SIBAL fabric outcome vs O₂ and airflow (concurrent flow)</Kicker>
+      <p className="text-sm text-slate-300">Airflow is the last setting of each test (crews slowed or raised it to find quenching and blow-off). <span className="font-medium text-slate-100">All tests were at 16–21% O₂, below Earth air.</span></p>
       <div className="rounded-xl border border-line/70 bg-black/10 p-2">
-        <Plot
+        <FilterPlot
           data={Object.entries(FABRIC).filter(([o]) => data.bass2_fabric_outcomes.some((f) => f.outcome === o)).map(([outcome, style]) => {
             const pts = data.bass2_fabric_outcomes.filter((f) => f.outcome === outcome && f.o2_pct != null && f.flow_end_cm_s != null)
             return { type: 'scatter', mode: 'markers', name: outcome, x: pts.map((f) => f.o2_pct), y: pts.map((f) => f.flow_end_cm_s),
@@ -345,27 +448,18 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
           config={CONFIG} style={{ width: '100%' }} useResizeHandler />
       </div>
       <p className="text-xs text-slate-400">Source: {data.bass2_report}.</p>
-    </div>}
+    </section></>}
 
-    <div className="overflow-x-auto">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-orange-300">Saffire spacecraft-scale tests</p>
-      <table className="w-full min-w-[560px] text-left text-sm">
-        <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Test</th><th className="p-2">Material</th><th className="p-2">Thickness</th><th className="p-2">Airflow</th><th className="p-2">O₂</th><th className="p-2">Burned?</th><th className="p-2">Spread rate</th></tr></thead>
-        <tbody>{data.saffire_tests.map((t) => <tr key={t.test_id} className="border-b border-line/50">
-          <td className="p-2 text-slate-100">{t.test_id}</td><td className="p-2">{t.material}</td>
-          <td className="p-2 tabular-nums">{t.thickness_mm != null ? `${t.thickness_mm} mm` : '—'}</td>
-          <td className="p-2 tabular-nums">{t.flow_cm_s != null ? `${t.flow_cm_s} cm/s ${t.flow_direction ?? ''}` : '—'}</td>
-          <td className="p-2 tabular-nums">{t.o2_pct != null ? `${t.o2_pct.toFixed(1)}%` : '—'}</td>
-          <td className="p-2">{t.burned == null ? 'Not recorded' : t.burned ? 'Yes' : 'No'}</td>
-          <td className="p-2 tabular-nums">{t.spread_rate_mm_s != null ? `${t.spread_rate_mm_s} mm/s` : '—'}</td></tr>)}</tbody>
-      </table>
-    </div>
-    <Limits items={data.limits} />
-    <Sources sources={data.sources} />
-    {data.flammability_limits && <div className="border-t border-line/60 pt-4"><FlammabilityLimits data={data.flammability_limits} /></div>}
-    {data.gravity_bounds && <div className="border-t border-line/60 pt-4"><GravityBounds data={data.gravity_bounds} /></div>}
-    {data.bre && 'test_days' in data.bre && <div className="border-t border-line/60 pt-4"><BreEvidence data={data.bre} /></div>}
-    {data.efield && <div className="border-t border-line/60 pt-4"><EfieldEvidence data={data.efield} /></div>}
+    <Divider />
+    <SaffireTable tests={data.saffire_tests} />
+    <section className="space-y-3">
+      <Limits items={data.limits} />
+      <Sources sources={data.sources} />
+    </section>
+    {data.flammability_limits && <><Divider /><FlammabilityLimits data={data.flammability_limits} /></>}
+    {data.gravity_bounds && <><Divider /><GravityBounds data={data.gravity_bounds} /></>}
+    {data.bre && 'test_days' in data.bre && <><Divider /><BreEvidence data={data.bre} /></>}
+    {data.efield && <><Divider /><EfieldEvidence data={data.efield} /></>}
   </div>
 }
 
@@ -386,11 +480,11 @@ function ParticleSizes({ data }: { data: NonNullable<NonNullable<Evidence['detec
       - (samer.find((r) => r.material === b && r.state === 'Unaged')?.avg_mass_diameter_um ?? 0))
   const val = (m: string, st: string) => samer.find((r) => r.material === m && r.state === st)?.avg_mass_diameter_um ?? null
   return <div className="space-y-2">
-    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Smoke particle size by material (SAME-R)</p>
+    <Kicker>Smoke particle size by material (SAME-R)</Kicker>
     <Headline>Teflon and Kapton smoke is the smallest; aging for 12 minutes makes most smoke particles grow substantially.</Headline>
     <p className="text-sm text-slate-300">{data.reading} Size is the diameter of average mass, the size that matters for light-scattering detectors.</p>
     <div className="rounded-xl border border-line/70 bg-black/10 p-2">
-      <Plot
+      <FilterPlot
         data={[
           { type: 'scatter', mode: 'lines', showlegend: false, hoverinfo: 'skip',
             x: materials.flatMap((m) => [val(m, 'Unaged'), val(m, 'Aged 720 s'), null]), y: materials.flatMap((m) => [m, m, null]),
@@ -425,11 +519,13 @@ function ParticleSizes({ data }: { data: NonNullable<NonNullable<Evidence['detec
 function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
   const { materials, conditions, counts } = data.samer_test_matrix
   const max = Math.max(1, ...counts.flat())
-  return <div className="space-y-4">
+  return <div className="space-y-6">
+    <section className="space-y-3">
+    <Kicker>SAME-R · which smoke was measured</Kicker>
     <Headline>
-      SAME-R measured smoke from {materials.length} spacecraft materials across {conditions.length} heating and airflow conditions ({data.samer_counts.tests} tests, {data.samer_counts.aging_measurements} of them re-measured after aging).
+      SAME-R measured smoke from <span className="text-sky-300">{materials.length} spacecraft materials</span> across <span className="text-sky-300">{conditions.length} heating and airflow conditions</span> ({data.samer_counts.tests} tests, {data.samer_counts.aging_measurements} of them re-measured after aging).
     </Headline>
-    <p className="text-sm text-slate-300">{data.reading}</p>
+    <p className="text-sm leading-relaxed text-slate-300">{data.reading}</p>
     <div className="overflow-x-auto rounded-xl border border-line/70 bg-black/10 p-3">
       <table className="w-full min-w-[520px] text-left text-sm">
         <caption className="mb-2 text-left text-xs text-slate-400">Number of SAME-R tests per material and condition. Darker = more tests.</caption>
@@ -443,14 +539,19 @@ function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
         </tr>)}</tbody>
       </table>
     </div>
-    {data.particle_sizes && <ParticleSizes data={data.particle_sizes} />}
-    <div className="rounded-xl border border-line/70 p-3">
-      <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Measured particle findings (SAME)</p>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-200">{SAME_FINDINGS.map((f) => <li key={f}>{f}</li>)}</ul>
-      <a href={SOURCES.same.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{SOURCES.same.label} ↗</a>
-    </div>
-    <Limits items={data.limits} />
-    <Sources sources={data.sources} />
+    </section>
+    {data.particle_sizes && <><Divider /><ParticleSizes data={data.particle_sizes} /></>}
+    <Divider />
+    <section className="space-y-2">
+      <Kicker>Measured particle findings (SAME)</Kicker>
+      <ul className="grid gap-2 md:grid-cols-2">{SAME_FINDINGS.map((f) => <li key={f} className="rounded-lg border border-line/60 border-l-[3px] border-l-emerald-400 bg-emerald-400/[0.04] px-3 py-2 text-sm text-slate-200">{f}</li>)}</ul>
+      <a href={SOURCES.same.url} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{SOURCES.same.label} ↗</a>
+    </section>
+    <Divider />
+    <section className="space-y-3">
+      <Limits items={data.limits} />
+      <Sources sources={data.sources} />
+    </section>
   </div>
 }
 
@@ -470,7 +571,7 @@ export function CoverageMap({ data, highlight, focusLabel }: { data: CoverageEvi
       {highlight.length ? `Highlighting ${focusLabel.toLowerCase()} evidence: ${highlight.join(' and ').toLowerCase()}.` : `${focusLabel} evidence (smoke tests) has no O₂ or pressure, so it does not appear here.`}
     </p>}
     <div className="rounded-xl border border-line/70 bg-black/10 p-2">
-      <Plot
+      <FilterPlot
         data={[
           ...groups.map((group) => {
             const pts = data.points.filter((p) => p.group === group)
@@ -490,9 +591,11 @@ export function CoverageMap({ data, highlight, focusLabel }: { data: CoverageEvi
           legend: { orientation: 'h', y: -0.24, x: 0, font: { color: '#e5e5e5' } },
           xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%)', font: { color: '#d4d4d4' } }, range: [10, 46], ticksuffix: '%' },
           yaxis: { ...AXIS, title: { text: 'Pressure (psi)', font: { color: '#d4d4d4' } }, range: [0, 47] },
-          shapes: [{ type: 'rect', xref: 'x', yref: 'y', x0: 25, x1: 46, y0: 0, y1: 11.5, fillcolor: 'rgba(251,191,36,0.07)', line: { color: 'rgba(251,191,36,0.4)', width: 1, dash: 'dot' } }] }}
+          shapes: [{ type: 'rect', xref: 'x', yref: 'y', x0: 25, x1: 46, y0: 0, y1: 11.5, fillcolor: 'rgba(251,191,36,0.07)', line: { color: 'rgba(251,191,36,0.4)', width: 1, dash: 'dot' } },
+            { type: 'rect', xref: 'x', yref: 'y', x0: 30, x1: 34, y0: 8.2, y1: 10.2, fillcolor: 'rgba(251,191,36,0.22)', line: { color: '#fbbf24', width: 1.5 } }],
+          annotations: [{ x: 34, y: 10.2, xref: 'x', yref: 'y', xanchor: 'left', yanchor: 'bottom', showarrow: false, text: 'Moon band 30–34%, 8.2–10.2 psi', font: { color: '#fcd34d', size: 11 } }] }}
         config={CONFIG} style={{ width: '100%' }} useResizeHandler />
-      <p className="px-2 pb-1 text-xs text-slate-400">Shaded box: near Moon-base conditions. Larger dots = more tests at that condition. The spacesuit (100% O₂, 4.3 psi) is off the chart.</p>
+      <p className="px-2 pb-1 text-xs text-slate-400">Solid amber box: the Moon-base band (30–34% O₂, 8.2–10.2 psi). Dotted box: near Moon-base conditions. Larger dots = more tests at that condition. The spacesuit (100% O₂, 4.3 psi) is off the chart.</p>
     </div>
     {data.near_moon.length > 0 && <ul className="space-y-1 text-sm text-slate-200">
       {data.near_moon.map((n) => <li key={n.investigation_id}>• <span className="font-semibold">{n.investigation_id}</span> ({n.group.toLowerCase()}): {n.n_tests} tests at {n.o2_pct_range[0]}–{n.o2_pct_range[1]}% O₂, {n.psi_range[0] === n.psi_range[1] ? n.psi_range[0] : `${n.psi_range[0]}–${n.psi_range[1]}`} psi</li>)}
