@@ -1,7 +1,7 @@
 export type Family = 'droplet' | 'flow_duct' | 'gaseous' | 'spacecraft_scale' | 'detection'
 export type ModelFamily = Exclude<Family, 'detection'>
 export type SafetyFunction = 'prevention' | 'detection' | 'suppression'
-export type CoverageFlag = 'inside' | 'extrapolation' | 'no_data'
+export type CoverageFlag = 'inside' | 'inside_box' | 'extrapolation' | 'no_data'
 export type Range = [number, number] | null
 
 export interface Habitat {
@@ -369,4 +369,24 @@ export interface DatasetInfo {
   n_rows: number
   n_columns: number
   record_types: Record<string, number>
+}
+
+/** /api/model-data: the exact training set of one model target, downloadable as CSV. */
+export interface ModelDataInfo {
+  id: string
+  label: string
+  family: string
+  kind: 'classification' | 'regression'
+  target: string
+  features: string[]
+  n_rows: number
+  n_sessions: number
+  investigations: string[]
+  units: Record<string, string>
+  status: 'trained' | 'insufficient_skill' | 'not_trained'
+  /** passed: served and validated; borderline: served but the final holdout is below the rule; withheld: not served. */
+  reliability: 'passed' | 'borderline' | 'withheld'
+  cross_validation: { scheme?: string; n_sessions?: number; roc_auc?: number | null; mae?: number; baseline_mae?: number; passed?: boolean; rule?: string }
+  holdout: { test_n?: number; test_accuracy?: number; test_roc_auc?: number | null; test_mae?: number; baseline_mae?: number }
+  limitations: string[]
 }

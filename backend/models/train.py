@@ -65,16 +65,24 @@ def _grouped_cv(spec: ModelSpec, X: np.ndarray, y: np.ndarray, groups: np.ndarra
             'passed':mae<=(1-MIN_REGRESSION_GAIN)*base,'rule':f'MAE at least {int(MIN_REGRESSION_GAIN*100)}% below the always-mean baseline'}
 
 
-def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DIR) -> dict:
-    card={'spec':asdict(spec),'status':'not_trained','n_rows':0,'metrics':None,
-          'chosen_variant':None,'limitations':[]}
+def training_rows(spec: ModelSpec, tests: pd.DataFrame) -> pd.DataFrame:
+    """The exact rows a model trains on: ambient-oxygen microgravity tests of its family with every input, the
+    target and a source reference. Shared with the model-ready CSV export so the two cannot drift apart."""
     needed=_features(spec)+[spec.target,'investigation_id','test_id','source_ref','gravity_g','oxygen_location']
     part=tests[(tests['family']==spec.family) & (tests['oxygen_location']=='ambient') & tests['gravity_g'].le(.05)].copy()
-    # Require at least a real source reference per training row.
     part=part.dropna(subset=needed)
     part=part[part['source_ref'].astype(str).str.strip().ne('')]
     if spec.kind=='classification': part=part[part[spec.target].isin((0,1))]
     elif spec.kind=='regression': part=part[part[spec.target].ge(0)]
+    return part
+
+def feature_names(spec: ModelSpec) -> list[str]:
+    return _features(spec)
+
+def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DIR) -> dict:
+    card={'spec':asdict(spec),'status':'not_trained','n_rows':0,'metrics':None,
+          'chosen_variant':None,'limitations':[]}
+    part=training_rows(spec,tests)
     card['n_rows']=len(part)
     if len(part)<MIN_ROWS_TO_TRAIN:
         card['limitations'].append(f'Fewer than {MIN_ROWS_TO_TRAIN} sourced complete microgravity rows.')

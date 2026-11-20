@@ -10,7 +10,7 @@ import type {
   PredictRequest,
   PredictResponse,
   ProvenanceResponse,
-  DatasetInfo,
+  DatasetInfo, ModelDataInfo,
   RankedInvestigation,
   SafetyFunction,
   TelemetryResponse,
@@ -79,6 +79,9 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 
 export const api = {
   datasets: () => request<DatasetInfo[]>('/api/datasets'),
+  datasetUrl: (file: string) => `${BASE}/api/datasets/${encodeURIComponent(file)}`,
+  modelData: () => request<ModelDataInfo[]>('/api/model-data'),
+  modelDataUrl: (id: string) => `${BASE}/api/model-data/${encodeURIComponent(id)}.csv`,
   /** Raw CSV text of a cleaned NASA PSI table (parsed in the browser like an uploaded file). */
   datasetText: async (file: string): Promise<string> => {
     const res = await fetch(`${BASE}/api/datasets/${encodeURIComponent(file)}`)

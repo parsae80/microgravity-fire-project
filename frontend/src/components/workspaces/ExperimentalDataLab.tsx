@@ -288,6 +288,8 @@ export default function ExperimentalDataLab() {
             <p className="font-semibold text-slate-100">{source.info.title ?? source.info.investigation_id}</p>
             <p>{source.info.n_rows.toLocaleString()} rows · {source.info.n_columns} columns{(source.info.record_types.test??0)<source.info.n_rows?` · ${source.info.n_rows-(source.info.record_types.test??0)} are test-day or summary rows, not individual tests`:''}</p>
             {source.info.doi&&<a href={`https://doi.org/${source.info.doi}`} target="_blank" rel="noopener noreferrer" className="text-orange-300 underline underline-offset-2">{source.info.psi_id} dataset (DOI) ↗</a>}
+            <a href={api.datasetUrl(source.info.file)} download={source.info.file}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-orange-400/60 px-3 py-1 text-xs font-semibold text-orange-200 hover:bg-orange-500/10">↓ Download this table (CSV)</a>
           </div>}
           <p className="mt-3 text-xs text-slate-400">Or upload your own file below.</p>
         </Card>
@@ -604,3 +606,4 @@ export default function ExperimentalDataLab() {
     </div>
   </div>
 }
+

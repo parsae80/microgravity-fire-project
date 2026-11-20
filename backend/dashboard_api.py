@@ -172,7 +172,8 @@ def dataset_file(file_name: str) -> PlainTextResponse:
     # Only names from the listing are served, so no other file can be reached.
     if file_name not in {d['file'] for d in _datasets()}:
         raise HTTPException(404, 'Unknown dataset')
-    return PlainTextResponse((DATA_DIR / file_name).read_text(encoding='utf-8'), media_type='text/csv; charset=utf-8')
+    return PlainTextResponse((DATA_DIR / file_name).read_text(encoding='utf-8'), media_type='text/csv; charset=utf-8',
+                             headers={'Content-Disposition': f'attachment; filename="{file_name}"'})
 
 @router.get('/safety-evidence')
 def safety_evidence_route() -> dict:
@@ -226,3 +227,56 @@ def figure_asset(figure_id: str):
             raise HTTPException(404,'Unsupported or missing image')
         return FileResponse(path,headers={'Cache-Control':'public, max-age=3600'})
     raise HTTPException(404,'Unknown figure')
+
+
+# --- Model-ready training data: exactly what each model trains on ---------------------------------------
+from backend.models.specs import SPECS as _SPECS, add_derived_features as _derived
+from backend.models.train import training_rows as _training_rows, feature_names as _feature_names
+
+# Units for exported columns (fractions are 0-1 mole fractions).
+_UNITS = {'x_o2': 'mole fraction', 'x_co2': 'mole fraction', 'x_he': 'mole fraction', 'pressure_kpa': 'kPa',
+          'd0_mm': 'mm', 'flow_cm_s': 'cm/s', 'thickness_mm': 'mm', 'fuel_flow_mg_s': 'mg/s',
+          'fuel_fraction': 'mole fraction in burner flow', 'k_mm2_s': 'mm²/s', 'spread_rate_mm_s': 'mm/s',
+          'fuel_is_heptane': '1 = heptane, 0 = methanol', 'fuel_is_propane': '1 = propane',
+          'fuel_is_ethane': '1 = ethane', 'outcome_extinguished': '1 = flame went out', 'outcome_burned': '1 = burned'}
+
+def _model_frame(spec):
+    rows = _training_rows(spec, _derived(load_tests().tests))
+    cols = ['test_id', 'investigation_id', 'series_id', 'fuel_name'] + _feature_names(spec) + [spec.target, 'source_ref']
+    out = rows[[c for c in dict.fromkeys(cols) if c in rows]].copy()
+    out = out.rename(columns={'series_id': 'session'})
+    return out
+
+@router.get('/model-data')
+def model_data() -> list[dict]:
+    """Training sets for each model target, with features, target, row counts and units."""
+    result = []
+    cards = {c.get('spec', {}).get('id'): c for c in model_card()}
+    for spec in _SPECS:
+        frame = _model_frame(spec)
+        card = cards.get(spec.id, {})
+        cv = card.get('cross_validation') or {}
+        holdout = (card.get('metrics') or {}).get('grouped_holdout') or {}
+        # Reliability for the UI: withheld models failed the publication rule; a served classifier whose final
+        # holdout falls below the AUC rule is 'borderline'.
+        status = card.get('status', 'not_trained')
+        reliability = ('withheld' if status != 'trained'
+                       else 'borderline' if spec.kind == 'classification' and (holdout.get('test_roc_auc') or 1) < 0.7
+                       else 'passed')
+        result.append({'status': status, 'reliability': reliability, 'cross_validation': cv, 'holdout': holdout,
+                       'limitations': card.get('limitations', []),
+                       'id': spec.id, 'label': spec.label, 'family': spec.family, 'kind': spec.kind, 'target': spec.target,
+                       'features': _feature_names(spec), 'n_rows': int(len(frame)),
+                       'n_sessions': int(frame['session'].nunique()) if 'session' in frame and len(frame) else 0,
+                       'investigations': sorted(frame['investigation_id'].dropna().unique().tolist()) if len(frame) else [],
+                       'units': {c: _UNITS[c] for c in _feature_names(spec) + [spec.target] if c in _UNITS}})
+    return result
+
+@router.get('/model-data/{spec_id}.csv', response_class=PlainTextResponse)
+def model_data_csv(spec_id: str) -> PlainTextResponse:
+    spec = next((s for s in _SPECS if s.id == spec_id), None)
+    if spec is None:
+        raise HTTPException(404, 'Unknown model')
+    frame = _model_frame(spec)
+    return PlainTextResponse(frame.to_csv(index=False), media_type='text/csv; charset=utf-8',
+                             headers={'Content-Disposition': f'attachment; filename="{spec.id}_training_data.csv"'})
