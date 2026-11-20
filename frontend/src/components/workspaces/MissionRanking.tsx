@@ -9,6 +9,7 @@ import { Card, Notice } from '@/components/ui'
 const UNMATCHED_ATMOS = 0.25
 const FLAG_LABEL: Record<string, string> = {
   atmosphere_not_recorded: 'No test records both O₂ and pressure',
+  atmosphere_from_documents: 'Atmosphere from mission documents, not recorded per test',
   day_level_records_only: 'PSI gives results per test day, not per test',
   summary_records_only: 'Only condition-summary records are loaded',
   no_psi_records_loaded: 'No PSI records loaded',
@@ -82,11 +83,13 @@ export default function MissionRanking() {
           </div>
           <div className="mt-3 flex flex-wrap gap-2">{item.safety_functions.map((goal) => <span key={goal} className="rounded-full bg-orange-500/15 px-2 py-1 text-xs capitalize text-orange-200">{goal}</span>)}</div>
           <p className={`mt-3 text-xs leading-relaxed ${measured ? 'text-emerald-200' : 'text-amber-200'}`}>{measured ? `${item.n_tests} ${RECORDS[item.record_level ?? 'test'] ?? 'records'} loaded` : 'Catalog-based relevance only — no PSI records loaded'}
-            {measured && item.breakdown.S_atm !== null && <span className="text-slate-300"> · {near} within the habitat’s O₂/pressure range</span>}</p>
+            {measured && item.atmosphere_basis === 'measured' && <span className="text-slate-300"> · {near} within the habitat’s O₂/pressure range</span>}</p>
           <details className="mt-4 border-t border-line pt-3 text-sm">
             <summary className="cursor-pointer font-semibold text-orange-300">Why this score?</summary>
             <p className="mt-2 text-xs text-slate-300">{item.flags.includes('atmosphere_not_applicable_detection')
               ? `Smoke-detection tests have no flame atmosphere to match the habitat, so atmosphere counts as ${UNMATCHED_ATMOS}.`
+              : item.atmosphere_basis === 'documented'
+                ? 'The test tables don’t record O₂ or pressure, so atmosphere uses the O₂ range and cabin pressure stated in the mission documents.'
               : item.breakdown.S_atm === null
                 ? `No test records both O₂ and pressure, so atmosphere counts as ${UNMATCHED_ATMOS}: above zero, but below a measured match.`
                 : 'Atmosphere uses the single test closest to the habitat’s O₂ and pressure.'}</p>

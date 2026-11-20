@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from pathlib import Path
 from backend.config import HABITATS
 from backend.data.loader import load_tests
-from backend.data.registry import REGISTRY
+from backend.data.registry import DOCUMENTED_ATMOSPHERE, REGISTRY
 from backend.compare import compare_tests
 from backend.envelope import build_envelope
 from backend.ranking import rank
@@ -72,7 +72,7 @@ def investigations(habitat: str | None = None) -> list[dict]:
             values=frame[column].dropna() if len(frame) and column in frame else []
             return [float(values.min()),float(values.max())] if len(values) else None
         # Summary rows (test days, sessions, condition ranges) are records, not tests.
-        result.append({**inv.to_dict(),'n_tests':n_tests,'n_summary_records':int(len(part))-n_tests,
+        result.append({**inv.to_dict(),'documented_atmosphere':DOCUMENTED_ATMOSPHERE.get(inv.investigation_id),'n_tests':n_tests,'n_summary_records':int(len(part))-n_tests,
                        'summary_record_types':sorted(set(part['record_type'])-{'test'}) if len(part) else [],
                        'data_status':'loaded' if len(part) else 'no_data',
                        # Measured over loaded tests only: ambient O2 (fraction), burner O2, pressure (kPa), airflow (cm/s).

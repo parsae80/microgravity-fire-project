@@ -53,6 +53,13 @@ function conditions(e: InvestigationSummary): string | null {
   return parts.length ? parts.join(' · ') : null
 }
 
+function documentedAtmosphere(e: InvestigationSummary): string | null {
+  const d = e.documented_atmosphere
+  if (!d || e.ranges?.x_o2) return null
+  const [lo, hi] = d.x_o2
+  return `O₂ ${hi != null ? `${Math.round(lo * 100)}–${Math.round(hi * 100)}%` : `≥${Math.round(lo * 100)}%`} at ${d.pressure} pressure`
+}
+
 function DataBadge({ e }: { e: InvestigationSummary }) {
   const future = e.status && e.status !== 'archived'
   const [label, cls] = e.n_tests > 0 ? [`${e.n_tests.toLocaleString()} tests`, 'bg-emerald-500/15 text-emerald-200']
@@ -75,6 +82,7 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
   const { openChat } = useAppStore()
   const objective = e.objective || e.psi_page?.objective
   const measured = conditions(e)
+  const documented = documentedAtmosphere(e)
   const [open, setOpen] = useState(false)
   return <Card className={selected ? 'ring-2 ring-orange-400/70' : ''}>
     <div className="flex items-start justify-between gap-3">
@@ -98,7 +106,10 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
 
     <dl className="mt-3 grid gap-x-4 gap-y-2.5 rounded-xl border border-line/70 bg-black/10 p-3 sm:grid-cols-2">
       <Attribute label="Fuels & samples" value={[list(e.fuels), e.sample_shape].filter(Boolean).join(' — ')} />
-      <Attribute label="Conditions" value={measured ?? e.design_conditions} measured={!!measured} />
+      <div className="min-w-0">
+        <Attribute label="Conditions" value={measured ?? (documented ? null : e.design_conditions)} measured={!!measured} />
+        {documented && <p className="mt-1 text-sm leading-snug text-slate-100">{documented}<span className="ml-1 text-[11px] text-sky-300">· from mission documents</span></p>}
+      </div>
       <Attribute label="Changed between tests" value={list(e.varied_vars) || list(e.measured_variation?.varied)}
         measured={!list(e.varied_vars) && !!list(e.measured_variation?.varied)} />
       <Attribute label="Sensors & measurements" value={list(e.sensors) || list(e.measurement_types)} />
@@ -108,6 +119,7 @@ function InvestigationCard({ e, selected, onCompare, compareDisabled }: {
       <summary className="cursor-pointer font-semibold text-orange-300">More details & sources</summary>
       <div className="mt-3 space-y-2 text-xs leading-relaxed text-slate-300">
         {e.notes && <p>{e.notes}</p>}
+        {e.documented_atmosphere && <p><span className="font-semibold text-slate-100">Documented atmosphere: </span>{e.documented_atmosphere.note} <span className="text-slate-400">({e.documented_atmosphere.sources.join('; ')})</span></p>}
         {e.design_conditions && measured && <p><span className="font-semibold text-slate-100">Planned conditions: </span>{e.design_conditions}</p>}
         {list(e.fixed_vars) && <p><span className="font-semibold text-slate-100">Kept the same: </span>{list(e.fixed_vars)}</p>}
         {e.measured_variation && (e.measured_variation.varied.length > 0 || e.measured_variation.fixed.length > 0) && <p>

@@ -2,7 +2,7 @@
 from __future__ import annotations
 import math
 from backend.config import HABITATS, DEFAULT_WEIGHTS, ATM_SCALES, SCALE_REALISM, MATERIAL_RELEVANCE
-from backend.data.registry import REGISTRY
+from backend.data.registry import DOCUMENTED_ATMOSPHERE, REGISTRY
 from backend.data.loader import load_tests
 
 KEYS = tuple(DEFAULT_WEIGHTS)
@@ -49,6 +49,15 @@ def _atmosphere(part, h):
     d2 = ((rows['x_o2'] - h.x_o2) / ATM_SCALES['x_o2']) ** 2 + ((rows['pressure_kpa'] - h.pressure_kpa) / ATM_SCALES['pressure_kpa']) ** 2
     return float(math.exp(-.5 * float(d2.min()))), int(d2.le(1.).sum())
 
+def _documented_atmosphere(investigation_id, h):
+    """Atmosphere match from mission documents (O2 range, nominal pressure); None when nothing is documented."""
+    doc = DOCUMENTED_ATMOSPHERE.get(investigation_id)
+    if not doc or h.x_o2 is None or h.pressure_kpa is None: return None
+    lo, hi = doc['x_o2']
+    x = max(lo, min(hi, h.x_o2)) if hi is not None else lo  # with no stated upper bound, use only the stated minimum
+    d2 = ((x - h.x_o2) / ATM_SCALES['x_o2']) ** 2 + ((doc['pressure_kpa'] - h.pressure_kpa) / ATM_SCALES['pressure_kpa']) ** 2
+    return float(math.exp(-.5 * d2))
+
 def rank(habitat_key: str, weights: dict | None = None, functions: list[str] | None = None) -> list[dict]:
     if habitat_key not in HABITATS: raise ValueError(f'Unknown habitat: {habitat_key}')
     w = _weights(weights)
@@ -64,6 +73,10 @@ def rank(habitat_key: str, weights: dict | None = None, functions: list[str] | N
         # Smoke/aerosol detection tests have no flame atmosphere to match; flame tests are matched by their
         # nearest single test (both O2 and pressure), not by separate O2 and pressure ranges.
         atm, n_near = (None, 0) if detection else _atmosphere(part, h)
+        basis = 'measured' if atm is not None else None
+        if atm is None and not detection:
+            atm = _documented_atmosphere(info.investigation_id, h)
+            if atm is not None: basis = 'documented'
         # Data: share of records with a source reference, times record volume (log scale, full at 100), times
         # how fine the records are (per test > per test day > per condition summary).
         data = 0.
@@ -77,6 +90,7 @@ def rank(habitat_key: str, weights: dict | None = None, functions: list[str] | N
         flags=['atmosphere_not_applicable_detection'] if detection else []
         if not len(part): flags.append('no_psi_records_loaded')
         elif not detection and atm is None: flags.append('atmosphere_not_recorded')
+        if basis == 'documented': flags.append('atmosphere_from_documents')
         if level == 'test_day': flags.append('day_level_records_only')
         elif level == 'condition_summary': flags.append('summary_records_only')
         if h.gravity_g is not None and .05 < h.gravity_g < .95: flags.append('no_direct_partial_gravity_data')
@@ -88,7 +102,7 @@ def rank(habitat_key: str, weights: dict | None = None, functions: list[str] | N
         results.append({'investigation_id':info.investigation_id,'title':info.title,'family':info.family,
                         'hardware':info.hardware,'score':round(score,5),'breakdown':{k:(round(v,5) if v is not None else None) for k,v in breakdown.items()},
                         'unmatched_atmosphere_value':UNMATCHED_ATMOS,'weights':w,'safety_functions':list(info.safety_functions),
-                        'n_tests':int(len(part)),'record_level':level,'n_tests_near_habitat':n_near,
+                        'n_tests':int(len(part)),'record_level':level,'n_tests_near_habitat':n_near,'atmosphere_basis':basis,
                         'ranges':{'x_o2':xr,'pressure_kpa':pr,'flow_cm_s':fr}, 'flags':flags,
                         'notes':info.notes, 'status':info.status, 'objective':info.objective, 'evidence_level':evidence,
                         'source_refs':list(info.source_refs)})

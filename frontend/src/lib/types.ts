@@ -14,8 +14,18 @@ export interface Habitat {
   note: string
 }
 
+export interface DocumentedAtmosphere {
+  x_o2: [number, number | null]
+  pressure_kpa: number
+  pressure: string
+  note: string
+  sources: string[]
+}
+
 export interface InvestigationSummary {
   investigation_id: string
+  /** Test atmosphere stated in mission documents when the PSI table does not record it per test. */
+  documented_atmosphere?: DocumentedAtmosphere | null
   family: Family
   hardware: string
   platform: string | null
@@ -73,6 +83,7 @@ export interface RankedInvestigation extends InvestigationSummary {
   flags: string[]
   record_level?: 'test' | 'test_day' | 'condition_summary' | null
   n_tests_near_habitat?: number
+  atmosphere_basis?: 'measured' | 'documented' | null
   evidence_level?: 'measured_tests' | 'day_level_records' | 'summary_records' | 'metadata_only'
 }
 
