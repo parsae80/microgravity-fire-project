@@ -8,8 +8,23 @@ from backend.science_tools.physics import classify_gravity, finite
 
 
 def not_trained(spec: ModelSpec) -> dict:
-    return {'label':spec.label,'status':'not_trained','message':f'No trained artifact available for {spec.id}',
-            'kind':spec.kind,'units':spec.units, 'spec_id':spec.id}
+    """Explain, from the model card, why no model is served for this target."""
+    message=f'No model is served for {spec.label.lower()}.'
+    try:
+        from backend.models.store import model_card
+        card=next((c for c in model_card() if c.get('spec',{}).get('id')==spec.id),None)
+    except Exception:
+        card=None
+    if card:
+        cv=card.get('cross_validation') or {}
+        if card.get('status')=='insufficient_skill':
+            score=(f"AUC {cv['roc_auc']:.2f}, rule ≥ 0.70" if cv.get('roc_auc') is not None
+                   else f"error {cv['mae']:.3f} vs baseline {cv['baseline_mae']:.3f}" if cv.get('mae') is not None else '')
+            message=f"Withheld: in grouped cross-validation it did not beat the simple baseline{f' ({score})' if score else ''}."
+        elif card.get('status')=='not_trained':
+            message=f"Not trained: only {card.get('n_rows',0)} usable tests with all inputs (12 needed)."
+    return {'label':spec.label,'status':'withheld' if card and card.get('status')=='insufficient_skill' else 'not_trained',
+            'message':message,'kind':spec.kind,'units':spec.units, 'spec_id':spec.id}
 
 def predict_target(artifact: dict[str,Any], inputs: dict, spec: ModelSpec | None = None) -> dict:
     label = spec.label if spec else artifact.get('spec_id','model')
@@ -34,11 +49,14 @@ def predict_target(artifact: dict[str,Any], inputs: dict, spec: ModelSpec | None
         return {'label':label,'kind':kind,'status':'invalid_input','message':str(exc)}
     x=np.asarray([features],dtype=float)
     bounds=artifact.get('bounds',{})
+    ranges={f:bounds[f] for f in artifact['features'] if f in bounds}
+    # Outside the tested conditions the model still answers, but flagged as an extrapolation: no conformal
+    # interval/set (it is only valid inside the calibration data) and a caution message.
     out=[f for f,val in zip(artifact['features'],features) if f in bounds and not bounds[f][0] <= val <= bounds[f][1]]
+    coverage={'flag':'inside_box','out_of_range':[],'nearest':[]}
     if out:
-        return {'label':label,'kind':kind,'status':'out_of_scope','message':'Input outside validated training range; prediction withheld.', 'out_of_range':out,
-                'coverage':{'flag':'extrapolation','out_of_range':out,'nearest':[]}}
-    if 'nearest_coverage' in artifact:
+        coverage={'flag':'extrapolation','out_of_range':out,'nearest':[]}
+    elif 'nearest_coverage' in artifact:
         c=artifact['nearest_coverage']
         train=np.asarray(c['normalized'],dtype=float)
         if len(train):
@@ -46,24 +64,32 @@ def predict_target(artifact: dict[str,Any], inputs: dict, spec: ModelSpec | None
             standardized=(np.asarray(features)-mean)/std
             nearest=float(np.min(np.linalg.norm(train-standardized,axis=1)))
             if nearest>float(c['loo_p95']):
-                return {'label':label,'kind':kind,'status':'out_of_scope',
-                        'message':'Standardized nearest-test distance exceeds training coverage threshold.',
-                        'coverage':{'flag':'extrapolation','distance':nearest,'threshold':c['loo_p95'],'out_of_range':[],'nearest':[]}}
+                coverage={'flag':'extrapolation','distance':nearest,'threshold':c['loo_p95'],'out_of_range':[],'nearest':[]}
+    extrapolated=coverage['flag']=='extrapolation'
+    names={'x_o2':'O₂','pressure_kpa':'pressure','x_co2':'CO₂','x_he':'helium','d0_mm':'droplet size','fuel_flow_mg_s':'fuel flow',
+           'fuel_fraction':'fuel fraction','flow_cm_s':'airflow','thickness_mm':'thickness'}
+    caution=('Outside the tested range' + (f" ({', '.join(names.get(f,f) for f in out)})" if out else ': this combination of inputs is far from any training test')
+             + '. Model estimate only; use with caution.')
+    base={'label':label,'kind':kind,'units':units,'ranges':ranges,'coverage':coverage,'extrapolated':extrapolated}
     model=artifact['pipeline']
     q=float(artifact['calibration'])
     if kind=='classification':
         if not hasattr(model,'predict_proba'):
-            return {'label':label,'kind':kind,'status':'error','message':'Classifier lacks calibrated probability method'}
+            return {**base,'status':'error','message':'Classifier lacks calibrated probability method'}
         proba=float(model.predict_proba(x)[0,1])
-        if not math.isfinite(proba): return {'label':label,'status':'error','message':'Nonfinite classifier output'}
+        if not math.isfinite(proba): return {**base,'status':'error','message':'Nonfinite classifier output'}
+        if extrapolated:
+            return {**base,'status':'ok','probability':proba,'message':caution}
         # q is split-conformal classification score threshold; construct set via 1 - p_label <= q
         pset=[v for v,p in ((0,1-proba),(1,proba)) if 1-p <= q]
-        return {'label':label,'kind':kind,'units':units,'status':'ok','probability':proba,'prediction_set':pset,
-                'coverage':{'flag':'inside_box','out_of_range':[],'nearest':[]},
+        return {**base,'status':'ok','probability':proba,'prediction_set':pset,
                 'message':'Estimated classification probability; empirical conformal set (coverage is not a safety guarantee).'}
     estimate=float(model.predict(x)[0])
-    if not math.isfinite(estimate): return {'label':label,'status':'error','message':'Nonfinite regressor output'}
+    if not math.isfinite(estimate): return {**base,'status':'error','message':'Nonfinite regressor output'}
+    if extrapolated:
+        if estimate<=0:
+            return {**base,'status':'out_of_scope','message':'Outside the tested range the model gives a physically impossible value (≤ 0), so no number is shown.'}
+        return {**base,'status':'ok','value':estimate,'message':caution}
     interval=[max(0.,estimate-q),max(0.,estimate+q)]
-    return {'label':label,'kind':kind,'units':units,'status':'ok','value':estimate,'interval':interval,
-            'coverage':{'flag':'inside_box','out_of_range':[],'nearest':[]},
+    return {**base,'status':'ok','value':estimate,'interval':interval,
             'message':'Empirical split-conformal interval; not a safety certification.'}
