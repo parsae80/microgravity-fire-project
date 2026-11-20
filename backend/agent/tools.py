@@ -18,8 +18,8 @@ from backend.brief import retrieve
 
 FAMILIES=['droplet','flow_duct','gaseous','spacecraft_scale']
 
-def tool_rank(habitat: str, functions: list[str] | None = None, top_k: int = 5, weights: dict | None = None) -> dict:
-    try: rows=rank(habitat,weights,functions)
+def tool_rank(habitat: str, functions: list[str] | None = None, top_k: int = 5) -> dict:
+    try: rows=[r for r in rank(habitat,functions) if r['parts']['objective_match']>0]
     except (ValueError,KeyError) as exc: return {'status':'invalid_input','error':str(exc)}
     return clean({'status':'ok','habitat':HABITATS[habitat].to_dict(),'top':rows[:max(1,min(top_k,10))],
                   'limitations':['Research relevance ranking, not a certified safety score.','Metadata-only matches are not measured evidence.']})

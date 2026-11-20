@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AgentResponse, Habitat, Inputs, ModelFamily, SafetyFunction, ScoreKey, Weights } from '@/lib/types'
+import type { AgentResponse, Habitat, Inputs, ModelFamily, SafetyFunction } from '@/lib/types'
 import { psiToKpa } from '@/lib/units'
 
 export type Tab = 'evidence' | 'ranking' | 'scenario' | 'data' | 'systems' | 'methods'
@@ -58,8 +58,6 @@ interface AppState {
   setFamily: (family: ModelFamily) => void
   inputs: Record<ModelFamily, Inputs>
   setInputs: (family: ModelFamily, patch: Inputs) => void
-  weights: Weights
-  setWeight: (key: ScoreKey, value: number) => void
   functions: SafetyFunction[]
   toggleFunction: (f: SafetyFunction) => void
   setFunctions: (functions: SafetyFunction[]) => void
@@ -96,9 +94,6 @@ export const useAppStore = create<AppState>((set) => ({
   inputs: DEFAULT_INPUTS,
   setInputs: (family, patch) =>
     set((s) => ({ inputs: { ...s.inputs, [family]: { ...s.inputs[family], ...patch } } })),
-
-  weights: { S_atm: 0.2, S_mat: 0.2, S_scale: 0.2, S_data: 0.2, S_func: 0.2 },
-  setWeight: (key, value) => set((s) => ({ weights: { ...s.weights, [key]: value } })),
 
   functions: ['prevention', 'detection', 'suppression'],
   setFunctions: (functions) => set({ functions }),

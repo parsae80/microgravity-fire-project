@@ -14,7 +14,6 @@ import type {
   RankedInvestigation,
   SafetyFunction,
   TelemetryResponse,
-  Weights,
   SafetyEvidence,
 } from './types'
 
@@ -117,19 +116,15 @@ export const api = {
     }))
   },
 
-  rank: async (habitat: string, weights: Weights, functions: SafetyFunction[]) => {
-    const records = await request<Array<RankedInvestigation & { title?: string; breakdown: Record<string, number>; weights: Record<string, number> }>>(
-      `/api/rank${qs({ habitat, weights: JSON.stringify({ atmos: weights.S_atm, material: weights.S_mat, scale: weights.S_scale, data: weights.S_data, function: weights.S_func }), functions: functions.join(',') })}`,
-    )
-    const keys = { S_atm: 'atmos', S_mat: 'material', S_scale: 'scale', S_data: 'data', S_func: 'function' } as const
+  rank: async (habitat: string, functions: SafetyFunction[]) => {
+    const records = await request<RankedInvestigation[]>(`/api/rank${qs({ habitat, functions: functions.join(',') })}`)
     return records.map((item) => ({
       ...item,
       n_tests: item.n_tests ?? 0,
       flags: Array.isArray(item.flags) ? item.flags : [],
+      gaps: Array.isArray(item.gaps) ? item.gaps : [],
       safety_functions: Array.isArray(item.safety_functions) ? item.safety_functions : [],
-      breakdown: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, item.breakdown?.[v] ?? item.breakdown?.[k] ?? null])) as RankedInvestigation['breakdown'],
-      weights: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, item.weights?.[v] ?? item.weights?.[k] ?? null])) as Weights,
-    })) as RankedInvestigation[]
+    }))
   },
 
   predict: (body: PredictRequest) =>

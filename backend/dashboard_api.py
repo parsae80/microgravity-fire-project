@@ -41,15 +41,6 @@ def _variation(tests) -> dict:
             fixed.append(f'{label} {value}{unit}')
     return {'varied':varied,'fixed':fixed}
 
-def _json_weights(weights: str | None) -> dict | None:
-    if not weights: return None
-    try:
-        parsed=json.loads(weights)
-        if not isinstance(parsed,dict): raise ValueError('weights must be an object')
-        return parsed
-    except (json.JSONDecodeError,ValueError) as exc:
-        raise HTTPException(422,detail=f'Invalid weights JSON: {exc}') from exc
-
 def _csv_functions(functions: str | None):
     return [f.strip() for f in functions.split(',') if f.strip()] if functions is not None else None
 
@@ -117,8 +108,8 @@ def tests(investigation_id: str | None = None, family: str | None = None,
     return records(df.iloc[offset:offset+limit])
 
 @router.get('/rank')
-def ranking(habitat: str = 'iss', weights: str | None = None, functions: str | None = None) -> list[dict]:
-    try: return clean(rank(habitat,_json_weights(weights),_csv_functions(functions)))
+def ranking(habitat: str = 'iss', functions: str | None = None) -> list[dict]:
+    try: return clean(rank(habitat,_csv_functions(functions)))
     except ValueError as exc: raise HTTPException(422,detail=str(exc)) from exc
 
 @router.post('/predict')

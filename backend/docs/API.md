@@ -11,7 +11,7 @@ Run: `./dev.sh backend` or `uvicorn backend.main:app --port 8000` from the proje
 | GET | `/api/investigations` | optional `habitat` | Challenge-level registry list, `n_tests`, `data_status`; NOT measured results |
 | GET | `/api/investigations/{id}` | investigation ID | Registry metadata + up to 100 tests |
 | GET | `/api/tests` | `investigation_id`, `family`, `fuel_name`, `oxygen_location`, `min_o2`, `max_o2`, `min_pressure_kpa`, `max_pressure_kpa`, `limit`, `offset` | Exact-filtered PSI test records; empty list if no data |
-| GET | `/api/rank` | `habitat`, optional JSON-encoded `weights`, comma-separated `functions` | List of weighted research-relevance rows + breakdown/flags/evidence level |
+| GET | `/api/rank` | `habitat`, comma-separated `functions` | Research-relevance rows: `score`, `grade`, `breakdown` (applicability, credibility, decision), `parts`, `reasons`, `gaps`, flags, evidence level |
 | POST | `/api/predict` | `{ "family":"droplet", "habitat":"iss", "inputs":{"x_o2":0.21,"pressure_kpa":101.325} }` | Model status/physics/gravity context; no predictions until trained |
 | GET | `/api/envelope` | optional `habitat` | Ambient and burner points strictly separated; no recommendations without validated method |
 | GET | `/api/compare` | `test_a=FLEX/id1&test_b=FLEX/id2` | Controlled/confounded/replicate/invalid result and raw rows |
@@ -25,9 +25,9 @@ Run: `./dev.sh backend` or `uvicorn backend.main:app --port 8000` from the proje
 | GET | `/api/figures/{id}` | figure ID | Original caption and metadata |
 | GET | `/api/figures/{id}/asset` | figure ID | Local source image only if manifest-listed and supported format |
 
-### Weight names and unit semantics
+### Relevance score and unit semantics
 
-Weights are `atmos`, `material`, `scale`, `data`, `function`, default 0.2 each. Nonnegative weights are normalized to sum to 1. Scores are **research relevance**, not quantitative flammability or crew safety.
+`score = (applicability × credibility × decision)^(1/3)`. Applicability compares the habitat's O₂/pressure envelope, airflow (ventilation and buoyant flow [α·g·(T_f−T∞)/T∞]^(1/3) in partial gravity) and material with the tests; credibility counts distinct test conditions, record detail and whether a validated model covers the habitat; decision value rewards burn/extinguish outcomes near the habitat and the selected objective. Grades: strong ≥ 0.7, partial ≥ 0.5, otherwise indirect. Scores are **research relevance**, not quantitative flammability or crew safety.
 
 All `x_o2` fields mean **mole fraction**, not percent. Pressure values are **kPa** internally. Oxygen source is explicitly `ambient` or `burner_supplied`. `p_o2_kpa` is computed only from explicitly supplied compatible inputs.
 
@@ -43,7 +43,6 @@ All `x_o2` fields mean **mole fraction**, not percent. Pressure values are **kPa
 ```bash
 curl -G http://127.0.0.1:8000/api/rank \
   --data-urlencode 'habitat=iss' \
-  --data-urlencode 'weights={"atmos":0.4,"material":0.1,"scale":0.1,"data":0.3,"function":0.1}' \
   --data-urlencode 'functions=prevention,suppression'
 ```
 

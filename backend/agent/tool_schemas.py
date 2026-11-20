@@ -7,7 +7,6 @@ class RankArgs(BaseModel):
     habitat: str = 'iss'
     functions: list[str] | None = None
     top_k: int = Field(default=5,ge=1,le=10)
-    weights: dict[str,float] | None = None
 class PredictArgs(BaseModel):
     family: Literal['droplet','flow_duct','gaseous','spacecraft_scale','oxygen_fed']
     inputs: dict[str,Any] = Field(default_factory=dict)
@@ -51,7 +50,7 @@ ARGUMENTS = {'rank_investigations':RankArgs,'predict_fire':PredictArgs,'evidence
              'calculate_scientific':FormulaArgs,'search_documents':SearchArgs,'search_flame_images':ImageSearchArgs}
 
 DESCRIPTIONS = {
- 'rank_investigations':'Rank registered PSI investigations for habitat research relevance, explicitly label metadata-only scores; never claim certified safety.',
+ 'rank_investigations':'Rank registered PSI investigations for a habitat by research relevance = (applicability × credibility × decision value)^(1/3), with a grade, reasons per factor and evidence gaps; explicitly label metadata-only scores; never claim certified safety.',
  'predict_fire':'Run the validated microgravity models (droplet: FLEX burning rate, extinction and extinction diameter; gaseous: ACME CFI-G flames in ambient oxygen; oxygen_fed: CFI-G inverse flames fed by an oxygen stream up to 85% O2). For a Moon, Mars or rover habitat, results are the microgravity (0 g) bound at that atmosphere (basis=microgravity_bound): always call them a 0 g bound, never a lunar or Martian prediction. Never invent results.',
  'evidence_gaps':'Report observed microgravity oxygen-pressure coverage. Returns no_data until verified PSI tables are installed.',
  'compare_tests':'Compare two measured PSI test identifiers (same hardware, one changed factor for controlled comparison).',

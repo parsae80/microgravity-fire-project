@@ -74,13 +74,20 @@ export interface InvestigationSummary {
   measurement_types?: string[]
 }
 
-export type ScoreKey = 'S_atm' | 'S_mat' | 'S_scale' | 'S_data' | 'S_func'
-export type Weights = Record<ScoreKey, number>
+export type RelevanceFactor = 'applicability' | 'credibility' | 'decision'
+export type RelevancePart = 'atmosphere' | 'airflow' | 'material' | 'conditions' | 'record_quality' | 'model_coverage' | 'flammability_boundary' | 'objective_match'
 
 export interface RankedInvestigation extends InvestigationSummary {
   score: number
-  breakdown: Record<ScoreKey, number | null>
-  weights: Weights
+  grade: 'strong' | 'partial' | 'indirect'
+  grade_label: string
+  breakdown: Record<RelevanceFactor, number>
+  parts: Record<RelevancePart, number>
+  reasons: Record<RelevanceFactor, string>
+  gaps: string[]
+  model_id?: string | null
+  n_conditions?: number
+  habitat_flow?: { buoyant_cm_s: number; ventilation_cm_s: number }
   flags: string[]
   record_level?: 'test' | 'test_day' | 'condition_summary' | null
   n_tests_near_habitat?: number
