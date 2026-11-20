@@ -310,8 +310,23 @@ DOIS = {'FLEX': '10.60555/mbq8-0451', 'FLEX-2': '10.60555/byp8-h018', 'CFI': '10
         'Saffire-II': '10.60555/2chp-m469', 'Saffire-III': '10.60555/040q-4h36', 'ACME-BRE': '10.60555/vb93-3y72',
         'ACME-CFI-G': '10.60555/cyt1-kh64', 'SAME': '10.60555/gd4k-8h62', 'SAME-R': '10.60555/2np7-jv14',
         'DAFT': '10.60555/ztgj-d202', 'DAFT-2': '10.60555/ztgj-d202',
-        'ACME-Flame-Design': '10.60555/w4zy-bt45', 'ACME-CLD': '10.60555/23e1-9950', 'ACME-E-FIELD': '10.60555/se5a-8c73'}
+        'ACME-Flame-Design': '10.60555/w4zy-bt45', 'ACME-CLD': '10.60555/23e1-9950',
+        'ACME-E-FIELD': '10.60555/se5a-8c73', 'SPICE': '10.60555/9kbh-e962'}
 REGISTRY = {key: replace(info, psi_id=PSI_IDS.get(key), doi=DOIS.get(key)) for key, info in REGISTRY.items()}
+
+
+def psi_source_links(psi_id: str | None) -> dict[str, str]:
+    """Return the stable PSI DOI (when known) and the browseable NASA record URL."""
+    if not psi_id:
+        return {}
+    record_url = f'https://psi.nasa.gov/physci/repo/data/investigations/{psi_id}'
+    doi = next((DOIS[inv] for inv, value in PSI_IDS.items()
+                if value == psi_id and inv in DOIS), None)
+    return {
+        'url': f'https://doi.org/{doi}' if doi else record_url,
+        'psi_record_url': record_url,
+        **({'doi': doi} if doi else {}),
+    }
 
 # Test atmosphere stated in mission documents, for investigations whose PSI tables do not record O2 or pressure
 # per test. Used (and labelled) as documented, not measured. Pressure is "ISS cabin ambient" in the documents;

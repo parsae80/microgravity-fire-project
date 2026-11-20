@@ -2,7 +2,7 @@
 from __future__ import annotations
 import math
 from backend.config import HABITATS, DEFAULT_WEIGHTS, ATM_SCALES, SCALE_REALISM, MATERIAL_RELEVANCE
-from backend.data.registry import DOCUMENTED_ATMOSPHERE, REGISTRY
+from backend.data.registry import DOCUMENTED_ATMOSPHERE, REGISTRY, psi_source_links
 from backend.data.loader import load_tests
 
 KEYS = tuple(DEFAULT_WEIGHTS)
@@ -99,12 +99,18 @@ def rank(habitat_key: str, weights: dict | None = None, functions: list[str] | N
         elif not len(part) and info.oxygen_location=='burner_supplied': flags.append('burner_oxygen_not_ambient')
         if info.status != 'archived': flags.append(f'{info.status}_experiment_no_psi_data_yet')
         evidence = {'test':'measured_tests','test_day':'day_level_records','condition_summary':'summary_records'}.get(level,'metadata_only')
+        source_refs = list(info.source_refs)
+        if info.psi_id:
+            links = psi_source_links(info.psi_id)
+            for url in (links.get('url'), links.get('psi_record_url')):
+                if url and url not in source_refs:
+                    source_refs.append(url)
         results.append({'investigation_id':info.investigation_id,'title':info.title,'family':info.family,
                         'hardware':info.hardware,'score':round(score,5),'breakdown':{k:(round(v,5) if v is not None else None) for k,v in breakdown.items()},
                         'unmatched_atmosphere_value':UNMATCHED_ATMOS,'weights':w,'safety_functions':list(info.safety_functions),
                         'n_tests':int(len(part)),'record_level':level,'n_tests_near_habitat':n_near,'atmosphere_basis':basis,
                         'ranges':{'x_o2':xr,'pressure_kpa':pr,'flow_cm_s':fr}, 'flags':flags,
                         'notes':info.notes, 'status':info.status, 'objective':info.objective, 'evidence_level':evidence,
-                        'source_refs':list(info.source_refs)})
+                        'source_refs':source_refs})
     # Investigations with loaded PSI records come first; catalog-only (planned or not yet downloaded) ones follow.
     return sorted(results,key=lambda r:(r['evidence_level']=='metadata_only',-r['score'],r['investigation_id']))
