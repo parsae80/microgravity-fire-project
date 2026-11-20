@@ -20,6 +20,8 @@ const FLAG_LABEL: Record<string, string> = {
 }
 const flagLabel = (flag: string) => FLAG_LABEL[flag] ?? (flag.endsWith('_experiment_no_psi_data_yet') ? `${flag.split('_')[0].replace(/^./, (c) => c.toUpperCase())} experiment, no PSI data yet` : flag.replace(/_/g, ' '))
 
+const TOP_N = 10
+
 const FACTORS: { key: RelevanceFactor; title: string; question: string }[] = [
   { key: 'applicability', title: 'Applicability', question: 'Does the evidence transfer to this habitat?' },
   { key: 'credibility', title: 'Credibility', question: 'How far can it be trusted?' },
@@ -53,6 +55,7 @@ export default function MissionRanking() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [explain, setExplain] = useState(false)
+  const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -66,6 +69,43 @@ export default function MissionRanking() {
   const habitat = habitats.find((value) => value.key === habitatKey)
   const shown = useMemo(() => rows.filter((row) => row.safety_functions.some((goal) => functions.includes(goal))), [rows, functions])
   const flow = rows[0]?.habitat_flow
+  const measuredRows = shown.filter((row) => row.n_tests > 0)
+  const catalogRows = shown.filter((row) => row.n_tests === 0)
+  const top = measuredRows.slice(0, TOP_N)
+  const rest = measuredRows.slice(TOP_N)
+  const hidden = rest.length + catalogRows.length
+
+  const card = (item: RankedInvestigation, priority: number | null) => {
+    const flags = item.flags.filter((flag) => flag !== 'no_psi_records_loaded')
+    return <Card key={item.investigation_id}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0"><span className={`text-xs font-semibold ${priority ? 'text-orange-300' : 'text-slate-400'}`}>{priority ? `Priority ${priority}` : 'Catalog only'}</span>
+          <h3 className="mt-1 font-display text-lg font-semibold">
+            <button type="button" title={`Open ${item.investigation_id} in Investigations`} onClick={() => { setEvidenceQuery(item.investigation_id); setTab('evidence') }}
+              className="text-white underline decoration-slate-500 decoration-1 underline-offset-4 hover:text-orange-200 hover:decoration-orange-300">{item.investigation_id}</button>
+          </h3>
+          <p className="text-xs text-slate-300">{item.hardware} · {item.family.replace('_', ' ')}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-2xl font-bold tabular-nums text-white">{Number.isFinite(item.score) ? item.score.toFixed(2) : '—'}</p>
+          <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${GRADE_STYLE[item.grade]}`}>{item.grade_label}</span>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">{item.safety_functions.map((goal) => <span key={goal} className="rounded-full bg-orange-500/15 px-2 py-1 text-xs capitalize text-orange-200">{goal}</span>)}</div>
+      <div className="mt-4 space-y-3">
+        {FACTORS.map((f) => <FactorBar key={f.key} title={f.title} question={f.question} value={item.breakdown[f.key]} reason={item.reasons[f.key]} grade={item.grade} />)}
+      </div>
+      {item.gaps.length > 0 && <div className="mt-4 border-t border-line pt-3">
+        <p className="text-xs font-semibold text-sky-300">Missing for this habitat</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-slate-300">{item.gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>
+      </div>}
+      {flags.length > 0 && <ul className="mt-3 list-disc space-y-0.5 pl-4 text-xs text-amber-200">{flags.map((flag) => <li key={flag}>{flagLabel(flag)}</li>)}</ul>}
+    </Card>
+  }
+  const section = (label: string, items: RankedInvestigation[], first: number | null) => items.length > 0 && <section key={label} className="space-y-3">
+    <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400">{label} <span className="text-slate-500">({items.length})</span></h3>
+    <div className="grid gap-3 lg:grid-cols-2">{items.map((item, i) => card(item, first === null ? null : first + i))}</div>
+  </section>
   return <div className="space-y-5">
     <header>
       <h2 className="font-display text-2xl font-semibold text-white">Which investigations matter for this mission?</h2>
@@ -94,39 +134,15 @@ export default function MissionRanking() {
     {loading && <p role="status" className="text-sm text-slate-300">Loading mission relevance…</p>}
     {!loading && !error && !shown.length && <Notice tone="info">No investigations match this safety goal, or rankings are not available.</Notice>}
     {!loading && !error && shown.length > 0 && <p className="text-sm text-slate-300">{shown.length} matching investigation(s) · relevance = (applicability × credibility × decision value)<sup>1/3</sup></p>}
-    {([['With PSI data', shown.filter((row) => row.n_tests > 0)], ['Catalog only · planned or not yet in PSI', shown.filter((row) => row.n_tests === 0)]] as [string, RankedInvestigation[]][]).map(([groupLabel, group]) => group.length > 0 && <section key={groupLabel} className="space-y-3">
-      <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400">{groupLabel} <span className="text-slate-500">({group.length})</span></h3>
-      <div className="grid gap-3 lg:grid-cols-2">
-        {group.map((item, index) => {
-          const measured = item.n_tests > 0
-          const flags = item.flags.filter((flag) => flag !== 'no_psi_records_loaded')
-          return <Card key={item.investigation_id}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0"><span className={`text-xs font-semibold ${measured ? 'text-orange-300' : 'text-slate-400'}`}>{measured ? `Priority ${index + 1}` : 'Catalog only'}</span>
-                <h3 className="mt-1 font-display text-lg font-semibold">
-                  <button type="button" title={`Open ${item.investigation_id} in Investigations`} onClick={() => { setEvidenceQuery(item.investigation_id); setTab('evidence') }}
-                    className="text-white underline decoration-slate-500 decoration-1 underline-offset-4 hover:text-orange-200 hover:decoration-orange-300">{item.investigation_id}</button>
-                </h3>
-                <p className="text-xs text-slate-300">{item.hardware} · {item.family.replace('_', ' ')}</p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="text-2xl font-bold tabular-nums text-white">{Number.isFinite(item.score) ? item.score.toFixed(2) : '—'}</p>
-                <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${GRADE_STYLE[item.grade]}`}>{item.grade_label}</span>
-              </div>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">{item.safety_functions.map((goal) => <span key={goal} className="rounded-full bg-orange-500/15 px-2 py-1 text-xs capitalize text-orange-200">{goal}</span>)}</div>
-            <div className="mt-4 space-y-3">
-              {FACTORS.map((f) => <FactorBar key={f.key} title={f.title} question={f.question} value={item.breakdown[f.key]} reason={item.reasons[f.key]} grade={item.grade} />)}
-            </div>
-            {item.gaps.length > 0 && <div className="mt-4 border-t border-line pt-3">
-              <p className="text-xs font-semibold text-sky-300">Missing for this habitat</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-slate-300">{item.gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>
-            </div>}
-            {flags.length > 0 && <ul className="mt-3 list-disc space-y-0.5 pl-4 text-xs text-amber-200">{flags.map((flag) => <li key={flag}>{flagLabel(flag)}</li>)}</ul>}
-          </Card>
-        })}
-      </div>
-    </section>)}
+    {section(`Top ${Math.min(TOP_N, top.length)} priorities`, top, 1)}
+    {!loading && !error && hidden > 0 && <div className="flex justify-center">
+      <button type="button" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}
+        className="rounded-full border border-line bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-orange-300 hover:text-white">
+        {showAll ? 'Hide the rest' : `Show ${hidden} more investigation${hidden === 1 ? '' : 's'}`} <span aria-hidden>{showAll ? '▴' : '▾'}</span>
+      </button>
+    </div>}
+    {showAll && section('More with PSI data', rest, TOP_N + 1)}
+    {showAll && section('Catalog only · planned or not yet in PSI', catalogRows, null)}
     <div className="rounded-xl border border-line bg-panel p-4">
       <button type="button" onClick={() => setExplain(!explain)} aria-expanded={explain} className="text-sm font-semibold text-orange-300 hover:underline">{explain ? 'Hide' : 'How does'} the ranking work{explain ? '' : '?'}</button>
       {explain && <div className="mt-3 space-y-2 text-sm leading-relaxed text-slate-200">
