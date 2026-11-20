@@ -42,6 +42,10 @@ const MATRIX_COLUMNS: { id: MatrixColumnId; label: string }[] = [
 ]
 
 const list = (values: (string | null | undefined)[] | undefined) => (values ?? []).filter(Boolean).join(', ')
+const shorten = (value: string, limit = 88) => {
+  const compact = value.replace(/\s+/g, ' ').trim()
+  return compact.length > limit ? `${compact.slice(0, limit - 1).trimEnd()}…` : compact
+}
 function matrixSortValue(e: InvestigationSummary, key: MatrixColumnId): string | number | null {
   switch (key) {
     case 'investigation': return e.investigation_id
@@ -375,6 +379,9 @@ export default function EvidenceExplorer() {
             const oxygen = span(e.ranges?.x_o2, pct, 0)
             const pressure = span(e.ranges?.pressure_kpa, kpaToPsi, 1)
             const airflow = span(e.ranges?.flow_cm_s, (value) => value, 0)
+            const fuelSample = [list(e.fuels), e.sample_shape].filter(Boolean).join(' · ')
+            const changed = list(e.varied_vars) || list(e.measured_variation?.varied)
+            const sensors = [list(e.sensors), list(e.measurement_types)].filter(Boolean).join(' · ')
             const rows = [
               e.n_tests ? `${e.n_tests.toLocaleString()} tests` : 'No test rows',
               e.n_summary_records ? `${e.n_summary_records} summary records` : '',
@@ -385,14 +392,14 @@ export default function EvidenceExplorer() {
                 {e.title && <span className="mt-1 block max-w-48 whitespace-normal font-normal text-slate-400">{e.title}</span>}
               </th>
               <td className="px-3 py-3 capitalize">{e.safety_functions.join(', ') || '—'}</td>
-              <td className="max-w-80 whitespace-normal px-3 py-3 leading-relaxed">{objective || 'Not documented'}</td>
-              <td className="max-w-56 whitespace-normal px-3 py-3">{e.hardware}{e.platform ? ` · ${e.platform}` : ''}</td>
-              <td className="max-w-64 whitespace-normal px-3 py-3">{[list(e.fuels), e.sample_shape].filter(Boolean).join(' · ') || '—'}</td>
+              <td title={objective || undefined} className="max-w-64 whitespace-normal px-3 py-3 leading-relaxed">{shorten(objective || 'Not documented', 110)}</td>
+              <td title={`${e.hardware}${e.platform ? ` · ${e.platform}` : ''}`} className="max-w-48 whitespace-normal px-3 py-3">{shorten(`${e.hardware}${e.platform ? ` · ${e.platform}` : ''}`, 72)}</td>
+              <td title={fuelSample || undefined} className="max-w-52 whitespace-normal px-3 py-3">{fuelSample ? shorten(fuelSample, 82) : '—'}</td>
               <td className="whitespace-nowrap px-3 py-3">{oxygen ? `${oxygen}%` : '—'}</td>
               <td className="whitespace-nowrap px-3 py-3">{pressure ? `${pressure} psi` : '—'}</td>
               <td className="whitespace-nowrap px-3 py-3">{airflow ? `${airflow} cm/s` : '—'}</td>
-              <td className="max-w-56 whitespace-normal px-3 py-3">{list(e.varied_vars) || list(e.measured_variation?.varied) || '—'}</td>
-              <td className="max-w-64 whitespace-normal px-3 py-3">{[list(e.sensors), list(e.measurement_types)].filter(Boolean).join(' · ') || '—'}</td>
+              <td title={changed || undefined} className="max-w-48 whitespace-normal px-3 py-3">{changed ? shorten(changed, 76) : '—'}</td>
+              <td title={sensors || undefined} className="max-w-52 whitespace-normal px-3 py-3">{sensors ? shorten(sensors, 82) : '—'}</td>
               <td className="whitespace-nowrap px-3 py-3">{rows || (e.status && e.status !== 'archived' ? e.status : 'Catalog only')}</td>
             </tr>
           })}</tbody>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
-import type { ModelCardEntry, ProvenanceResponse } from '@/lib/types'
+import type { ModelCardEntry, ProvenanceEntry, ProvenanceResponse } from '@/lib/types'
 import { Card, Notice } from './ui'
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -36,6 +36,13 @@ export default function ModelCard() {
       .then(([models, log]) => { setEntries(models); setProvenance(log) })
       .catch((e) => setError((e as Error).message))
   }, [])
+
+  const actionsByFile = new Map<string, ProvenanceEntry[]>()
+  for (const action of provenance?.actions ?? []) {
+    const entriesForFile = actionsByFile.get(action.source_file) ?? []
+    entriesForFile.push(action)
+    actionsByFile.set(action.source_file, entriesForFile)
+  }
 
   return <div className="space-y-5">
     {error && <Notice tone="error">{error}</Notice>}
@@ -76,12 +83,13 @@ export default function ModelCard() {
         : <>
           <p className="text-sm text-slate-300">{provenance.loaded_rows} rows loaded from {provenance.source_files.length} cleaned NASA PSI files. {provenance.note}</p>
           <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
-            <thead><tr className="text-left text-xs text-slate-400"><th className="py-1">File</th><th>Action</th><th>Detail</th><th className="text-right">Rows</th></tr></thead>
-            <tbody>{provenance.actions.map((a, i) => <tr key={i} className="border-t border-line">
-              <td className="py-1 pr-3 text-slate-200">{fileName(a.source_file)}</td>
-              <td className="pr-3 text-slate-300">{a.action.replace(/_/g, ' ')}</td>
-              <td className="pr-3 text-slate-400">{a.detail}</td>
-              <td className="text-right tabular-nums text-slate-200">{a.affected_rows}</td>
+            <thead><tr className="text-left text-xs text-slate-400"><th className="py-1 pr-4">File</th><th>Ingestion actions and details</th></tr></thead>
+            <tbody>{[...actionsByFile.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([sourceFile, actions]) => <tr key={sourceFile} className="border-t border-line align-top">
+              <th scope="row" className="py-2 pr-4 text-left font-medium text-slate-200">{fileName(sourceFile)}</th>
+              <td className="py-2 text-slate-400"><ul className="space-y-1.5">{actions.map((a, i) => <li key={`${a.action}-${i}`}>
+                <span className="font-medium capitalize text-slate-300">{a.action.replace(/_/g, ' ')}</span><span className="tabular-nums"> · {a.affected_rows} affected rows</span>
+                <span className="block text-xs">{a.detail}</span>
+              </li>)}</ul></td>
             </tr>)}</tbody>
           </table></div>
         </>}
