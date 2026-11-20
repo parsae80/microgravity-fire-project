@@ -55,6 +55,9 @@ const CHAMBER_FUEL: Field = {
   key: 'fuel_fraction', label: 'Fuel in chamber gas', kind: 'number', unit: '%', step: 1,
   toDisplay: (v) => v * 100, fromDisplay: (v) => v / 100,
 }
+// Flame properties recorded for each CFI-G test (computed by the investigators from the gas compositions).
+const T_AD: Field = { key: 'adiabatic_flame_temp_k', label: 'Adiabatic flame temperature', kind: 'number', unit: 'K', step: 10 }
+const Z_ST: Field = { key: 'stoichiometric_mixture_fraction', label: 'Stoichiometric mixture fraction', kind: 'number', step: 0.01 }
 const DIR: Field = {
   key: 'flow_direction', label: 'Flow direction', kind: 'select', options: ['opposed', 'concurrent', 'none'],
 }
@@ -66,7 +69,7 @@ const FIELDS: Record<ModelFamily, Field[]> = {
   droplet: [FUEL, O2, P, CO2, HE, D0],
   flow_duct: [FUEL, O2, P, FLOW, DIR, THICK, DENS],
   gaseous: [FUEL, O2, P, FUEL_FLOW, FUEL_FRAC],
-  oxygen_fed: [FUEL, BURNER_O2, P, O2_FLOW, CHAMBER_FUEL],
+  oxygen_fed: [FUEL, BURNER_O2, P, O2_FLOW, CHAMBER_FUEL, T_AD, Z_ST],
   spacecraft_scale: [FUEL, O2, P, FLOW, THICK, DENS],
 }
 
@@ -88,7 +91,8 @@ const STATUS_LABEL: Record<string, string> = {
 const INPUT_LABEL: Record<string, string> = {
   x_o2: 'O₂', pressure_kpa: 'pressure', x_co2: 'CO₂', x_he: 'helium', d0_mm: 'droplet size',
   fuel_flow_mg_s: 'fuel flow', fuel_fraction: 'fuel fraction', flow_cm_s: 'airflow', thickness_mm: 'thickness',
-  burner_x_o2: 'burner O₂', o2_flow_mg_s: 'O₂ flow',
+  burner_x_o2: 'burner O₂', o2_flow_mg_s: 'O₂ flow', adiabatic_flame_temp_k: 'adiabatic flame temperature',
+  stoichiometric_mixture_fraction: 'mixture fraction',
 }
 
 const num = (v: InputValue | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)

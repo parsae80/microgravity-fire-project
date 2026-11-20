@@ -27,7 +27,8 @@ FEATURE_CANDIDATES={
     'gaseous':['x_o2','pressure_kpa','fuel_flow_mg_s','fuel_fraction','fuel_is_propane','fuel_is_ethane'],
     'spacecraft_scale':['x_o2','flow_cm_s','thickness_mm'],
     # CFI-G inverse flames: O2 in the burner stream, pressure, fuel fraction in the chamber, O2 mass flow, fuel type.
-    'oxygen_fed':['burner_x_o2','pressure_kpa','fuel_fraction','o2_flow_mg_s','fuel_is_propane','fuel_is_ethane'],
+    'oxygen_fed':['burner_x_o2','pressure_kpa','fuel_fraction','o2_flow_mg_s','fuel_is_propane','fuel_is_ethane',
+                  'adiabatic_flame_temp_k','stoichiometric_mixture_fraction'],
 }
 
 # Per-model inputs where a model needs fewer than its family. The burned/not-burned BASS-II tests include SIBAL
@@ -182,6 +183,9 @@ def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DI
     return card
 
 def main():
+    import warnings
+    # NumPy 2.x on Apple silicon emits spurious 'encountered in matmul' warnings even for well-conditioned data.
+    warnings.filterwarnings('ignore', message='.*encountered in matmul', category=RuntimeWarning)
     tests=add_derived_features(load_tests().tests)
     cards=[train_one(spec,tests) for spec in SPECS]
     ARTIFACTS_DIR.mkdir(parents=True,exist_ok=True)

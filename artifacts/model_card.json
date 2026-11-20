@@ -292,6 +292,47 @@
   },
   {
     "spec": {
+      "id": "droplet_disrupted",
+      "label": "Droplet breakup (FLEX)",
+      "family": "droplet",
+      "kind": "classification",
+      "target": "outcome_disrupted",
+      "units": null
+    },
+    "status": "trained",
+    "n_rows": 261,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 50,
+        "calibration_n": 53,
+        "test_accuracy": 0.84,
+        "test_roc_auc": 0.7386363636363636,
+        "test_average_precision": 0.42504152823920266
+      },
+      "grouped_cross_validation": {
+        "scheme": "5-fold grouped by session",
+        "n_sessions": 80,
+        "roc_auc": 0.8659311562224183,
+        "passed": true,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "5-fold grouped by session",
+      "n_sessions": 80,
+      "roc_auc": 0.8659311562224183,
+      "passed": true,
+      "rule": "ROC-AUC >= 0.7"
+    }
+  },
+  {
+    "spec": {
       "id": "oxygen_fed_extinguished",
       "label": "Oxygen-fed flame self-extinction (ACME CFI-G)",
       "family": "oxygen_fed",
@@ -306,13 +347,13 @@
         "test_n": 25,
         "calibration_n": 37,
         "test_accuracy": 0.68,
-        "test_roc_auc": 0.34558823529411764,
-        "test_average_precision": 0.26703656841524487
+        "test_roc_auc": 0.3382352941176471,
+        "test_average_precision": 0.26506028383026464
       },
       "grouped_cross_validation": {
         "scheme": "leave-one-session-out",
         "n_sessions": 12,
-        "roc_auc": 0.8084291187739462,
+        "roc_auc": 0.835674755214985,
         "passed": true,
         "rule": "ROC-AUC >= 0.7"
       }
@@ -326,7 +367,48 @@
     "cross_validation": {
       "scheme": "leave-one-session-out",
       "n_sessions": 12,
-      "roc_auc": 0.8084291187739462,
+      "roc_auc": 0.835674755214985,
+      "passed": true,
+      "rule": "ROC-AUC >= 0.7"
+    }
+  },
+  {
+    "spec": {
+      "id": "oxygen_fed_sooty",
+      "label": "Oxygen-fed flame is sooty (ACME CFI-G)",
+      "family": "oxygen_fed",
+      "kind": "classification",
+      "target": "outcome_sooty",
+      "units": null
+    },
+    "status": "trained",
+    "n_rows": 91,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 20,
+        "calibration_n": 11,
+        "test_accuracy": 0.9,
+        "test_roc_auc": 0.6078431372549019,
+        "test_average_precision": 0.4658119658119658
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 11,
+        "roc_auc": 0.8463983050847458,
+        "passed": true,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "leave-one-session-out",
+      "n_sessions": 11,
+      "roc_auc": 0.8463983050847458,
       "passed": true,
       "rule": "ROC-AUC >= 0.7"
     }
