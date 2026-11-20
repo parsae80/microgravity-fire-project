@@ -21,12 +21,23 @@ import {
 const Plot = dynamic(() => import('@/components/Plot'), {
   ssr: false, loading: () => <p className="p-4 text-sm text-slate-200">Loading scientific chart…</p>,
 })
-const COLORS = ['#ff995e', '#7dc4ff', '#75e4b8', '#ffdf83', '#c6afff', '#ffb2cf']
-const AXIS = { gridcolor:'rgba(189,207,231,0.15)', zerolinecolor:'rgba(189,207,231,0.2)' }
-const PLOT_STYLE = {
-  paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(255,255,255,0.018)',
-  font:{color:'#e6ebf4',size:12}, margin:{l:72,r:28,t:25,b:72},
+// Color is always a visual encoding of a supplied category or numeric measurement;
+// never a manufactured flame regime, risk score, or safety threshold.
+const COLORS = ['#ff934f', '#69d8ff', '#b5a1ff', '#68ecc2', '#ffda81', '#ff80bd', '#f8ae69', '#87cfff']
+const HEAT_SCALE: [number,string][] = [[0,'#ed744e'],[0.28,'#fa9354'],[0.62,'#ffc07a'],[1,'#ffe4ac']]
+const AXIS = {
+  gridcolor:'rgba(208,216,233,0.11)', zerolinecolor:'rgba(255,160,95,0.24)',
+  linecolor:'rgba(222,200,183,0.28)', tickcolor:'rgba(245,206,171,0.38)',
+  tickfont:{color:'#d7dbe8',size:12}, titlefont:{color:'#f0dfce',size:13},
+  automargin:true,
 }
+const PLOT_STYLE = {
+  paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(12,14,20,0.66)',
+  font:{color:'#f1ede9',size:12}, margin:{l:76,r:35,t:26,b:82},
+  hovermode:'closest',
+  hoverlabel:{bgcolor:'#171b28',bordercolor:'#ff995e',font:{color:'#ffffff',size:13}},
+}
+
 const cardPalette = [
   { border:'border-orange-400/40', text:'text-orange-200', bg:'bg-orange-500/10' },
   { border:'border-sky-400/40', text:'text-sky-200', bg:'bg-sky-500/10' },
@@ -44,7 +55,7 @@ function KeyMeasurements({ entries }: { entries: {label:string;value:string;unit
       const tone = cardPalette[index % cardPalette.length]
       return <div key={`${entry.label}-${index}`} className={`min-w-0 rounded-xl border ${tone.border} ${tone.bg} p-4`}>
         <div className="text-xs font-semibold text-slate-200">{entry.label}</div>
-        <div className={`mt-2 break-words font-display text-2xl font-semibold tabular-nums md:text-3xl ${tone.text}`}>
+        <div className={`mt-2 break-words font-display text-3xl font-bold leading-tight tabular-nums md:text-4xl ${tone.text}`}>
           {entry.value} {entry.unit && <span className="text-[1rem] font-medium text-slate-100">{entry.unit}</span>}
         </div>
         <p className="mt-2 text-[11px] leading-4 text-slate-300">{entry.note}</p>
@@ -88,9 +99,13 @@ export default function ExperimentalDataLab() {
   const [source,setSource] = useState<{kind:'nasa';info:DatasetInfo}|{kind:'upload'}|null>(null)
   const [datasets,setDatasets] = useState<DatasetInfo[]>([])
   const [datasetChoice,setDatasetChoice] = useState('')
+  const [fileInputVersion,setFileInputVersion] = useState(0)
+  const [colorMode,setColorMode] = useState<'auto'|'fuel'|'regime'|'measurement'>('auto')
+  const [chartRevision,setChartRevision] = useState(0)
   useEffect(()=>{api.datasets().then(setDatasets).catch(()=>setDatasets([]))},[])
   async function loadDataset(file:string) {
     setDatasetChoice(file)
+    setFileInputVersion(v=>v+1) // Clear the previous uploaded-file picker when switching to NASA data.
     setData(null);setSheets([]);setParseError('');setSelectedId('');setSelectedSourceRow(null);setSelectedSeriesId('')
     const info=datasets.find(d=>d.file===file)
     if(!file||!info){setSource(null);return}
@@ -132,30 +147,43 @@ export default function ExperimentalDataLab() {
     setSeriesMetric(parsed.series?.[0]?.metric ?? '')
     setSeriesCursor(null)
     setInsightChoice('')
+    setColorMode('auto')
+    setChartRevision(v=>v+1)
     setParseError('')
   }
   async function upload(file:File|null) {
-    setData(null);setSheets([]);setParseError('');setSelectedId('');setSelectedSourceRow(null);setSelectedSeriesId('')
-    setDatasetChoice('');setSource(file?{kind:'upload'}:null)
+    // A failed upload must never erase or reclassify an already selected NASA table.
+    setParseError('')
     if (!file) return
     if (file.size>MAX_FILE_BYTES) {setParseError('Maximum file size: 10 MB. Split large files before analysis.');return}
     const ext=file.name.split('.').pop()?.toLowerCase()
     if (!['csv','tsv','json','xlsx'].includes(ext??'')) {setParseError('Upload a .csv, .tsv, .json or .xlsx file.');return}
     setLoading(true)
     try {
+      const reference=suggestInvestigationType(file.name)??'Other / unknown'
+      let parsed:ParsedData
+      let nextSheets:Sheet[]=[]
       if (ext==='xlsx') {
-        // read-excel-file 9.x default export loads [{ sheet, data }, ...].
-        // Older readSheetNames() APIs were removed; preserve the 9.x workflow.
+        // Workbook structure and header selection belong to the uploaded file only.
         const excel = await import('read-excel-file/browser')
         const workbook = await excel.default(file)
-        const entries:Sheet[] = workbook.map((item) => ({sheet:item.sheet,data:item.data as unknown[][]}))
-        if (!entries.length) throw new Error('No worksheets found.')
-        setSheets(entries);setSheetIndex(0)
-        const chosen=suggestHeaderRow(entries[0].data);setHeaderRow(chosen)
-        adopt(parseSpreadsheetGrid(entries[0].data,`${file.name} / ${entries[0].sheet}`,chosen),kind)
-      } else adopt(parseUserData(await file.text(),file.name),kind)
-    } catch (e) {setParseError((e as Error).message)}
-    finally {setLoading(false)}
+        nextSheets = workbook.map((item) => ({sheet:item.sheet,data:item.data as unknown[][]}))
+        if (!nextSheets.length) throw new Error('No worksheets found.')
+        const chosen=suggestHeaderRow(nextSheets[0].data)
+        parsed=parseSpreadsheetGrid(nextSheets[0].data,`${file.name} / ${nextSheets[0].sheet}`,chosen)
+        setSheetIndex(0);setHeaderRow(chosen)
+      } else {
+        parsed=parseUserData(await file.text(),file.name)
+      }
+      // Commit all source-related state only after the file has parsed successfully.
+      setSheets(nextSheets)
+      setDatasetChoice('')
+      setSource({kind:'upload'})
+      setKind(reference)
+      adopt(parsed,reference)
+    } catch (e) {
+      setParseError((e as Error).message)
+    } finally {setLoading(false)}
   }
   function chooseSheet(index:number) {
     const item=sheets[index];if (!item) return
@@ -169,6 +197,7 @@ export default function ExperimentalDataLab() {
     catch(e){setData(null);setParseError((e as Error).message)}
   }
 
+  const isUserUpload=source?.kind==='upload'&&!!data
   const numeric=useMemo(()=>data?numericColumns(data):[],[data])
   const profile=useMemo(()=>scientificProfile(kind),[kind])
   const coverage=useMemo(()=>data?scientificCoverage(data,kind):[],[data,kind])
@@ -221,35 +250,79 @@ export default function ExperimentalDataLab() {
     ?detectStepChanges(telemetry.map((v)=>v.row),mapping.time,detectedChannel,Number(threshold)):[],
     [detect,telemetry,detectedChannel,mapping.time,threshold])
 
+  // Categorize points only with source-supplied labels. Otherwise use a continuous
+  // color scale keyed to the actual vertical-axis measurement; this means every
+  // visible color has a reproducible explanation instead of implying fire risk.
+  const categoricalColors=useMemo(()=>{
+    const getCategories=(field:'fuel'|'regime')=>{
+      if (!mapping[field]) return [] as string[]
+      const values=points.records.map(r=>field==='fuel'?display(r.primary[mapping.fuel]).trim():r.regime.trim())
+        .filter(v=>v&&v!=='Not supplied'&&v!=='Unknown / Unclassified')
+      const categories=[...new Set(values)].sort((a,b)=>a.localeCompare(b))
+      return categories.length>=2&&categories.length<=COLORS.length?categories:[]
+    }
+    return {fuel:getCategories('fuel'),regime:getCategories('regime')}
+  },[points,mapping.fuel,mapping.regime])
+  const effectiveColorMode: 'fuel'|'regime'|'measurement' =
+    colorMode==='fuel'&&categoricalColors.fuel.length?'fuel':
+    colorMode==='regime'&&categoricalColors.regime.length?'regime':
+    colorMode==='measurement'?'measurement':
+    categoricalColors.fuel.length?'fuel':categoricalColors.regime.length?'regime':'measurement'
+  const colorDescription=effectiveColorMode==='fuel'?'fuel / material recorded in the file':
+    effectiveColorMode==='regime'?'source-reported flame type':`measured ${mapping.y||'vertical-axis value'}`
   const traces=useMemo(()=>{
-    const regimes=[...new Set(points.records.map((r)=>r.regime||'Unknown / Unclassified'))]
-    const result=regimes.map((regime,i)=>{
-      const matches=points.records.filter((r)=>r.regime===regime&&(!view3d||r.z!==null))
-      return {type:view3d?'scatter3d':'scattergl',mode:'markers',name:regime,
-        x:matches.map((r)=>r.x),y:matches.map((r)=>r.y),
-        ...(view3d?{z:matches.map((r)=>r.z)}:{}),
-        customdata:matches.map((r)=>r.id),text:matches.map((r)=>r.label),
-        marker:{size:view3d?5:9,color:COLORS[i%COLORS.length],opacity:0.86},
-        hovertemplate:`%{text}<br>${escapeText(mapping.x)}: %{x}<br>${escapeText(mapping.y)}: %{y}<extra>%{fullData.name}</extra>`}
+    const all=points.records.filter(r=>!view3d||r.z!==null)
+    const makeTrace=(matches:typeof all,name:string,index:number,continuous:boolean,overrideColor?:string)=>({
+      type:view3d?'scatter3d':'scattergl',mode:'markers',name,
+      x:matches.map(r=>r.x),y:matches.map(r=>r.y),
+      ...(view3d?{z:matches.map(r=>r.z)}:{}),
+      customdata:matches.map(r=>r.id),text:matches.map(r=>r.label),
+      marker:continuous?{
+        size:view3d?5:10,color:matches.map(r=>r.y),colorscale:HEAT_SCALE,
+        showscale:true,colorbar:{title:{text:escapeText(mapping.y),side:'right',font:{color:'#ffcca1',size:11}},
+          thickness:12,outlinewidth:0,sep:9,len:0.73,tickfont:{color:'#f3d1b4',size:11}},
+        opacity:0.91,line:{width:view3d?0:0.75,color:'#161519'},
+      }:{
+        size:view3d?5:10,color:overrideColor??COLORS[index%COLORS.length],opacity:0.93,
+        line:{width:view3d?0:1,color:'#14131b'},
+      },
+      hovertemplate:`<b>%{text}</b><br>${escapeText(mapping.x)}: <b>%{x:.5g}</b><br>${escapeText(mapping.y)}: <b>%{y:.5g}</b><extra>${escapeText(name)}</extra>`,
     })
-    const active=selectedId?points.records.find((r)=>r.id===selectedId):null
-    if(active&&(!view3d||active.z!==null))result.push({type:view3d?'scatter3d':'scattergl',mode:'markers',name:'Selected',
-      x:[active.x],y:[active.y],...(view3d?{z:[active.z]}:{}),customdata:[active.id],text:[active.label],
-      marker:{size:view3d?9:16,color:'#fff1b8',opacity:1},hovertemplate:'Selected %{text}<extra></extra>'})
+    const result: any[]=effectiveColorMode==='measurement'?
+      [makeTrace(all,mapping.y||'Recorded measurement',0,true)]:
+      (effectiveColorMode==='fuel'?categoricalColors.fuel:categoricalColors.regime).map((category,i)=>
+        makeTrace(all.filter(r=>effectiveColorMode==='fuel'?display(r.primary[mapping.fuel]).trim()===category:r.regime===category),category,i,false))
+    // Retain missing-category records rather than silently excluding real tests.
+    if(effectiveColorMode!=='measurement'){
+      const known=new Set(effectiveColorMode==='fuel'?categoricalColors.fuel:categoricalColors.regime)
+      const unlabelled=all.filter(r=>!known.has(effectiveColorMode==='fuel'?display(r.primary[mapping.fuel]).trim():r.regime))
+      if(unlabelled.length){
+        result.push(makeTrace(unlabelled,'Not labelled',COLORS.length,false,'#9b9ca7'))
+      }
+    }
+    const active=selectedId?all.find(r=>r.id===selectedId):null
+    if(active){
+      result.push({type:view3d?'scatter3d':'scattergl',mode:'markers',name:'Selected',showlegend:false,
+        x:[active.x],y:[active.y],...(view3d?{z:[active.z]}:{}),
+        customdata:[active.id],text:[active.label],
+        marker:{size:view3d?10:19,color:'#fff2c7',opacity:1,
+          line:{color:'#ffffff',width:3}},
+        hovertemplate:'<b>Selected: %{text}</b><extra></extra>'})
+    }
     return result
-  },[points,selectedId,view3d,mapping.x,mapping.y])
+  },[points,selectedId,view3d,mapping.x,mapping.y,mapping.fuel,effectiveColorMode,categoricalColors])
 
   const selectedAnnotation=useMemo(()=>{
     if(view3d||!selectedId||!selected)return []
     // Plotly annotations anchor to the selected dot and reposition using its internal engine.
     const first=cards.slice(0,2).map((c)=>`${escapeText(c.label)}: <b>${escapeText(c.value)} ${escapeText(c.unit)}</b>`).join('<br>')
     return [{ x:selected.x,y:selected.y,xref:'x',yref:'y',showarrow:true,arrowhead:2,ax:48,ay:-66,
-      bordercolor:'#ff995e',borderwidth:1,borderpad:9,bgcolor:'#182235',font:{color:'#f8fafc',size:12},
+      bordercolor:'#ffa065',borderwidth:2,borderpad:10,bgcolor:'#201a24',font:{color:'#fff7ee',size:13},
       align:'left',text:`<b>${escapeText(selected.label.slice(0,55))}</b><br>${first}` }]
   },[selectedId,selected,view3d,cards])
 
   const updateMapping=(key:keyof Mapping,value:string)=>{
-    setMapping((prev)=>({...prev,[key]:value}));setSelectedId('');setSelectedSourceRow(null);setCursor(null);setTimeRange(null);setInsightChoice('')
+    setMapping((prev)=>({...prev,[key]:value}));setSelectedId('');setSelectedSourceRow(null);setCursor(null);setTimeRange(null);setInsightChoice('');setColorMode('auto')
   }
   const askDataset=()=>{
     if(!data)return
@@ -270,8 +343,8 @@ export default function ExperimentalDataLab() {
       <p className="mt-1 text-sm text-slate-200">Explore experimental conditions, recorded measurements and calculated descriptive features for a NASA PSI test table or your own file.</p>
     </header>
     <Notice tone="info">Analyse a NASA PSI test table from this project (cleaned: units converted, problems flagged) or upload your own file. Your own files are parsed locally in the browser and are never uploaded to our server.</Notice>
-    <div className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
-      <div className="space-y-4">
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-4">
         <Card title="NASA PSI dataset">
           <label htmlFor="psi-dataset" className="block text-sm font-medium text-slate-100">Choose a test table</label>
           <select id="psi-dataset" className="lab-input mt-2" value={datasetChoice} onChange={(e)=>void loadDataset(e.target.value)}>
@@ -286,6 +359,7 @@ export default function ExperimentalDataLab() {
           </select>
           {source?.kind==='nasa'&&<div className="mt-3 space-y-1 text-xs text-slate-300">
             <p className="font-semibold text-slate-100">{source.info.title ?? source.info.investigation_id}</p>
+            <p className="font-semibold text-orange-200">Investigation type: {kind} · auto-selected from this NASA table</p>
             <p>{source.info.n_rows.toLocaleString()} rows · {source.info.n_columns} columns{(source.info.record_types.test??0)<source.info.n_rows?` · ${source.info.n_rows-(source.info.record_types.test??0)} are test-day or summary rows, not individual tests`:''}</p>
             {source.info.doi&&<a href={`https://doi.org/${source.info.doi}`} target="_blank" rel="noopener noreferrer" className="text-orange-300 underline underline-offset-2">{source.info.psi_id} dataset (DOI) ↗</a>}
             <a href={api.datasetUrl(source.info.file)} download={source.info.file}
@@ -295,15 +369,21 @@ export default function ExperimentalDataLab() {
         </Card>
         <Card title="Upload data">
           <label htmlFor="experimental-file" className="block text-sm font-medium text-slate-100">CSV, TSV, JSON or Excel (.xlsx)</label>
-          <input id="experimental-file" type="file" accept=".csv,.tsv,.json,.xlsx" onChange={(e)=>void upload(e.target.files?.[0]??null)}
+          <input key={fileInputVersion} id="experimental-file" type="file" accept=".csv,.tsv,.json,.xlsx" onChange={(e)=>void upload(e.target.files?.[0]??null)}
             className="mt-2 block w-full text-xs text-white file:mr-3 file:rounded-md file:border-0 file:bg-orange-400 file:px-3 file:py-2 file:font-semibold file:text-slate-950" />
           <p className="mt-2 text-xs text-slate-300">10 MB maximum. Up to 40,000 rows (or paired measurements).</p>
-          <label className="mt-4 block text-sm text-slate-100">Investigation type (mapping reference only)
-            <select value={kind} onChange={(e)=>{const next=e.target.value as InvestigationType;setKind(next);if(data&&!data.series)setMapping(inferMapping(data,next))}} className="lab-input mt-2">
+          <label className={`mt-4 block text-sm font-medium ${isUserUpload?'text-slate-100':'text-slate-400'}`}>Investigation type for your uploaded file
+            <select value={isUserUpload?kind:''} disabled={!isUserUpload||loading}
+              onChange={(e)=>{const next=e.target.value as InvestigationType;setKind(next);if(data&&!data.series)setMapping(inferMapping(data,next))}}
+              className="lab-input mt-2 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-black/40 disabled:text-slate-500">
+              <option value="" disabled>Upload a valid file to enable</option>
               {INVESTIGATIONS.map((name)=><option value={name} key={name}>{name}</option>)}
             </select>
           </label>
-          {sheets.length>0&&<div className="mt-3 space-y-3">
+          <p className={`mt-2 text-xs ${isUserUpload?'text-emerald-200':'text-slate-400'}`}>
+            {isUserUpload?'Your file is ready. This setting applies only to your uploaded data; it does not alter the NASA dataset.':'This selector unlocks after your file is parsed successfully. NASA tables use their own automatic investigation type.'}
+          </p>
+          {isUserUpload&&sheets.length>0&&<div className="mt-3 space-y-3">
             <label className="block text-xs text-slate-200">Worksheet
               <select className="lab-input mt-1" value={sheetIndex} onChange={(e)=>chooseSheet(Number(e.target.value))}>
                 {sheets.map((sheet,i)=><option key={sheet.sheet} value={i}>{sheet.sheet}</option>)}
@@ -315,7 +395,7 @@ export default function ExperimentalDataLab() {
           </div>}
           {loading&&<p role="status" className="mt-3 text-sm text-white">Reading file locally…</p>}
           {parseError&&<div className="mt-3"><Notice tone="error">{parseError}</Notice></div>}
-          {data&&<p className="mt-3 text-sm text-emerald-200">{data.series?`${data.series.length} distinct curves · ${data.rows.length.toLocaleString()} paired samples`:`${data.rows.length.toLocaleString()} rows · ${data.columns.length} columns`} loaded.</p>}
+          {isUserUpload&&data&&<p className="mt-3 text-sm text-emerald-200">{data.series?`${data.series.length} distinct curves · ${data.rows.length.toLocaleString()} paired samples`:`${data.rows.length.toLocaleString()} rows · ${data.columns.length} columns`} loaded.</p>}
         </Card>
         {data?.series?<Card title="Recorded series">
           <p className="mb-3 text-xs text-slate-300">This file has repeated time/value headings. Each paired curve retains its own timestamps, unit, and source-column location.</p>
@@ -348,7 +428,7 @@ export default function ExperimentalDataLab() {
         </Card>:null}
       </div>
 
-      <div className="min-w-0 space-y-4">
+      <div className="relative min-w-0 max-w-full space-y-4">
         {data?.series? <>
           <Card title="Recorded time-series comparison">
             <p className="mb-2 text-xs text-slate-200">Each curve is an independent source-provided time/value pair. No interpolation or cross-series synchronization is assumed.</p>
@@ -361,7 +441,7 @@ export default function ExperimentalDataLab() {
               hovertemplate:`${escapeText(s.label)}<br>Time: %{x} s<br>${escapeText(s.metric)}: %{y} ${escapeText(s.unit)}<extra></extra>`,
             }))} layout={{...PLOT_STYLE,autosize:true,height:440,uirevision:`series-${seriesMetric}`,
               xaxis:{...AXIS,title:'Time (s)'},yaxis:{...AXIS,title:`${seriesMetric} (${visibleSeries[0]?.unit||'unit not specified'})`},
-              legend:{orientation:'h',y:-0.24}}} config={{responsive:true,displaylogo:false,scrollZoom:true}}
+              legend:{orientation:'h',y:-0.24}}} config={{responsive:true,displaylogo:false,scrollZoom:false}}
               useResizeHandler style={{width:'100%'}}
               onClick={(e:{points?:Array<{customdata?:unknown;x?:unknown;y?:unknown}>})=>{
                 const point=e.points?.[0]
@@ -406,25 +486,79 @@ export default function ExperimentalDataLab() {
           </Card>
         </>:<>
           <Card title="Experimental conditions">
-            {!data?<div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed border-slate-600 text-sm text-slate-200">Upload a dataset to inspect the scientific measurements.</div>:
+            {data&&!data.series&&<div className="mb-4 overflow-hidden rounded-xl border border-orange-400/25 bg-[#16131a] p-4"
+              style={{backgroundImage:'radial-gradient(ellipse at 95% -45%, rgba(255,137,60,0.23), transparent 65%),linear-gradient(110deg,rgba(27,19,22,0.98),rgba(17,18,28,0.98))'}}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">Explore the experiment landscape</p>
+                  <p className="mt-1 text-sm font-semibold text-white">Find patterns. Pick a point. Reveal the science.</p>
+                </div>
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-200">From {source?.kind==='nasa'?'cleaned PSI records':'your uploaded data'}</span>
+              </div>
+              <div className="mt-4 grid grid-cols-3 divide-x divide-white/10">
+                <div className="pr-3"><div className="font-display text-2xl font-extrabold tabular-nums text-orange-200 sm:text-3xl">{points.records.length.toLocaleString()}</div><div className="mt-1 text-[11px] text-slate-300">Visible points</div></div>
+                <div className="px-3"><div className="font-display text-2xl font-extrabold tabular-nums text-sky-200 sm:text-3xl">{numeric.length.toLocaleString()}</div><div className="mt-1 text-[11px] text-slate-300">Numeric columns</div></div>
+                <div className="pl-3"><div className="font-display text-2xl font-extrabold tabular-nums text-amber-200 sm:text-3xl">{scienceCharts.length.toLocaleString()}</div><div className="mt-1 text-[11px] text-slate-300">Scientific views</div></div>
+              </div>
+            </div>}
+            {!data?<div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed border-slate-600 text-sm text-slate-200">Choose a NASA dataset or upload your own file to begin.</div>:
               !mapping.x||!mapping.y||mapping.x===mapping.y?<Notice tone="warn">Choose two different numeric axes.</Notice>:
               !points.records.length?<Notice tone="warn">No matching numeric records for these axes.</Notice>:<>
-                {can3d&&<label className="mb-2 flex items-center justify-end gap-2 text-xs text-slate-200"><input type="checkbox" checked={view3d} onChange={(e)=>setView3d(e.target.checked)}/> 3D (recorded third variable)</label>}
-                <Plot data={traces} layout={{...PLOT_STYLE,autosize:true,height:430,
-                  annotations:selectedAnnotation,legend:{orientation:'h',y:-0.25},
-                  ...(view3d?{scene:{xaxis:{title:mapping.x},yaxis:{title:mapping.y},zaxis:{title:mapping.z}}}:
-                    {xaxis:{...AXIS,title:mapping.x},yaxis:{...AXIS,title:mapping.y}})}}
-                  config={{responsive:true,displaylogo:false,scrollZoom:true}} useResizeHandler style={{width:'100%'}}
-                  onClick={(event:{points?:Array<{customdata?:unknown}>})=>{
-                    const id=event.points?.[0]?.customdata
-                    if(typeof id==='string'){setSelectedId(id);setSelectedSourceRow(null)}
-                  }}/>
-                <p className="mt-2 text-xs text-slate-300">{points.records.length} plotted records; {points.omitted} rows excluded from selected axes. Click a dot for a highlighted scientific summary. Regime colors come only from uploaded labels.</p>
+                <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                  <label className="min-w-[190px] flex-1 text-xs font-semibold text-slate-200">Color points by
+                    <select className="lab-input mt-1 border-orange-400/25 bg-[#171921] text-white" value={colorMode}
+                      onChange={(e)=>setColorMode(e.target.value as typeof colorMode)}>
+                      <option value="auto">Automatic · based on available data</option>
+                      {categoricalColors.fuel.length>0&&<option value="fuel">Recorded fuel / material</option>}
+                      {categoricalColors.regime.length>0&&<option value="regime">Source-reported flame type</option>}
+                      <option value="measurement">Measured {mapping.y}</option>
+                    </select>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {can3d&&<label className="flex items-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-xs text-white"><input type="checkbox" checked={view3d} onChange={e=>setView3d(e.target.checked)}/> 3D view</label>}
+                    <button type="button" onClick={()=>setChartRevision(v=>v+1)}
+                      className="rounded-lg border border-orange-400/40 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-orange-100 transition hover:border-orange-300 hover:bg-orange-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">↺ Reset chart view</button>
+                  </div>
+                </div>
+                <div className="overflow-hidden rounded-xl border border-orange-400/20 bg-[#0d0f16] shadow-[0_0_25px_rgba(255,110,46,0.045)]">
+                  <Plot key={`conditions-${data.filename}-${mapping.x}-${mapping.y}-${view3d}-${chartRevision}`}
+                    data={traces} layout={{...PLOT_STYLE,autosize:true,height:455,
+                      margin:{l:82,r:effectiveColorMode==='measurement'?112:36,t:29,b:76},
+                      annotations:selectedAnnotation,showlegend:effectiveColorMode!=='measurement',
+                      legend:{orientation:'h',y:-0.26,font:{color:'#eee6de',size:11}},
+                      ...(view3d?{scene:{xaxis:{title:mapping.x},yaxis:{title:mapping.y},zaxis:{title:mapping.z}}}:
+                        {xaxis:{...AXIS,title:mapping.x,autorange:true},yaxis:{...AXIS,title:mapping.y,autorange:true}})}}
+                    config={{responsive:true,displaylogo:false,scrollZoom:false,doubleClick:'reset+autosize'}} useResizeHandler style={{width:'100%'}}
+                    onClick={(event:{points?:Array<{customdata?:unknown}>})=>{
+                      const id=event.points?.[0]?.customdata
+                      if(typeof id==='string'){setSelectedId(id);setSelectedSourceRow(null)}
+                    }}/>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <p className="text-slate-200"><span className="font-semibold text-orange-200">Color key:</span> {colorDescription}. Colors show data values or labels, <strong className="font-medium text-slate-100">not hazard severity</strong>.</p>
+                  <p className="text-slate-400">Click a dot to inspect · Drag to zoom · Double-click to reset</p>
+                </div>
+                {selectedId&&selected&&<div className="mt-4 rounded-xl border border-orange-300/40 bg-gradient-to-r from-orange-500/15 via-[#1d1c24] to-transparent p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-orange-200">Selected data point</p>
+                      <p className="mt-1 text-base font-bold text-white">{selected.label}</p></div>
+                    <span className="rounded-full border border-orange-300/50 px-2.5 py-1 text-[11px] font-semibold text-orange-100">Recorded values</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <div className="rounded-lg border border-orange-400/25 bg-black/25 p-3"><p className="break-words text-xs text-slate-300">{mapping.x}</p>
+                      <p className="mt-1 break-words font-display text-3xl font-bold tabular-nums text-orange-200">{compact(selected.x)}</p></div>
+                    <div className="rounded-lg border border-sky-400/25 bg-black/25 p-3"><p className="break-words text-xs text-slate-300">{mapping.y}</p>
+                      <p className="mt-1 break-words font-display text-3xl font-bold tabular-nums text-sky-200">{compact(selected.y)}</p></div>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-300">Full measurements and validated calculated features appear in Selected experiment below.</p>
+                </div>}
+                <p className="mt-3 text-xs text-slate-300">{points.records.length} plotted records · {points.omitted} excluded because selected axes have missing values. Each dot uses data from the selected source.</p>
               </>}
           </Card>
           {data&&<Card title="Scientific measurement views">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-              <div><p className="text-sm font-semibold text-white">{profile.title}</p>
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-orange-400/20 bg-gradient-to-r from-orange-500/10 via-[#1d1920] to-transparent p-4">
+                <div><p className="text-[10px] font-bold uppercase tracking-[0.19em] text-orange-300">See the science behind the dots</p>
+                  <p className="mt-1 text-base font-bold text-white">{profile.title}</p>
                 <p className="mt-1 text-xs text-slate-300">Charts follow the PSI key-measurement guide for this investigation family and use only uploaded values. They are descriptive, not predictive models.</p>
               </div>
               <span className="rounded-full border border-slate-600 px-3 py-1 text-xs font-medium text-slate-200">{scienceCharts.length} available chart{scienceCharts.length===1?'':'s'}</span>
@@ -455,10 +589,13 @@ export default function ExperimentalDataLab() {
                   </optgroup>)}
                 </select>
               </label>
-              {currentScienceChart.insight&&<p className="mb-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2 text-xs text-emerald-100"><strong className="text-emerald-200">Insight: </strong>{currentScienceChart.insight}</p>}
+              {currentScienceChart.insight&&<div className="mb-3 rounded-xl border border-emerald-400/35 border-l-4 border-l-emerald-300 bg-gradient-to-r from-emerald-500/15 to-[#151a1e] p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200">Pattern found in the uploaded data</p>
+                <p className="mt-2 text-sm font-medium leading-relaxed text-white">{currentScienceChart.insight}</p>
+              </div>}
               {currentScienceChart.kind==='bar'?<>
                 <Plot data={currentScienceChart.series.map((s,i)=>({type:'bar',name:s.name,x:currentScienceChart.categories,y:s.values,
-                  text:s.n.map(n=>n?`n=${n}`:''),textposition:'auto',marker:{color:COLORS[i%COLORS.length]},
+                  text:s.n.map(n=>n?`n=${n}`:''),textposition:'auto',marker:{color:currentScienceChart.series.length===1?currentScienceChart.categories.map((_,j)=>COLORS[j%COLORS.length]):COLORS[i%COLORS.length],line:{color:'rgba(255,255,255,.25)',width:1}},
                   hovertemplate:`%{x}<br>${escapeText(s.name)}: %{y}<br>%{text}<extra>Uploaded data</extra>`}))}
                   layout={{...PLOT_STYLE,autosize:true,height:380,barmode:currentScienceChart.barmode,margin:{l:72,r:20,t:18,b:110},
                     showlegend:currentScienceChart.series.length>1,legend:{orientation:'h',y:-0.38},
@@ -468,34 +605,38 @@ export default function ExperimentalDataLab() {
                 <p className="mt-2 text-xs text-slate-200">{currentScienceChart.categories.length} group{currentScienceChart.categories.length===1?'':'s'}; n on each bar is the number of uploaded rows behind it.</p>
               </>:currentScienceChart.kind==='line'?<>
                 <Plot data={currentScienceChart.traces.map((t,i)=>{const color=COLORS[(t.colorIndex??i)%COLORS.length];return {type:'scattergl',mode:t.markersOnly?'markers':'lines+markers',name:t.name,x:t.x,y:t.y,
-                  line:{color,width:2,dash:t.dash?'dash':'solid'},marker:{color,size:t.markersOnly?7:4},
+                  line:{color,width:3,dash:t.dash?'dash':'solid'},marker:{color,size:t.markersOnly?9:6,line:{width:1,color:'#0e1118'}},
                   hovertemplate:`${escapeText(t.name)}<br>%{x}<br>%{y}<extra></extra>`}})}
                   layout={{...PLOT_STYLE,autosize:true,height:380,legend:{orientation:'h',y:-0.3},uirevision:currentScienceChart.key,
                     xaxis:{...AXIS,title:currentScienceChart.xLabel},yaxis:{...AXIS,title:currentScienceChart.yLabel}}}
-                  config={{responsive:true,displaylogo:false,scrollZoom:true}} useResizeHandler style={{width:'100%'}}/>
+                  config={{responsive:true,displaylogo:false,scrollZoom:false}} useResizeHandler style={{width:'100%'}}/>
                 <p className="mt-2 text-xs text-slate-200">{currentScienceChart.traces.length} curve{currentScienceChart.traces.length===1?'':'s'} from source-recorded samples; no interpolation.</p>
               </>:<>
               <Plot data={[...[...new Set(currentScienceChart.points.map(p=>p.grouping))].map((group,index)=>{
                 const matches=currentScienceChart.points.filter(p=>p.grouping===group)
+                const singleGroup=new Set(currentScienceChart.points.map(p=>p.grouping)).size===1
                 return {type:'scattergl',mode:'markers',name:group,
                   x:matches.map(p=>p.x),y:matches.map(p=>p.y),text:matches.map(p=>p.label),customdata:matches.map(p=>[p.recordId,p.rowIndex]),
-                  marker:{size:9,color:COLORS[index%COLORS.length],opacity:0.82,line:{color:'#e6ebf4',width:0.3}},
+                  marker:{size:10,color:singleGroup?matches.map(p=>p.y):COLORS[index%COLORS.length],
+                    ...(singleGroup?{colorscale:HEAT_SCALE,showscale:true,colorbar:{title:{text:escapeText(currentScienceChart.yColumn),font:{color:'#ffcca1',size:11}},thickness:11,outlinewidth:0,tickfont:{color:'#f5d8be',size:10}}}:{}),
+                    opacity:0.9,line:{color:'#15151b',width:0.8}},
                   hovertemplate:`%{text}<br>${escapeText(currentScienceChart.xColumn)}: %{x}<br>${escapeText(currentScienceChart.yColumn)}: %{y}<extra>${escapeText(group)}</extra>`}
               }),...(selectedId ? currentScienceChart.points.filter(p=>p.recordId===selectedId && (selectedSourceRow===null || selectedSourceRow===p.rowIndex)).slice(0,1).map(p=>({
                 type:'scattergl',mode:'markers',name:'Selected record',x:[p.x],y:[p.y],customdata:[[p.recordId,p.rowIndex]],
                 marker:{size:16,color:'#fff1b8',symbol:'circle-open',line:{color:'#fff1b8',width:3}},
                 hovertemplate:`<b>${escapeText(p.label)}</b><extra>Selected record</extra>`,
-              })) : [])]} layout={{...PLOT_STYLE,autosize:true,height:370,legend:{orientation:'h',y:-0.30},
+              })) : [])]} layout={{...PLOT_STYLE,autosize:true,height:390,legend:{orientation:'h',y:-0.30},
+                margin:{l:76,r:new Set(currentScienceChart.points.map(p=>p.grouping)).size===1?106:35,t:26,b:88},
                 xaxis:{...AXIS,title:`${currentScienceChart.xColumn} [${currentScienceChart.xUnit}]`},
                 yaxis:{...AXIS,title:`${currentScienceChart.yColumn} [${currentScienceChart.yUnit}]`}}}
-                config={{responsive:true,displaylogo:false,scrollZoom:true}} useResizeHandler style={{width:'100%'}}
+                config={{responsive:true,displaylogo:false,scrollZoom:false}} useResizeHandler style={{width:'100%'}}
                 onClick={(event:{points?:Array<{customdata?:unknown}>})=>{
                   const info=event.points?.[0]?.customdata
                   if(Array.isArray(info)&&typeof info[0]==='string'&&typeof info[1]==='number'){setSelectedId(info[0]);setSelectedSourceRow(info[1])}
                 }}/>
               <p className="mt-2 text-xs text-slate-200">{currentScienceChart.points.length} source-row pairs plotted; {currentScienceChart.omitted} rows without both variables excluded. Click a point to inspect its source record.</p>
               </>}
-              <p className="mt-1 text-xs text-amber-200">{currentScienceChart.method}{currentScienceChart.kind==='scatter'?' Colors indicate uploaded labels, not independently verified regimes.':''}</p>
+              <p className="mt-2 border-t border-white/10 pt-3 text-xs leading-relaxed text-amber-100">{currentScienceChart.method}{currentScienceChart.kind==='scatter'?' Chart colors distinguish recorded groups; for a single group, the gradient encodes the vertical-axis measurement. They do not indicate fire danger.':''}</p>
               {!mapping.time&&<p className="mt-1 text-xs text-slate-400">Map an elapsed-time column under “Advanced column mapping” to unlock time-resolved charts (growth, rise rates, decay, d² fits).</p>}
             </>:<Notice tone="info">No compatible scientific measurement columns are available for this investigation type. Choose other primary axes above, or upload records containing the listed measurements below.</Notice>}
             {groupSummary&&<div className="mt-5 border-t border-slate-700 pt-4">
@@ -549,7 +690,7 @@ export default function ExperimentalDataLab() {
                   xaxis:{...AXIS,title:mapping.time,...(timeRange?{range:timeRange,autorange:false}:{autorange:true})},
                   yaxis:{...AXIS,title:'Recorded values (units in legend/column name)'},
                   shapes:cursor==null?[]:[{type:'line',xref:'x',yref:'paper',x0:cursor,x1:cursor,y0:0,y1:1,line:{color:'#facc77',width:1,dash:'dot'}}]}}
-                  config={{responsive:true,displaylogo:false,scrollZoom:true}} useResizeHandler style={{width:'100%'}}
+                  config={{responsive:true,displaylogo:false,scrollZoom:false}} useResizeHandler style={{width:'100%'}}
                   onHover={(e:{points?:Array<{x?:unknown}>})=>{const value=e.points?.[0]?.x;if(typeof value==='number')setCursor(value)}}
                   onUnhover={()=>setCursor(null)} onRelayout={(e:Record<string,unknown>)=>{
                     const low=e['xaxis.range[0]'],high=e['xaxis.range[1]']
@@ -606,4 +747,3 @@ export default function ExperimentalDataLab() {
     </div>
   </div>
 }
-
