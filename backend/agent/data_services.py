@@ -78,11 +78,11 @@ def tests() -> pd.DataFrame:
     return _tests_cached(_file_stamp())
 
 
-def resolve_investigation(text: str | None) -> str | None:
+def resolve_investigation(text: Any) -> str | None:
     """Map 'cfi-g', 'Saffire 2', 'FLEX' ... to a registry ID."""
-    if not text:
+    if not text or not isinstance(text, (str, int, float)):
         return None
-    key = text.strip().upper()
+    key = str(text).strip().upper()
     for investigation_id in REGISTRY:
         if investigation_id.upper() == key:
             return investigation_id
@@ -200,8 +200,17 @@ def query_experimental_data(query: str, filters: dict[str, Any] | None = None, l
     filters = dict(filters or {})
     applied: dict[str, Any] = {}
     inferred: dict[str, Any] = {}
-    investigation = resolve_investigation(filters.pop('investigation_id', None))
-    if not investigation:
+    requested = filters.pop('investigation_id', None)
+    # The model sometimes passes several investigations at once, e.g. ["FLEX", "CFI"].
+    if isinstance(requested, (list, tuple, set)):
+        several = [i for i in (resolve_investigation(r) for r in requested) if i]
+        several = list(dict.fromkeys(several))
+        requested = several[0] if len(several) == 1 else None
+        if len(several) > 1:
+            df = df[df['investigation_id'].isin(several)]
+            applied['investigation_id'] = several
+    investigation = resolve_investigation(requested)
+    if not investigation and 'investigation_id' not in applied:
         named = [i for i in mentioned_investigations(query) if i in set(df['investigation_id'])]
         if len(named) == 1:
             investigation = named[0]

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import uuid
 from collections.abc import AsyncIterator
@@ -18,6 +19,8 @@ from ai_engine.rag.interface import ScientificRetriever
 from ai_engine.schemas.agent import AgentRequest, AgentResponse, ToolEvent
 from ai_engine.schemas.evidence import EvidenceRecord, VerificationResult
 
+logger = logging.getLogger(__name__)
+
 
 def _content_text(message: Any) -> str:
     content = getattr(message, "content", "")
@@ -26,6 +29,40 @@ def _content_text(message: Any) -> str:
     if isinstance(content, list):
         return "".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
     return str(content)
+
+
+def _tool_errors_as_results() -> Any:
+    """Middleware that hands a failing tool's error back to the model as the tool result.
+
+    Without it one bad call (say, a list where a tool expects one name) raises out of the
+    agent and the reader gets no answer at all; with it the model can retry or answer anyway.
+    """
+    from langchain.agents.middleware import AgentMiddleware
+    from langchain_core.messages import ToolMessage
+
+    def failed(request: Any, exc: Exception) -> ToolMessage:
+        call = request.tool_call
+        logger.warning("Tool %s failed: %s: %s", call.get("name"), type(exc).__name__, exc)
+        return ToolMessage(
+            content=json.dumps({"status": "error", "error": f"{type(exc).__name__}: {exc}",
+                                "hint": "Check the arguments (one value per field) and try again, "
+                                        "or answer without this tool."}),
+            tool_call_id=call["id"], name=call.get("name"), status="error")
+
+    class ToolErrorsAsResults(AgentMiddleware):
+        def wrap_tool_call(self, request: Any, handler: Any) -> Any:
+            try:
+                return handler(request)
+            except Exception as exc:  # noqa: BLE001 - every tool failure goes back to the model
+                return failed(request, exc)
+
+        async def awrap_tool_call(self, request: Any, handler: Any) -> Any:
+            try:
+                return await handler(request)
+            except Exception as exc:  # noqa: BLE001
+                return failed(request, exc)
+
+    return ToolErrorsAsResults()
 
 
 def _parse_json(content: Any) -> Any:
@@ -136,7 +173,7 @@ class AgentOrchestrator:
             from langchain.agents import create_agent
         except ImportError as exc:
             raise RuntimeError("Install LangChain v1 and LangGraph from backend/requirements.txt.") from exc
-        middleware: list[Any] = []
+        middleware: list[Any] = [_tool_errors_as_results()]
         chain = MODEL_CHAIN.get()
         if self.model_override is not None:
             model = self.model_override

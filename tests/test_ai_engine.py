@@ -186,3 +186,61 @@ def test_reasoning_content_in_history_per_provider(provider, model, kept):
     message_dicts, _ = llm._create_message_dicts(history, None)
     assert [m["role"] for m in message_dicts] == ["user", "assistant", "user"]
     assert ("reasoning_content" in message_dicts[1]) is kept
+
+
+def test_experimental_query_accepts_several_investigations() -> None:
+    """The model may pass a list of investigations; that used to raise "'list' object has no attribute 'strip'"."""
+    from backend.agent.data_services import query_experimental_data
+
+    both = query_experimental_data("compare FLEX and CFI", {"investigation_id": ["FLEX", "CFI"]})
+    flex = query_experimental_data("FLEX tests", {"investigation_id": "FLEX"})
+    cfi = query_experimental_data("CFI tests", {"investigation_id": "CFI"})
+    if flex["status"] == "no_data":
+        pytest.skip("No PSI tests are loaded in this checkout.")
+    assert both["status"] == "ok"
+    assert both["n_matching"] == flex["n_matching"] + cfi["n_matching"]
+    assert query_experimental_data("x", {"investigation_id": ["FLEX"]})["n_matching"] == flex["n_matching"]
+
+
+def test_failing_tool_is_reported_to_the_model_not_raised() -> None:
+    """One tool raising must not end the chat: the model gets the error as the tool result."""
+    pytest.importorskip("langchain_core")
+    pytest.importorskip("langchain")
+    pytest.importorskip("langgraph")
+    from langchain_core.language_models.chat_models import BaseChatModel
+    from langchain_core.messages import AIMessage, ToolMessage
+    from langchain_core.outputs import ChatGeneration, ChatResult
+    from ai_engine.agents.orchestrator import AgentOrchestrator
+    from ai_engine.schemas.agent import AgentRequest
+
+    class BrokenRetriever:
+        async def aretrieve(self, query, metadata_filters=None, limit=5):
+            raise AttributeError("'list' object has no attribute 'strip'")
+
+    seen: list[ToolMessage] = []
+
+    class FakeToolModel(BaseChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+        @property
+        def _llm_type(self):
+            return "test-tool-model"
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            results = [m for m in messages if isinstance(m, ToolMessage)]
+            if results:
+                seen.extend(results)
+                message = AIMessage(content="The document search failed, so this answer has no sources.")
+            else:
+                message = AIMessage(content="", tool_calls=[{
+                    "name": "search_documents", "args": {"query": "microgravity science source"},
+                    "id": "search-1", "type": "tool_call",
+                }])
+            return ChatResult(generations=[ChatGeneration(message=message)])
+
+    orchestrator = AgentOrchestrator(model=FakeToolModel(), retriever=BrokenRetriever())
+    response = asyncio.run(orchestrator.ainvoke(AgentRequest(question="Find a source about microgravity science.")))
+    assert "search failed" in response.answer
+    assert seen and seen[0].status == "error"
+    assert "AttributeError" in str(seen[0].content)
