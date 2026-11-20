@@ -74,10 +74,11 @@ const FIELDS: Record<ModelFamily, Field[]> = {
 }
 
 const FAMILY_LABELS: Record<ModelFamily, string> = {
+  // Dropdown order: families with only validated models first; solids (includes a few-data model) last.
   droplet: 'Droplet (FLEX, FLEX-2, CFI)',
-  flow_duct: 'Solid materials (BASS-II flow duct)',
   gaseous: 'Gas flames (ACME CFI-G)',
   oxygen_fed: 'Oxygen-fed flames (ACME CFI-G inverse)',
+  flow_duct: 'Solid materials (BASS-II flow duct)',
   spacecraft_scale: 'Spacecraft-scale (Saffire)',
 }
 
