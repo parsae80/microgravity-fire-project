@@ -9,6 +9,7 @@ const Plot = dynamic(() => import('../Plot'), { ssr: false, loading: () => <p cl
 
 // Categorical slots 1-3 of the dataviz reference palette, dark steps, validated against the panel (#161619).
 const SERIES: Record<string, string> = { 'No suppressant': '#3987e5', 'CO₂': '#d95926', Helium: '#199e70' }
+const FEW = 5 // groups with fewer tests are drawn hollow (same rule as the backend's FEW_TESTS)
 const OUTCOME_COLOR: Record<string, string> = { Burned: '#d95926', 'Did not burn': '#3987e5', 'Flames ignited (BRE test day)': '#199e70', 'Outcome not in table': '#737373' }
 const SURFACE = '#161619'
 // Sequential blue (one hue, light -> dark) for sample thickness; categorical slots 1-4 + neutral for fabric outcomes.
@@ -94,6 +95,82 @@ function Headline({ children }: { children: React.ReactNode }) {
   return <p className="font-display text-lg font-semibold leading-snug text-white">{children}</p>
 }
 
+const END_COLOR: Record<string, string> = { Extinction: '#3987e5', Completion: '#d95926', Disruption: '#94a3b8' }
+const END_LABEL: Record<string, string> = { Extinction: 'Flame went out', Completion: 'Burned to the end', Disruption: 'Droplet broke apart' }
+const AGENT_SYMBOL: Record<string, string> = { 'No suppressant': 'circle', 'CO₂': 'square', Helium: 'diamond' }
+
+function SuppressionMap({ points }: { points: NonNullable<NonNullable<Evidence['suppression']>['flex_map']> }) {
+  const ends = ['Extinction', 'Completion', 'Disruption'].filter((e) => points.some((p) => p.end === e))
+  const survived = points.filter((p) => p.end === 'Completion' && p.agent !== 'No suppressant')
+  const jitter = (id: string) => ((Array.from(id).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) / 997) - 0.5) * 1.2
+  return <div className="space-y-2">
+    <Kicker>FLEX suppression map · oxygen vs suppressant</Kicker>
+    <Headline>{survived.length > 0
+      ? <>Even with suppressant added, <span className="text-orange-300">{survived.length} droplets burned to the end</span>, all at {Math.min(...survived.map((p) => p.o2_pct))}% O₂ or more.</>
+      : 'Every droplet with suppressant added went out before burning away.'}</Headline>
+    <p className="text-sm leading-relaxed text-slate-300">Each point is one FLEX test: the chamber’s oxygen and how much CO₂ or helium was added. Colour shows how the test ended; the shape shows the suppressant. Orange points are flames the atmosphere did not stop.</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <FilterPlot
+        data={ends.map((end) => {
+          const pts = points.filter((p) => p.end === end)
+          return { type: 'scatter', mode: 'markers', name: END_LABEL[end] ?? end, x: pts.map((p) => p.o2_pct + jitter(p.test_id) * 0.3), y: pts.map((p) => p.diluent_pct + jitter(p.test_id + 'y')),
+            marker: { size: 9, color: END_COLOR[end], symbol: pts.map((p) => AGENT_SYMBOL[p.agent] ?? 'circle'), line: { color: SURFACE, width: 1.5 } },
+            customdata: pts.map((p) => [p.test_id.replace('FLEX-', ''), p.agent, p.fuel, p.o2_pct, p.diluent_pct, p.pressure_kpa != null ? Math.round(p.pressure_kpa) : '—']),
+            hovertemplate: `<b>%{customdata[0]}</b> · %{customdata[2]}<br>%{customdata[3]}% O₂ · %{customdata[1]} %{customdata[4]}% · %{customdata[5]} kPa<br>${END_LABEL[end] ?? end}<extra></extra>` }
+        })}
+        layout={{ ...LAYOUT, autosize: true, height: 340, margin: { l: 64, r: 16, t: 12, b: 56 },
+          xaxis: { ...AXIS, title: { text: 'Chamber O₂ (%)', font: { color: '#d4d4d4' } }, ticksuffix: '%' },
+          yaxis: { ...AXIS, title: { text: 'CO₂ or helium added (%)', font: { color: '#d4d4d4' } }, ticksuffix: '%', rangemode: 'tozero' } }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      <p className="px-2 pb-1 text-xs text-slate-400">Shapes: ● no suppressant, ■ CO₂, ◆ helium. Points are spread slightly so repeated conditions stay visible.</p>
+    </div>
+  </div>
+}
+
+function FlexTrends({ trends }: { trends: NonNullable<NonNullable<Evidence['suppression']>['flex_trends']> }) {
+  const agents = ['No suppressant', 'CO₂', 'Helium'].filter((a) => trends.some((t) => t.agent === a))
+  const line = (key: 'k_median' | 'fuel_left_median', n: 'n_k' | 'n_left', scale: number, fmt: string, unit: string) => agents.map((agent) => {
+    const s = trends.filter((t) => t.agent === agent && t[key] != null).sort((a, b) => a.o2_pct - b.o2_pct)
+    return { type: 'scatter', mode: 'lines+markers', name: agent, x: s.map((t) => t.o2_pct), y: s.map((t) => (t[key] as number) * scale),
+      line: { color: SERIES[agent], width: 2 },
+      marker: { size: 10, color: s.map((t) => (t[n] < FEW ? SURFACE : SERIES[agent])), line: { color: s.map((t) => (t[n] < FEW ? SERIES[agent] : SURFACE)), width: 2 } },
+      customdata: s.map((t) => [t[n], t[n] < FEW ? ' · few tests' : '']),
+      hovertemplate: `<b>${agent}</b> · ~%{x}% O₂<br>median %{y:${fmt}}${unit}<br>%{customdata[0]} tests%{customdata[1]}<extra></extra>` }
+  })
+  const at = (agent: string, o2: number) => trends.find((t) => t.agent === agent && t.o2_pct === o2)
+  const heK = at('Helium', 16)?.k_median, noneK = at('No suppressant', 16)?.k_median
+  const low = at('No suppressant', 16)?.fuel_left_median, high = at('No suppressant', 20)?.fuel_left_median
+  return <>
+    <div className="space-y-2">
+      <Kicker>FLEX · how early the flame went out</Kicker>
+      {low != null && high != null && <Headline>Less oxygen puts the flame out sooner: at ~16% O₂ about <span className="text-sky-300">{Math.round(low * 100)}% of the droplet</span> was still left when the flame died, at ~20% only <span className="text-orange-300">{Math.round(high * 100)}%</span>.</Headline>}
+      <p className="text-sm leading-relaxed text-slate-300">Median share of the droplet’s fuel left unburned when the flame went out, (extinction diameter ÷ starting diameter)³. More fuel left means the atmosphere stopped the flame earlier.</p>
+      <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+        <FilterPlot data={line('fuel_left_median', 'n_left', 100, '.0f', '% of fuel left')}
+          layout={{ ...LAYOUT, autosize: true, height: 300, margin: { l: 64, r: 16, t: 12, b: 56 },
+            xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%, grouped)', font: { color: '#d4d4d4' } }, ticksuffix: '%' },
+            yaxis: { ...AXIS, title: { text: 'Fuel left when flame went out', font: { color: '#d4d4d4' } }, range: [0, 105], ticksuffix: '%' } }}
+          config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+        <p className="px-2 pb-1 text-xs text-slate-400">Filled markers: {FEW} or more tests. Hollow: fewer, not a reliable trend.</p>
+      </div>
+    </div>
+    <Divider />
+    <div className="space-y-2">
+      <Kicker>FLEX · burning rate with each suppressant</Kicker>
+      {heK != null && noneK != null && <Headline>Helium made droplets <span className="text-amber-300">burn faster</span> (K ≈ {heK} vs {noneK} mm²/s at ~16% O₂) even though it helps put flames out; CO₂ slowed burning slightly.</Headline>}
+      <p className="text-sm leading-relaxed text-slate-300">Median burning-rate constant K: how fast the droplet’s surface area shrinks. Helium conducts heat well, so it speeds burning while diluting the oxygen; CO₂ dilutes and absorbs heat.</p>
+      <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+        <FilterPlot data={line('k_median', 'n_k', 1, '.2f', ' mm²/s')}
+          layout={{ ...LAYOUT, autosize: true, height: 300, margin: { l: 64, r: 16, t: 12, b: 56 },
+            xaxis: { ...AXIS, title: { text: 'Ambient O₂ (%, grouped)', font: { color: '#d4d4d4' } }, ticksuffix: '%' },
+            yaxis: { ...AXIS, title: { text: 'Burning rate K (mm²/s)', font: { color: '#d4d4d4' } }, rangemode: 'tozero' } }}
+          config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      </div>
+      <p className="text-sm text-slate-300"><span className="font-semibold text-slate-100">Why it matters: </span>A suppressant can stop a flame and still make it burn harder until it does. Helium-rich atmospheres or extinguishers need checking for faster burning, not only for whether flames go out.</p>
+    </div>
+  </>
+}
+
 function Suppression({ data }: { data: NonNullable<Evidence['suppression']> }) {
   const [table, setTable] = useState(false)
   const points = data.flex_extinction_by_oxygen
@@ -137,6 +214,8 @@ function Suppression({ data }: { data: NonNullable<Evidence['suppression']> }) {
         <td className="p-2 tabular-nums">{Math.round(p.share * 100)}%{p.few_tests ? ' (few tests)' : ''}</td></tr>)}</tbody>
     </table></div>}
     </section>
+    {data.flex_map && data.flex_map.length > 0 && <><Divider /><SuppressionMap points={data.flex_map} /></>}
+    {data.flex_trends && data.flex_trends.length > 0 && <><Divider /><FlexTrends trends={data.flex_trends} /></>}
     <Divider />
     <p className="rounded-lg border-l-[3px] border-l-sky-400 bg-sky-400/[0.05] px-3 py-2 text-sm text-slate-300">
       <span className="mr-1 text-[11px] font-semibold uppercase tracking-widest text-sky-300">Supporting</span> ACME CFI-G gas flames in {data.cfig_self_extinguished.o2_pct_range.map((v) => Math.round(v)).join('–')}% ambient O₂ self-extinguished in <span className="font-medium text-slate-100">{data.cfig_self_extinguished.n_yes} of {data.cfig_self_extinguished.tests}</span> tests with a recorded ending.
@@ -516,6 +595,71 @@ function ParticleSizes({ data }: { data: NonNullable<NonNullable<Evidence['detec
   </div>
 }
 
+const MATERIAL_COLOR: Record<string, string> = { kapton: '#3987e5', lampwick: '#d95926', pyrell: '#199e70', silicone: '#c98500', teflon: '#9b6ad6' }
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+function SizeFactors({ data }: { data: NonNullable<NonNullable<Evidence['detection']>['size_factors']> }) {
+  const f = [...data.factors].reverse()
+  const label = (x: (typeof f)[number]) => x.factor
+  return <div className="space-y-2">
+    <Kicker>What changes smoke particle size · SAME-R</Kicker>
+    <Headline>The material and still air change smoke size far more than gravity does: at cabin ventilation, <span className="text-sky-300">ground smoke tests predict microgravity smoke</span>.</Headline>
+    <p className="text-sm leading-relaxed text-slate-300">{data.reading}</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <FilterPlot
+        data={[
+          { type: 'bar', orientation: 'h', name: 'Change in smoke size', y: f.map(label), base: f.map((x) => x.low), x: f.map((x) => Math.max(x.high - x.low, 0.04)), width: 0.45,
+            marker: { color: f.map((x) => (x.high <= 1.0001 ? '#64748b' : '#d95926')), line: { color: SURFACE, width: 2 } },
+            customdata: f.map((x) => [x.low, x.high, x.note, x.basis]),
+            hovertemplate: '<b>%{y}</b><br>×%{customdata[0]} to ×%{customdata[1]}<br>%{customdata[2]}<br><i>%{customdata[3]}</i><extra></extra>' },
+        ]}
+        layout={{ ...LAYOUT, autosize: true, height: 260, margin: { l: 190, r: 70, t: 12, b: 52 }, showlegend: false,
+          xaxis: { ...AXIS, range: [0.8, 5.2], title: { text: 'Diameter of average mass, × the smaller value', font: { color: '#d4d4d4' } }, tickprefix: '×', dtick: 1 },
+          yaxis: { ...AXIS, showgrid: false },
+          shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: 1, x1: 1, y0: 0, y1: 1, line: { color: '#94a3b8', width: 1, dash: 'dot' } }],
+          annotations: f.map((x) => ({ x: Math.max(x.high, x.low) + 0.08, y: label(x), xref: 'x', yref: 'y', xanchor: 'left', showarrow: false,
+            text: x.high <= 1.0001 ? 'no change' : x.low === x.high ? `×${x.high}` : x.low === 1 ? `up to ×${x.high}` : `×${x.low}–${x.high}`,
+            font: { color: x.high <= 1.0001 ? '#94a3b8' : '#fcd34d', size: 11 } })) }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      <p className="px-2 pb-1 text-xs text-slate-400">Material: computed from the report’s Table 1. Airflow, aging and gravity: as stated in the report for its Figures 7–9.</p>
+    </div>
+    <p className="text-sm text-slate-300"><span className="font-semibold text-slate-100">Why it matters: </span>{data.implication}</p>
+    <a href={data.source.url} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{data.source.label} ↗</a>
+  </div>
+}
+
+function SamerEnvelope({ points }: { points: NonNullable<NonNullable<Evidence['detection']>['samer_points']> }) {
+  const materials = Object.keys(MATERIAL_COLOR).filter((m) => points.some((p) => p.material === m))
+  // Deterministic vertical jitter so tests at the same airflow do not overlap.
+  const jitter = (id: string) => ((Array.from(id).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) / 997) - 0.5) * 0.6
+  const still = points.filter((p) => p.flow_cm_s < 3).length
+  const long = points.filter((p) => p.aging_s >= 300).length
+  return <div className="space-y-2">
+    <Kicker>Where SAME-R measured · airflow and smoke age</Kicker>
+    <Headline>SAME-R covered both risky cases: <span className="text-sky-300">{still} tests in still or slow air</span> and <span className="text-amber-300">{long} with smoke held 5 minutes or longer</span>.</Headline>
+    <p className="text-sm leading-relaxed text-slate-300">Each dot is one SAME-R measurement: how fast air carried the smoke, and how long the smoke aged before it was measured. Ventilated cabins sit at the top left; enclosed or poorly ventilated spaces at the bottom right, where smoke grows largest.</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <FilterPlot
+        data={materials.map((m) => {
+          const pts = points.filter((p) => p.material === m)
+          return { type: 'scatter', mode: 'markers', name: cap(m), x: pts.map((p) => p.aging_s), y: pts.map((p) => p.flow_cm_s + jitter(p.test_id)),
+            marker: { size: 9, color: MATERIAL_COLOR[m], symbol: pts.map((p) => (p.aged ? 'diamond' : 'circle')), line: { color: SURFACE, width: 1.5 } },
+            customdata: pts.map((p) => [p.test_id.replace('SAME-R-', ''), p.flow_cm_s, p.heating ?? '—', p.aged ? 're-measured after aging' : 'first measurement']),
+            hovertemplate: `<b>${cap(m)} · test %{customdata[0]}</b><br>%{customdata[1]} cm/s · aged %{x:.0f} s<br>heating: %{customdata[2]} · %{customdata[3]}<extra></extra>` }
+        })}
+        layout={{ ...LAYOUT, autosize: true, height: 320, margin: { l: 64, r: 16, t: 12, b: 56 },
+          xaxis: { ...AXIS, type: 'log', title: { text: 'Smoke age before measurement (s, log scale)', font: { color: '#d4d4d4' } } },
+          yaxis: { ...AXIS, title: { text: 'Airflow (cm/s)', font: { color: '#d4d4d4' } }, range: [-0.8, 9.2] },
+          shapes: [{ type: 'rect', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: 7, y1: 9.2, fillcolor: 'rgba(57,135,229,0.06)', line: { width: 0 } },
+            { type: 'rect', xref: 'x', yref: 'y', x0: 300, x1: 2500, y0: -0.8, y1: 3, fillcolor: 'rgba(251,191,36,0.08)', line: { width: 0 } }],
+          annotations: [{ x: 0.01, y: 9.1, xref: 'paper', yref: 'y', xanchor: 'left', yanchor: 'top', showarrow: false, text: 'Ventilated (~8 cm/s)', font: { color: '#93c5fd', size: 11 } },
+            { x: Math.log10(2400), y: 2.9, xref: 'x', yref: 'y', xanchor: 'right', yanchor: 'top', showarrow: false, text: 'Still air, aged: largest smoke', font: { color: '#fcd34d', size: 11 } }] }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+      <p className="px-2 pb-1 text-xs text-slate-400">Circles: first measurement. Diamonds: the same smoke re-measured after aging. Dots are spread slightly up and down so tests at the same airflow stay visible.</p>
+    </div>
+  </div>
+}
+
 function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
   const { materials, conditions, counts } = data.samer_test_matrix
   const max = Math.max(1, ...counts.flat())
@@ -540,7 +684,9 @@ function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
       </table>
     </div>
     </section>
+    {data.samer_points && data.samer_points.length > 0 && <><Divider /><SamerEnvelope points={data.samer_points} /></>}
     {data.particle_sizes && <><Divider /><ParticleSizes data={data.particle_sizes} /></>}
+    {data.size_factors && <><Divider /><SizeFactors data={data.size_factors} /></>}
     <Divider />
     <section className="space-y-2">
       <Kicker>Measured particle findings (SAME)</Kicker>

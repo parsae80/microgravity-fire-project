@@ -41,8 +41,24 @@ def suppression(df: pd.DataFrame) -> dict[str, Any]:
                        'share': round(float(group['outcome_extinguished'].mean()), 3),
                        'few_tests': len(group) < FEW_TESTS,
                        'suppressant_range': [_num(group['x_co2'].max() if agent == 'CO₂' else group['x_he'].max())] if agent != 'No suppressant' else None})
+    # Per agent and O2 group: median burning-rate constant K and the share of the droplet's volume left when the
+    # flame went out, (d_ext/d0)^3 (more fuel left = the flame was put out earlier).
+    flex = flex.assign(o2_bin=((flex['x_o2'] / O2_BIN).round() * O2_BIN).round(2),
+                       fuel_left=(flex['d_ext_mm'] / flex['d0_mm']) ** 3)
+    trends = []
+    for (agent, o2), g in flex.dropna(subset=['x_o2']).groupby(['agent', 'o2_bin']):
+        k, left = g['k_mm2_s'].dropna(), g.loc[g['test_end'].eq('Extinction'), 'fuel_left'].dropna()
+        trends.append({'agent': agent, 'o2_pct': round(o2 * 100),
+                       'k_median': _num(k.median()) if len(k) else None, 'n_k': int(len(k)),
+                       'fuel_left_median': _num(left.clip(upper=1).median()) if len(left) else None, 'n_left': int(len(left))})
+    flex_map = [{'test_id': r.test_id, 'agent': r.agent, 'fuel': str(r.fuel_name), 'o2_pct': round(float(r.x_o2) * 100, 1),
+                 'diluent_pct': round(float((r.x_co2 if r.agent == 'CO₂' else r.x_he if r.agent == 'Helium' else 0) or 0) * 100, 1),
+                 'end': str(r.test_end), 'pressure_kpa': _num(r.pressure_kpa)}
+                for r in flex.dropna(subset=['x_o2']).itertuples() if isinstance(r.test_end, str)]
     cfig = df[df['investigation_id'].eq('ACME-CFI-G') & df['oxygen_location'].eq('ambient')].dropna(subset=['outcome_extinguished'])
     return {
+        'flex_trends': trends,
+        'flex_map': flex_map,
         'flex_extinction_by_oxygen': points,
         'flex_counts': {'tests': int(len(flex)), 'known_outcome': int(len(known)),
                         'by_agent': flex['agent'].value_counts().to_dict()},
@@ -154,6 +170,32 @@ def particle_sizes() -> dict[str, Any]:
                        '(SAME-R), with the earlier SAME baseline results.'}
 
 
+def smoke_size_factors() -> dict[str, Any]:
+    """How much each factor changes the smoke's diameter of average mass, from the SAME-R report.
+    Material spread is computed from Table 1 (unaged); the others are stated in the report text for Figures 7-9."""
+    unaged = {m: am for m, st, _, _, am, _, study in PARTICLE_SIZES if study == 'SAME-R' and st == 'Unaged'}
+    lo_m, hi_m = min(unaged, key=unaged.get), max(unaged, key=unaged.get)
+    return {
+        'factors': [
+            {'factor': 'Material', 'low': 1.0, 'high': round(unaged[hi_m] / unaged[lo_m], 2), 'basis': 'Table 1 (computed)',
+             'note': f'{hi_m} smoke {unaged[hi_m]} µm vs {lo_m} {unaged[lo_m]} µm (unaged, 8 cm/s)'},
+            {'factor': 'Low airflow (8 → 0 cm/s)', 'low': 1.0, 'high': 2.5, 'basis': 'Figure 7 (report text)',
+             'note': 'Lower airflow keeps smoke concentrated longer; up to a factor of 2.5, largest for Kapton'},
+            {'factor': 'Aging (30 → 2000 s)', 'low': 1.55, 'high': 2.0, 'basis': 'Figure 8 (report text)',
+             'note': 'Smoke held in a poorly ventilated space grows 55–100% as particles coagulate'},
+            {'factor': 'Gravity (0 g vs 1 g, ≥ 8 cm/s)', 'low': 1.0, 'high': 1.0, 'basis': 'Figure 9 (report text)',
+             'note': 'Low- and normal-gravity sizes correlate with a slope of 1 at 8 cm/s or more'},
+        ],
+        'reading': 'How much each condition changed the size of the smoke particles (diameter of average mass, the size '
+                   'that matters for light-scattering detectors), as a multiple of the smaller value.',
+        'implication': 'At cabin ventilation speeds, smoke made in ground tests is a good stand-in for microgravity smoke, '
+                       'but smoke trapped in a still or enclosed space, such as an avionics enclosure, can be up to 2.5× larger. '
+                       'Small Teflon and Kapton smoke gives a weak signal, while dust is large, so a detector that measures '
+                       'more than one size moment can tell smoke from dust.',
+        'source': SAMER_REPORT,
+    }
+
+
 def detection(df: pd.DataFrame) -> dict[str, Any]:
     same = df[df['investigation_id'].eq('SAME-R')].copy()
     same['condition'] = same['heating_level'].fillna(same['flow_condition'].map({'none': 'no airflow', 'low': 'low airflow'}))
@@ -168,6 +210,11 @@ def detection(df: pd.DataFrame) -> dict[str, Any]:
                    'and much of the smoke was re-measured after aging. The PSI page reports 66 flight test points '
                    '(July 16 – September 9, 2010); the table also lists the aging re-measurements.',
         'particle_sizes': particle_sizes(),
+        'size_factors': smoke_size_factors(),
+        'samer_points': [{'test_id': r.test_id, 'material': str(r.fuel_name), 'flow_cm_s': _num(r.flow_cm_s),
+                          'aging_s': _num(r.net_aging_s), 'aged': bool(r.aging_measurement) if pd.notna(r.aging_measurement) else False,
+                          'heating': r.heating_level if isinstance(r.heating_level, str) else None}
+                         for r in same.itertuples() if pd.notna(r.net_aging_s) and pd.notna(r.flow_cm_s)],
         'limits': ['Particle sizes are per-material averages from the SAME and SAME-R reports, not per test; per-test '
                    'sizes appear only as plotted points in the reports.',
                    'No detection times or false-alarm rates were measured; those would need detector tests.'],

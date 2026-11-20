@@ -339,6 +339,8 @@ export interface SafetyEvidence {
   status: 'ok' | 'no_data'
   coverage?: CoverageEvidence
   suppression?: {
+    flex_trends?: { agent: string; o2_pct: number; k_median: number | null; n_k: number; fuel_left_median: number | null; n_left: number }[]
+    flex_map?: { test_id: string; agent: string; fuel: string; o2_pct: number; diluent_pct: number; end: string; pressure_kpa: number | null }[]
     flex_extinction_by_oxygen: { agent: string; o2_pct: number; n_known: number; n_extinguished: number; share: number; few_tests: boolean }[]
     flex_counts: { tests: number; known_outcome: number; by_agent: Record<string, number> }
     cfig_self_extinguished: { tests: number; n_yes: number; o2_pct_range: [number, number] }
@@ -390,6 +392,11 @@ export interface SafetyEvidence {
   detection?: {
     samer_test_matrix: { materials: string[]; conditions: string[]; counts: number[][] }
     samer_counts: { tests: number; aging_measurements: number; flow_cm_s_range: [number, number] }
+    size_factors?: {
+      factors: { factor: string; low: number; high: number; basis: string; note: string }[]
+      reading: string; implication: string; source: { label: string; url: string }
+    }
+    samer_points?: { test_id: string; material: string; flow_cm_s: number; aging_s: number; aged: boolean; heating: string | null }[]
     particle_sizes?: {
       rows: { material: string; state: string; geometric_mean_um: number | null; count_mean_um: number | null
         avg_mass_diameter_um: number | null; sigma_g: number | null; study: string }[]

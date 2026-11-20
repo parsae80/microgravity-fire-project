@@ -34,9 +34,12 @@ export const SOURCES = {
     label: 'FM2 page',
     url: 'https://www.nasa.gov/glenn/glenn-expertise-space-exploration/physical-sciences-program/combustion-science/flammability-of-materials-on-the-moon-fm2/',
   },
-  detector: { label: 'NASA technical report', url: 'http://hdl.handle.net/hdl:2060/20070018916' },
-  fireAttire: { label: 'NASA spinoff: New Technology for Fire Attire' },
-  airTanks: { label: 'NASA spinoff: Fireman’s air tanks' },
+  detector: { label: 'NASA spinoff: Fire Detector', url: 'https://spinoff.nasa.gov/node/9407' },
+  fireAttire: { label: 'NASA spinoff: New Technology for Fire Attire', url: 'https://spinoff.nasa.gov/node/9918' },
+  airTanks: { label: 'NASA spinoff: Fireman’s air tanks', url: 'https://spinoff.nasa.gov/node/9582' },
+  flameDesign: { label: 'ACME Flame Design final report (PSI-10)', url: 'https://doi.org/10.60555/w4zy-bt45' },
+  spiceReport: { label: 'SPICE final report (PSI-107)', url: 'https://doi.org/10.60555/9kbh-e962' },
+  guide: { label: 'A Researcher’s Guide to ISS Combustion Science (NASA, 2015)', url: 'https://www.nasa.gov/missions/station/a-researchers-guide-to-combustion-science/' },
   hrr: { label: 'Babrauskas & Peacock 1992 (NIST)', url: 'https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=913061' },
   coneCal: { label: 'NBSIR 82-2611 cone calorimeter (NBS)', url: 'https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nbsir82-2611.pdf' },
   nistMfd: { label: 'NIST Material Flammability Database', url: 'https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=956810' },
@@ -94,6 +97,21 @@ export const PILLARS: Pillar[] = [
         text: 'Materials in microgravity, with adequate ventilation, may burn as well as or better than in normal gravity under otherwise identical conditions (the hypothesis BASS and BASS-II tested).',
         implication: 'Ground flammability results may not be conservative for a ventilated spacecraft, so materials need checking in microgravity flows.',
         source: SOURCES.bass,
+      },
+      {
+        text: 'In the low-speed airflows of microgravity or partial gravity, some materials burn at lower oxygen concentrations than in normal gravity, and they ignite more easily because less heat is carried away by natural convection. The assumed safety margin from quiescent tests may not hold where ventilation feeds the flame.',
+        implication: 'Oxygen limits measured in 1 g are not a safe upper bound for Moon or Mars habitats, where buoyant flow is weak; screening needs low-speed flow tests.',
+        source: SOURCES.guide,
+      },
+      {
+        text: 'ACME Flame Design showed that steady flames are possible without buoyancy: some spherical gas flames on the ISS burned at steady state for up to 870 s (14.5 minutes).',
+        implication: 'A small fire in still microgravity air does not necessarily burn itself out; it can persist for many minutes and must be found and put out.',
+        source: SOURCES.flameDesign,
+      },
+      {
+        text: 'In slow airflow, flames over solids can spread preferentially into the oncoming flow, the opposite of normal gravity, and an external radiant heat flux makes materials ignite and spread faster.',
+        implication: 'Fire-growth models and material tests for spacecraft must include the flow direction and nearby hot surfaces, not only the 1 g upward-burning case.',
+        source: SOURCES.guide,
       },
       {
         text: 'NASA screens materials with a 1 g upward-burning test (NASA-STD-6001 Test 1) that does not consider low-gravity effects.',
@@ -159,7 +177,7 @@ export const PILLARS: Pillar[] = [
       },
     ],
     gaps: [
-      { text: 'PSI has no partial-gravity (Moon or Mars) combustion data yet. FM2 will make the first flame-spread measurements on the Moon.', source: SOURCES.fm2 },
+      { text: 'PSI has no partial-gravity (Moon or Mars) combustion data yet. LUCI (lunar-g combustion) and FM2, the first flame-spread measurements on the Moon, are expected to add some.', source: SOURCES.fm2 },
       { text: 'FLARE aims to propose a new screening test because the existing standard has shortcomings in low gravity.', source: SOURCES.flare },
     ],
     ask: 'What do the microgravity tests show about the oxygen and airflow limits for flames, and what does that mean for materials in a Moon base atmosphere of 30–34% O₂?',
@@ -177,8 +195,23 @@ export const PILLARS: Pillar[] = [
     findings: [
       {
         text: 'Smoke particles that form in microgravity can be larger than those formed on Earth, and smoke detectors are tuned to certain particle sizes.',
-        implication: 'Detector size ranges tuned on Earth smoke may need retuning for microgravity smoke.',
+        implication: 'Detector size ranges tuned on Earth smoke may need retuning; SAME-R later found the difference is mainly in still or enclosed air, while at cabin ventilation (≥ 8 cm/s) sizes matched 1 g.',
         source: SOURCES.daft,
+      },
+      {
+        text: 'Spacecraft must detect fires quickly with few false alarms, and smoke properties change without buoyancy. If Earth fire detectors were used in space, they would be “looking” for something different than they should.',
+        implication: 'Detector signatures have to be set from microgravity smoke data such as SAME and SAME-R, with ISS background dust from DAFT.',
+        source: SOURCES.guide,
+      },
+      {
+        text: 'A NASA Glenn device that monitors particles and chemical species at the same time outperformed current aircraft smoke detectors in false-alarm rejection and real-fire detection in joint tests with the FAA.',
+        implication: 'Combining particle and gas sensing is a proven route to reliable detection with fewer nuisance alarms.',
+        source: SOURCES.guide,
+      },
+      {
+        text: 'SPICE measured 52 smoke points (where a flame starts to release soot) in gas jet flames on the ISS. Faster surrounding airflow (5–65 cm/s tested) let flames burn more fuel before they began to smoke.',
+        implication: 'In still or slow air a fire starts to release soot at a smaller size, so smoke can be an early signal; ventilation changes when that signal appears.',
+        source: SOURCES.spiceReport,
       },
       {
         text: 'In SAME, most smoke mass was in particles larger than 1 micron, except for Teflon smoke, which was mostly smaller.',
@@ -245,6 +278,21 @@ export const PILLARS: Pillar[] = [
         source: SOURCES.flex,
       },
       {
+        text: 'FLEX found the flammability limit is lower in reduced gravity, so terrestrial standards for inert-gas suppressants do not offer the same margin of safety in low gravity.',
+        implication: 'Inert-gas suppressant concentrations sized on Earth may be too low for a spacecraft or habitat; they need low-gravity limits.',
+        source: SOURCES.guide,
+      },
+      {
+        text: 'In ACME Flame Design, every ethylene spherical flame, from 40% to 85% O₂ and with adiabatic flame temperatures of 2080–2590 K, went out when its peak temperature fell to about 1130 K, as the growing flame lost heat by radiation.',
+        implication: 'Cooling a flame to about 1130 K is what puts it out in microgravity, which gives suppression models a measured extinction target.',
+        source: SOURCES.flameDesign,
+      },
+      {
+        text: 'The Water Mist experiment (STS-107, 2003) studied how droplet size and water concentration affect flames; non-toxic water-mist portable extinguishers were then certified, and the first were sent to the ISS in December 2015 to replace CO₂ units.',
+        implication: 'Water mist is now the station’s portable extinguisher, and the same technology is used on Earth as a Halon replacement.',
+        source: SOURCES.guide,
+      },
+      {
         text: 'In microgravity the best point to aim a suppressant is not obvious; a badly aimed stream can make the flame worse by pulling in oxygen.',
         implication: 'Extinguisher nozzles and procedures need microgravity-specific aiming guidance.',
         source: SOURCES.bass,
@@ -279,6 +327,7 @@ export const PILLARS: Pillar[] = [
     ],
     gaps: [
       { text: 'There is no partial-gravity suppression data in PSI; microgravity and 1 g results can only bound Moon and Mars conditions.', source: SOURCES.challenge },
+      { text: 'Water-mist extinguishers now fly on the ISS, but none of the PSI investigations loaded here has water-mist suppression data to compare with FLEX’s inert gases.', source: SOURCES.guide },
       { text: 'Near Moon-base conditions, the only suppression-relevant tests are FLEX droplets (about 25–34% O₂ at 10.4 psi); none used a cabin material or a full-scale extinguisher.', source: SOURCES.flexPsi },
     ],
     ask: 'How well did carbon dioxide and helium put out burning droplets in FLEX, and what does that mean for spacecraft fire suppression?',
@@ -343,6 +392,11 @@ export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidenc
         text: `With no suppressant, the share that went out fell from ${Math.round(lo.share * 100)}% at ~${lo.o2_pct}% O₂ (${lo.n_known} tests) to ${Math.round(hi.share * 100)}% at ~${hi.o2_pct}% O₂ (${hi.n_known} tests${hi.few_tests ? ', too few for a firm trend' : ''}).`,
         implication: 'Flames were harder to put out at higher oxygen, which matters for 30–34% O₂ Moon-base and rover atmospheres.' })
     }
+    const kAt = (agent: string) => s.flex_trends?.find((t) => t.agent === agent && t.o2_pct === 16 && t.n_k >= 5)?.k_median
+    const heK = kAt('Helium'), noneK = kAt('No suppressant')
+    if (heK != null && noneK != null && heK > noneK) out.push({ source: flex,
+      text: `At ~16% O₂, helium-diluted droplets burned faster than undiluted ones (median K ${heK} vs ${noneK} mm²/s), even though helium helps put flames out.`,
+      implication: 'A suppressant can make a flame burn harder before it goes out, so agents should be judged on burning rate as well as extinction.' })
     const shared = reliable.filter((p) => p.agent === 'CO₂').map((p) => [p, reliable.find((q) => q.agent === 'Helium' && q.o2_pct === p.o2_pct)] as const).find(([, he]) => he)
     if (shared) {
       const [c, h] = shared
@@ -391,6 +445,11 @@ export function measuredFindings(pillar: SafetyFunction, evidence: SafetyEvidenc
     out.push({ source: src,
       text: `${d.samer_counts.aging_measurements} of ${d.samer_counts.tests} SAME-R measurements re-sampled smoke after it had aged.`,
       implication: 'Smoke changes on its way to a detector (in SAME, particle numbers fell while mass stayed steady), so transport time and placement matter.' })
+    const factors = d.size_factors?.factors ?? []
+    const mat = factors.find((f) => f.factor === 'Material')
+    if (mat) out.push({ source: { label: 'SAME-R report, Table 1 (NTRS 20140006579)', url: d.size_factors?.source.url },
+      text: `Smoke particle size differed by up to ×${mat.high} between materials (${mat.note}), more than airflow (up to ×2.5) or aging (×1.55–2), while 0 g and 1 g sizes matched at ≥ 8 cm/s airflow.`,
+      implication: 'Detector thresholds should be set per material class, and ground smoke tests can stand in for microgravity at ventilated airflow.' })
   }
   return out
 }
