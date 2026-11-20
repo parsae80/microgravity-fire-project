@@ -23,11 +23,11 @@ export default function ScenarioLab() {
       </button>
       <button type="button" onClick={() => setView('prediction')} aria-pressed={view === 'prediction'}
         className={`rounded-lg border px-4 py-2 text-sm font-semibold ${view === 'prediction' ? 'border-orange-400 bg-orange-500/15 text-white' : 'border-slate-600 text-slate-200 hover:border-slate-300'}`}>
-        Predictive modeling (when trained)
+        Predictive modeling
       </button>
     </div>
     {view === 'evidence' ? <HabitatEnvelope /> : <>
-      <Notice tone="info">The controls below are user-selected scenarios, not NASA measurements. Predictions require trained models and evaluated coverage. CO₂ and helium dilution must not be described as validated extinguishment thresholds.</Notice>
+      <Notice tone="info">These predictions come from models trained on NASA PSI test data, applied to the conditions you select. They are model estimates, not NASA measurements, and are shown only inside the tested range.</Notice>
       <FireSandbox />
     </>}
   </div>
