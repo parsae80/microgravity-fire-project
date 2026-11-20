@@ -266,6 +266,52 @@ const SAME_FINDINGS = [
   'All samples produced many sub-micron particles, which ionization detectors sense better; light-scattering detectors would still work in most cases.',
 ]
 
+const AGE_COLOR: Record<string, string> = { Unaged: '#3987e5', 'Aged 720 s': '#d95926' }
+
+function ParticleSizes({ data }: { data: NonNullable<NonNullable<Evidence['detection']>['particle_sizes']> }) {
+  const [table, setTable] = useState(false)
+  const samer = data.rows.filter((r) => r.study === 'SAME-R' && r.avg_mass_diameter_um != null)
+  const materials = [...new Set(samer.map((r) => r.material))]
+    .sort((a, b) => (samer.find((r) => r.material === a && r.state === 'Unaged')?.avg_mass_diameter_um ?? 0)
+      - (samer.find((r) => r.material === b && r.state === 'Unaged')?.avg_mass_diameter_um ?? 0))
+  const val = (m: string, st: string) => samer.find((r) => r.material === m && r.state === st)?.avg_mass_diameter_um ?? null
+  return <div className="space-y-2">
+    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Smoke particle size by material (SAME-R)</p>
+    <Headline>Teflon and Kapton smoke is the smallest; aging for 12 minutes makes most smoke particles grow substantially.</Headline>
+    <p className="text-sm text-slate-300">{data.reading} Size is the diameter of average mass, the size that matters for light-scattering detectors.</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <Plot
+        data={[
+          { type: 'scatter', mode: 'lines', showlegend: false, hoverinfo: 'skip',
+            x: materials.flatMap((m) => [val(m, 'Unaged'), val(m, 'Aged 720 s'), null]), y: materials.flatMap((m) => [m, m, null]),
+            line: { color: 'rgba(148,163,184,0.5)', width: 2 } },
+          ...(['Unaged', 'Aged 720 s'] as const).map((st) => {
+            const rows = materials.map((m) => samer.find((r) => r.material === m && r.state === st)).filter(Boolean) as typeof samer
+            return { type: 'scatter', mode: 'markers', name: st === 'Unaged' ? 'Fresh smoke' : 'Aged 720 s', x: rows.map((r) => r.avg_mass_diameter_um), y: rows.map((r) => r.material),
+              marker: { size: 13, color: AGE_COLOR[st], line: { color: SURFACE, width: 2 } },
+              customdata: rows.map((r) => [r.geometric_mean_um, r.count_mean_um, r.sigma_g]),
+              hovertemplate: `<b>%{y}</b> · ${st}<br>Diameter of average mass %{x:.3f} µm<br>Geometric mean %{customdata[0]:.3f} µm · count mean %{customdata[1]:.3f} µm<br>σg %{customdata[2]:.2f}<extra></extra>` }
+          }),
+        ]}
+        layout={{ ...LAYOUT, autosize: true, height: 80 + materials.length * 44, margin: { l: 90, r: 16, t: 12, b: 80 },
+          legend: { orientation: 'h', y: -0.35, x: 0, font: { color: '#e2e8f0' } },
+          xaxis: { ...AXIS, title: { text: 'Diameter of average mass (µm)', font: { color: '#cbd5e1' } }, rangemode: 'tozero' },
+          yaxis: { ...AXIS, showgrid: false } }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+    </div>
+    <button type="button" onClick={() => setTable(!table)} aria-expanded={table} className="text-sm font-semibold text-orange-300 hover:underline">{table ? 'Hide' : 'Show'} data table</button>
+    {table && <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
+      <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Material</th><th className="p-2">Smoke</th><th className="p-2">Geometric mean</th><th className="p-2">Count mean</th><th className="p-2">Avg-mass diameter</th><th className="p-2">σg</th><th className="p-2">Study</th></tr></thead>
+      <tbody>{data.rows.map((r) => <tr key={`${r.study}-${r.material}-${r.state}`} className="border-b border-line/50">
+        <td className="p-2 text-slate-100">{r.material}</td><td className="p-2">{r.state}</td>
+        {[r.geometric_mean_um, r.count_mean_um, r.avg_mass_diameter_um].map((v, i) => <td key={i} className="p-2 tabular-nums">{v != null ? `${v.toFixed(3)} µm` : '—'}</td>)}
+        <td className="p-2 tabular-nums">{r.sigma_g != null ? r.sigma_g.toFixed(2) : '—'}</td><td className="p-2">{r.study}</td></tr>)}</tbody>
+    </table></div>}
+    <div className="flex flex-wrap gap-1.5">{data.sources.map((src) => <a key={src.url} href={src.url} target="_blank" rel="noopener noreferrer"
+      className="whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{src.label} ↗</a>)}</div>
+  </div>
+}
+
 function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
   const { materials, conditions, counts } = data.samer_test_matrix
   const max = Math.max(1, ...counts.flat())
@@ -287,6 +333,7 @@ function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
         </tr>)}</tbody>
       </table>
     </div>
+    {data.particle_sizes && <ParticleSizes data={data.particle_sizes} />}
     <div className="rounded-xl border border-line/70 p-3">
       <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Measured particle findings (SAME)</p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-200">{SAME_FINDINGS.map((f) => <li key={f}>{f}</li>)}</ul>

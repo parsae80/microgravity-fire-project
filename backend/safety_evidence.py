@@ -127,6 +127,33 @@ def prevention(df: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+# Smoke particle sizes measured in low gravity (µm), from the NASA reports listed on the PSI pages.
+# SAME-R: Table 1 of NTRS 20140006579 (baseline runs, unaged and aged 720 s);
+# SAME: Table 1 of NTRS 20120012884 (baseline runs). Silicone did not converge in SAME.
+SAMER_REPORT = {'label': 'SAME-R report, Table 1 (NTRS 20140006579)',
+                'url': 'https://ntrs.nasa.gov/api/citations/20140006579/downloads/20140006579.pdf'}
+SAME_REPORT = {'label': 'SAME report, Table 1 (NTRS 20120012884)',
+               'url': 'https://ntrs.nasa.gov/api/citations/20120012884/downloads/20120012884.pdf'}
+PARTICLE_SIZES = [
+    # material, state, geometric mean Dg, count mean (M1/M0), diameter of average mass (M3/M0), sigma_g, study
+    ('Kapton', 'Unaged', 0.042, 0.056, 0.101, 2.154, 'SAME-R'), ('Kapton', 'Aged 720 s', 0.089, 0.109, 0.161, 1.872, 'SAME-R'),
+    ('Lampwick', 'Unaged', 0.090, 0.128, 0.258, 2.312, 'SAME-R'), ('Lampwick', 'Aged 720 s', 0.229, 0.276, 0.398, 1.834, 'SAME-R'),
+    ('Silicone', 'Unaged', 0.128, 0.196, 0.465, 2.530, 'SAME-R'), ('Silicone', 'Aged 720 s', 0.269, 0.355, 0.619, 2.108, 'SAME-R'),
+    ('Teflon', 'Unaged', 0.081, 0.101, 0.170, 2.198, 'SAME-R'), ('Teflon', 'Aged 720 s', 0.070, 0.105, 0.232, 2.442, 'SAME-R'),
+    ('Pyrell', 'Unaged', 0.149, 0.204, 0.384, 2.211, 'SAME-R'), ('Pyrell', 'Aged 720 s', 0.293, 0.359, 0.539, 1.892, 'SAME-R'),
+    ('Kapton', 'Baseline', 0.080, 0.105, 0.172, None, 'SAME'), ('Lampwick', 'Baseline', 0.186, 0.227, 0.420, None, 'SAME'),
+    ('Silicone', 'Baseline', 0.189, None, None, None, 'SAME'), ('Teflon', 'Baseline', 0.159, 0.205, 0.219, None, 'SAME'),
+]
+
+
+def particle_sizes() -> dict[str, Any]:
+    rows = [{'material': m, 'state': st, 'geometric_mean_um': dg, 'count_mean_um': cm, 'avg_mass_diameter_um': am,
+             'sigma_g': sg, 'study': study} for m, st, dg, cm, am, sg, study in PARTICLE_SIZES]
+    return {'rows': rows, 'sources': [SAMER_REPORT, SAME_REPORT],
+            'reading': 'Smoke particle sizes measured in low gravity for each material, before and after 720 s of aging '
+                       '(SAME-R), with the earlier SAME baseline results.'}
+
+
 def detection(df: pd.DataFrame) -> dict[str, Any]:
     same = df[df['investigation_id'].eq('SAME-R')].copy()
     same['condition'] = same['heating_level'].fillna(same['flow_condition'].map({'none': 'no airflow', 'low': 'low airflow'}))
@@ -140,8 +167,9 @@ def detection(df: pd.DataFrame) -> dict[str, Any]:
         'reading': 'Which smoke conditions SAME-R measured: each material was heated at several levels and airflows, '
                    'and much of the smoke was re-measured after aging. The PSI page reports 66 flight test points '
                    '(July 16 – September 9, 2010); the table also lists the aging re-measurements.',
-        'limits': ['The PSI table lists test conditions only; particle-size measurements are in the raw data files, '
-                   'which are not loaded, so particle sizes below come from the SAME fact sheet.',
+        'particle_sizes': particle_sizes(),
+        'limits': ['Particle sizes are per-material averages from the SAME and SAME-R reports, not per test; per-test '
+                   'sizes appear only as plotted points in the reports.',
                    'No detection times or false-alarm rates were measured; those would need detector tests.'],
         'sources': _source('SAME-R', 'SAME'),
     }

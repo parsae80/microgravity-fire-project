@@ -360,6 +360,12 @@ export interface SafetyEvidence {
   detection?: {
     samer_test_matrix: { materials: string[]; conditions: string[]; counts: number[][] }
     samer_counts: { tests: number; aging_measurements: number; flow_cm_s_range: [number, number] }
+    particle_sizes?: {
+      rows: { material: string; state: string; geometric_mean_um: number | null; count_mean_um: number | null
+        avg_mass_diameter_um: number | null; sigma_g: number | null; study: string }[]
+      sources: { label: string; url: string }[]
+      reading: string
+    }
     reading: string
     limits: string[]
     sources: EvidenceSource[]
