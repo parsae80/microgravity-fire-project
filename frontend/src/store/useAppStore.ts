@@ -30,6 +30,8 @@ export const DEFAULT_INPUTS: Record<ModelFamily, Inputs> = {
     density_kg_m3: null,
   },
   gaseous: { fuel_name: 'propane', x_o2: 0.21, pressure_kpa: ISS_KPA, fuel_flow_mg_s: 1, fuel_fraction: 0.3 },
+  // Typical CFI-G inverse flame: 85% O2 from the burner into ethane/N2 (median ethane test).
+  oxygen_fed: { fuel_name: 'ethane', burner_x_o2: 0.85, pressure_kpa: ISS_KPA, fuel_fraction: 0.2, o2_flow_mg_s: 3.7 },
   spacecraft_scale: {
     fuel_name: null,
     x_o2: 0.21,

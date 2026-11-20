@@ -45,6 +45,16 @@ const FUEL_FRAC: Field = {
   key: 'fuel_fraction', label: 'Fuel in burner flow', kind: 'number', unit: '%', step: 1,
   toDisplay: (v) => v * 100, fromDisplay: (v) => v / 100,
 }
+// CFI-G inverse (oxygen-fed) flames: O2 in the burner stream, its mass flow, and the fuel fraction in the chamber.
+const BURNER_O2: Field = {
+  key: 'burner_x_o2', label: 'O₂ in burner stream', kind: 'number', unit: '%', step: 1,
+  toDisplay: (v) => v * 100, fromDisplay: (v) => v / 100,
+}
+const O2_FLOW: Field = { key: 'o2_flow_mg_s', label: 'O₂ flow from burner', kind: 'number', unit: 'mg/s', step: 0.1 }
+const CHAMBER_FUEL: Field = {
+  key: 'fuel_fraction', label: 'Fuel in chamber gas', kind: 'number', unit: '%', step: 1,
+  toDisplay: (v) => v * 100, fromDisplay: (v) => v / 100,
+}
 const DIR: Field = {
   key: 'flow_direction', label: 'Flow direction', kind: 'select', options: ['opposed', 'concurrent', 'none'],
 }
@@ -56,6 +66,7 @@ const FIELDS: Record<ModelFamily, Field[]> = {
   droplet: [FUEL, O2, P, CO2, HE, D0],
   flow_duct: [FUEL, O2, P, FLOW, DIR, THICK, DENS],
   gaseous: [FUEL, O2, P, FUEL_FLOW, FUEL_FRAC],
+  oxygen_fed: [FUEL, BURNER_O2, P, O2_FLOW, CHAMBER_FUEL],
   spacecraft_scale: [FUEL, O2, P, FLOW, THICK, DENS],
 }
 
@@ -63,11 +74,12 @@ const FAMILY_LABELS: Record<ModelFamily, string> = {
   droplet: 'Droplet (FLEX, FLEX-2, CFI)',
   flow_duct: 'Flow duct (BASS, BASS-II, SPICE, SLICE)',
   gaseous: 'Gas flames (ACME CFI-G)',
+  oxygen_fed: 'Oxygen-fed flames (ACME CFI-G inverse)',
   spacecraft_scale: 'Spacecraft-scale (Saffire)',
 }
 
 // Fuels each trained model was fitted on (backend/models/specs.py FUEL_FEATURES); other fuels cannot be predicted.
-const MODEL_FUELS: Partial<Record<ModelFamily, string[]>> = { droplet: ['heptane', 'methanol'], gaseous: ['butane', 'ethane', 'propane'] }
+const MODEL_FUELS: Partial<Record<ModelFamily, string[]>> = { droplet: ['heptane', 'methanol'], gaseous: ['butane', 'ethane', 'propane'], oxygen_fed: ['butane', 'ethane', 'propane'] }
 
 const STATUS_LABEL: Record<string, string> = {
   out_of_scope: 'Outside tested range', withheld: 'Model withheld', not_trained: 'No model',
@@ -76,6 +88,7 @@ const STATUS_LABEL: Record<string, string> = {
 const INPUT_LABEL: Record<string, string> = {
   x_o2: 'O₂', pressure_kpa: 'pressure', x_co2: 'CO₂', x_he: 'helium', d0_mm: 'droplet size',
   fuel_flow_mg_s: 'fuel flow', fuel_fraction: 'fuel fraction', flow_cm_s: 'airflow', thickness_mm: 'thickness',
+  burner_x_o2: 'burner O₂', o2_flow_mg_s: 'O₂ flow',
 }
 
 const num = (v: InputValue | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
@@ -299,7 +312,8 @@ export default function FireSandbox() {
         </div>
         {loading && <p className="text-sm text-muted">Updating predictions…</p>}
 
-        {result && (() => {
+        {/* Oxygen-fed flames: the cabin O₂ partial pressure does not describe the burner's oxygen stream. */}
+        {result && family !== 'oxygen_fed' && (() => {
           const kModel = result.predictions.find((p) => p.status === 'ok' && p.kind === 'regression' && p.units === 'mm²/s')?.value ?? null
           return (
           <Card title="Derived quantities">

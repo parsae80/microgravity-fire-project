@@ -1,5 +1,6 @@
 export type Family = 'droplet' | 'flow_duct' | 'gaseous' | 'spacecraft_scale' | 'detection'
-export type ModelFamily = Exclude<Family, 'detection'>
+/** Model hardware families; 'oxygen_fed' = CFI-G inverse flames (O2 from the burner into fuel gas), a model-only family. */
+export type ModelFamily = Exclude<Family, 'detection'> | 'oxygen_fed'
 export type SafetyFunction = 'prevention' | 'detection' | 'suppression'
 export type CoverageFlag = 'inside' | 'inside_box' | 'extrapolation' | 'no_data'
 export type Range = [number, number] | null

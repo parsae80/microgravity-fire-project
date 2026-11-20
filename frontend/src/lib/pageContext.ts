@@ -18,6 +18,7 @@ export const FAMILY_LABELS: Record<ModelFamily, string> = {
   droplet: 'droplet',
   flow_duct: 'flow duct',
   gaseous: 'gas flame',
+  oxygen_fed: 'oxygen-fed flame',
   spacecraft_scale: 'spacecraft-scale',
 }
 
