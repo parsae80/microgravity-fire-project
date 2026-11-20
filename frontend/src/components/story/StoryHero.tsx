@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FlameState } from '@/components/three/FlameBillboard'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { gsap, useGSAP } from '@/lib/animation/gsap'
@@ -31,6 +31,8 @@ export default function StoryHero() {
     ignition: 1,
   })
   const reduced = usePrefersReducedMotion()
+  // Drives the small hint under the flame: how to blow it out, then how to relight it.
+  const [flameOut, setFlameOut] = useState(false)
 
   useGSAP(
     () => {
@@ -217,6 +219,7 @@ export default function StoryHero() {
         flame.current.extinctionWindY = flame.current.windY
         flame.current.strain = 1
         flame.current.turbulence = 1
+        setFlameOut(true)
         resetGesture()
       }
     }
@@ -238,6 +241,7 @@ export default function StoryHero() {
         flame.current.extinctionWindX = undefined
         flame.current.extinctionWindY = undefined
         scrolledAway = false
+        setFlameOut(false)
         resetGesture()
       }
     }
@@ -264,10 +268,28 @@ export default function StoryHero() {
           className="h-full w-full"
         />
       </div>
+      {!reduced && (
+        // Only mouse and pen can blow the flame out, so the hint is hidden on touch screens.
+        <div className="hero-fade pointer-events-none absolute right-0 top-[64%] z-10 hidden w-[60%] justify-center md:flex [@media(hover:none)]:hidden">
+          <p
+            aria-live="polite"
+            className="flex items-center gap-2 rounded-full border border-line/60 bg-base/50 px-3.5 py-1.5 text-xs text-muted backdrop-blur-sm"
+          >
+            <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5 text-accent" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              {flameOut ? (
+                <path d="M8 2.5v6M5 5.5l3 3 3-3M3 13h10" />
+              ) : (
+                <path d="M2 5.5h7.5a2 2 0 1 0-2-2M2 8.5h10.5a2 2 0 1 1-2 2M2 11.5h5" />
+              )}
+            </svg>
+            {flameOut ? 'Flame out · scroll down and back to relight' : 'Swipe fast across the flame to blow it out'}
+          </p>
+        </div>
+      )}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
-        style={{ background: 'linear-gradient(90deg, rgb(var(--color-base)) 25%, rgb(var(--color-base) / 0.6) 55%, transparent 85%)' }}
+        style={{ background: 'linear-gradient(90deg, rgb(var(--color-base) / 0.35) 20%, rgb(var(--color-base) / 0.2) 55%, transparent 85%)' }}
       />
 
       <div className="hero-copy section-shell relative pt-14">

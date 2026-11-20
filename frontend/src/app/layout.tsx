@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Inter, Space_Grotesk } from 'next/font/google'
 import type { ReactNode } from 'react'
 import ChatWidget from '@/components/chat/ChatWidget'
+import SpaceBackground from '@/components/layout/SpaceBackground'
 import '@/styles/tokens.css'
 import './globals.css'
 
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <body>
+        <SpaceBackground />
         {children}
         <ChatWidget />
       </body>
