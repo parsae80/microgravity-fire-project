@@ -1,5 +1,6 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 
 /**
@@ -9,6 +10,7 @@ import { useEffect, useRef } from 'react'
  * that light up near the pointer, faint orbit
  * rings, and shooting stars (random, or wherever the reader clicks empty space).
  * Draws a single still frame when the reader prefers reduced motion.
+ * Pages other than the story (the dashboard) get only the star field.
  */
 
 type Star = { x: number; y: number; z: number; r: number; a: number; tw: number; ph: number; c: string }
@@ -153,6 +155,14 @@ function buildGalaxy(S: number): HTMLCanvasElement {
 
 export default function SpaceBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // The story page gets the full sky; working pages keep only the quiet star field.
+  const onlyStars = useRef(false)
+  const redraw = useRef<() => void>(() => {})
+  const pathname = usePathname()
+  useEffect(() => {
+    onlyStars.current = pathname !== '/'
+    redraw.current()
+  }, [pathname])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -178,6 +188,8 @@ export default function SpaceBackground() {
     const meteors: Meteor[] = []
     const pointer = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, px: -9999, py: -9999 }
     let skyGlow = 0
+    let galaxyFade = 0
+    let skyFade = 0
     // Only part of each orbit crosses the screen. Each planet travels along that stretch
     // (towards smaller angles), fades out at its end and fades back in at its start.
     const visibleArc = (o: { rx: number; ry: number }) => {
@@ -303,27 +315,33 @@ export default function SpaceBackground() {
         }
       }
       ctx.globalAlpha = 1
+      if (onlyStars.current) return
 
       ctx.globalCompositeOperation = 'lighter'
 
       // Galaxy, tilted like Andromeda and turning slowly; the pointer tips it a little.
-      const gx = L.gx - (pointer.x - 0.5) * 14
-      const gy = L.gy - (pointer.y - 0.5) * 14
-      const size = (L.gR * 2) / 0.94
-      ctx.save()
-      ctx.globalCompositeOperation = 'source-over'
-      ctx.globalAlpha = 1
-      ctx.imageSmoothingQuality = 'high'
-      ctx.translate(gx, gy)
-      ctx.rotate(-0.55 + (pointer.x - 0.5) * 0.06)
-      ctx.scale(1, 0.34 + (pointer.y - 0.5) * 0.06)
-      ctx.rotate(t * 0.012)
-      ctx.drawImage(galaxy, -size / 2, -size / 2, size, size)
-      // A second, additive pass lifts its glow; at this size it would otherwise read too dim.
-      ctx.globalCompositeOperation = 'lighter'
-      ctx.globalAlpha = 0.45
-      ctx.drawImage(galaxy, -size / 2, -size / 2, size, size)
-      ctx.restore()
+      // It only appears at the end of the story, fading in as the closing section arrives.
+      const remaining = document.documentElement.scrollHeight - (window.scrollY + h)
+      galaxyFade += ((remaining < h * 0.9 ? 1 : 0) - galaxyFade) * (reduced ? 1 : 0.05)
+      if (galaxyFade > 0.01) {
+        const gx = L.gx - (pointer.x - 0.5) * 14
+        const gy = L.gy - (pointer.y - 0.5) * 14
+        const size = (L.gR * 2) / 0.94
+        ctx.save()
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.globalAlpha = galaxyFade
+        ctx.imageSmoothingQuality = 'high'
+        ctx.translate(gx, gy)
+        ctx.rotate(-0.55 + (pointer.x - 0.5) * 0.06)
+        ctx.scale(1, 0.34 + (pointer.y - 0.5) * 0.06)
+        ctx.rotate(t * 0.012)
+        ctx.drawImage(galaxy, -size / 2, -size / 2, size, size)
+        // A second, additive pass lifts its glow; at this size it would otherwise read too dim.
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = 0.45 * galaxyFade
+        ctx.drawImage(galaxy, -size / 2, -size / 2, size, size)
+        ctx.restore()
+      }
       ctx.globalCompositeOperation = 'lighter'
 
       // Solar System around the Sun on the bottom edge.
@@ -429,74 +447,84 @@ export default function SpaceBackground() {
       }
 
       // Aquila and Sagitta: brighter, with names and their story, near the pointer.
-      const ox = L.ox - (pointer.x - 0.5) * 20
-      const oy = L.oy - (pointer.y - 0.5) * 20
-      const pts = CONSTELLATION.map(({ ra, dec }) => {
-        const xDeg = -(ra - SKY_CENTRE.ra) * 15 * Math.cos((dec * Math.PI) / 180)
-        return [ox + xDeg * L.oScale, oy - (dec - SKY_CENTRE.dec) * L.oScale] as const
-      })
-      skyHit.x = ox
-      skyHit.y = oy
-      skyHit.r = 18 * L.oScale
-      const hovered = Math.hypot(pointer.px - ox, pointer.py - oy) < 15 * L.oScale
-      const near = hovered || now < pinnedUntil ? 1 : 0
-      skyGlow += (near - skyGlow) * (reduced ? 1 : 0.06)
-      ctx.strokeStyle = `rgba(170,195,255,${0.08 + skyGlow * 0.35})`
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      for (const [a, b] of CONSTELLATION_LINES) {
-        ctx.moveTo(pts[a][0], pts[a][1])
-        ctx.lineTo(pts[b][0], pts[b][1])
-      }
-      ctx.stroke()
-      CONSTELLATION.forEach(({ mag, color, label }, i) => {
-        const [x, y] = pts[i]
-        const pulse = reduced ? 1 : 0.85 + 0.15 * Math.sin(t * 1.3 + i)
-        const R = (1.6 + mag * 3.8) * (1 + skyGlow * 0.3)
-        const g = ctx.createRadialGradient(x, y, 0, x, y, R * 3)
-        g.addColorStop(0, `rgba(${color},${(0.55 + mag * 0.4) * pulse})`)
-        g.addColorStop(0.25, `rgba(${color},${0.25 * pulse})`)
-        g.addColorStop(1, `rgba(${color},0)`)
-        ctx.fillStyle = g
+      // Hidden on the hero; appears with "Why it matters" (the incidents and their dates).
+      const incidents = document.getElementById('incidents')
+      const reached = incidents ? incidents.getBoundingClientRect().top < h * 0.5 : true
+      skyFade += ((reached ? 1 : 0) - skyFade) * (reduced ? 1 : 0.05)
+      skyHit.r = 0
+      if (skyFade > 0.01) {
+        ctx.save()
+        ctx.globalAlpha = skyFade
+        const ox = L.ox - (pointer.x - 0.5) * 20
+        const oy = L.oy - (pointer.y - 0.5) * 20
+        const pts = CONSTELLATION.map(({ ra, dec }) => {
+          const xDeg = -(ra - SKY_CENTRE.ra) * 15 * Math.cos((dec * Math.PI) / 180)
+          return [ox + xDeg * L.oScale, oy - (dec - SKY_CENTRE.dec) * L.oScale] as const
+        })
+        skyHit.x = ox
+        skyHit.y = oy
+        skyHit.r = 18 * L.oScale
+        const hovered = Math.hypot(pointer.px - ox, pointer.py - oy) < 15 * L.oScale
+        const near = skyFade > 0.5 && (hovered || now < pinnedUntil) ? 1 : 0
+        skyGlow += (near - skyGlow) * (reduced ? 1 : 0.06)
+        ctx.strokeStyle = `rgba(170,195,255,${0.08 + skyGlow * 0.35})`
+        ctx.lineWidth = 1
         ctx.beginPath()
-        ctx.arc(x, y, R * 3, 0, Math.PI * 2)
-        ctx.fill()
-        if (label && skyGlow > 0.02) {
+        for (const [a, b] of CONSTELLATION_LINES) {
+          ctx.moveTo(pts[a][0], pts[a][1])
+          ctx.lineTo(pts[b][0], pts[b][1])
+        }
+        ctx.stroke()
+        CONSTELLATION.forEach(({ mag, color, label }, i) => {
+          const [x, y] = pts[i]
+          const pulse = reduced ? 1 : 0.85 + 0.15 * Math.sin(t * 1.3 + i)
+          const R = (1.6 + mag * 3.8) * (1 + skyGlow * 0.3)
+          const g = ctx.createRadialGradient(x, y, 0, x, y, R * 3)
+          g.addColorStop(0, `rgba(${color},${(0.55 + mag * 0.4) * pulse})`)
+          g.addColorStop(0.25, `rgba(${color},${0.25 * pulse})`)
+          g.addColorStop(1, `rgba(${color},0)`)
+          ctx.fillStyle = g
+          ctx.beginPath()
+          ctx.arc(x, y, R * 3, 0, Math.PI * 2)
+          ctx.fill()
+          if (label && skyGlow > 0.02) {
+            ctx.globalCompositeOperation = 'source-over'
+            ctx.fillStyle = `rgba(200,210,235,${skyGlow * 0.7})`
+            ctx.font = `11px ${font}`
+            // Tarazed sits just above Altair, and labels near the screen edge would be
+            // cut off: put those names on the left of their star.
+            const flip = i === 1 || x + R + 10 + ctx.measureText(label).width > w - 6
+            ctx.textAlign = flip ? 'right' : 'start'
+            ctx.fillText(label, flip ? x - R - 10 : x + R + 10, y + 4)
+            ctx.textAlign = 'start'
+            ctx.globalCompositeOperation = 'lighter'
+          }
+        })
+        if (skyGlow > 0.02) {
           ctx.globalCompositeOperation = 'source-over'
-          ctx.fillStyle = `rgba(200,210,235,${skyGlow * 0.7})`
+          ctx.textAlign = 'center'
+          // Sagitta's name beside the arrow.
           ctx.font = `11px ${font}`
-          // Tarazed sits just above Altair, and labels near the screen edge would be
-          // cut off: put those names on the left of their star.
-          const flip = i === 1 || x + R + 10 + ctx.measureText(label).width > w - 6
-          ctx.textAlign = flip ? 'right' : 'start'
-          ctx.fillText(label, flip ? x - R - 10 : x + R + 10, y + 4)
+          ctx.fillStyle = `rgba(200,210,235,${skyGlow * 0.7})`
+          ctx.fillText('Sagitta', pts[10][0], pts[10][1] - 14)
+          // Caption: under the eagle, or on phones to its left; kept inside the screen.
+          const lines = ['AQUILA · THE EAGLE', 'Zeus sent it to Prometheus.', 'Sagitta is the arrow that freed him.']
+          ctx.font = `11px ${font}`
+          const half = Math.max(...lines.map((l) => ctx.measureText(l).width)) / 2 + 12
+          const left = Math.min(...pts.map((p) => p[0]))
+          const cx2 = L.narrow ? Math.max(half, left - 14 - half) : Math.min(Math.max(ox, half), w - half)
+          const top = L.narrow ? oy - 14 : pts[6][1] + 30
+          ctx.font = `600 12px ${font}`
+          ctx.fillStyle = `rgba(255,170,120,${skyGlow * 0.9})`
+          ctx.fillText(lines[0], cx2, top)
+          ctx.font = `11px ${font}`
+          ctx.fillStyle = `rgba(200,210,235,${skyGlow * 0.7})`
+          ctx.fillText(lines[1], cx2, top + 17)
+          ctx.fillText(lines[2], cx2, top + 32)
           ctx.textAlign = 'start'
           ctx.globalCompositeOperation = 'lighter'
         }
-      })
-      if (skyGlow > 0.02) {
-        ctx.globalCompositeOperation = 'source-over'
-        ctx.textAlign = 'center'
-        // Sagitta's name beside the arrow.
-        ctx.font = `11px ${font}`
-        ctx.fillStyle = `rgba(200,210,235,${skyGlow * 0.7})`
-        ctx.fillText('Sagitta', pts[10][0], pts[10][1] - 14)
-        // Caption: under the eagle, or on phones to its left; kept inside the screen.
-        const lines = ['AQUILA · THE EAGLE', 'Zeus sent it to Prometheus.', 'Sagitta is the arrow that freed him.']
-        ctx.font = `11px ${font}`
-        const half = Math.max(...lines.map((l) => ctx.measureText(l).width)) / 2 + 12
-        const left = Math.min(...pts.map((p) => p[0]))
-        const cx2 = L.narrow ? Math.max(half, left - 14 - half) : Math.min(Math.max(ox, half), w - half)
-        const top = L.narrow ? oy - 14 : pts[6][1] + 30
-        ctx.font = `600 12px ${font}`
-        ctx.fillStyle = `rgba(255,170,120,${skyGlow * 0.9})`
-        ctx.fillText(lines[0], cx2, top)
-        ctx.font = `11px ${font}`
-        ctx.fillStyle = `rgba(200,210,235,${skyGlow * 0.7})`
-        ctx.fillText(lines[1], cx2, top + 17)
-        ctx.fillText(lines[2], cx2, top + 32)
-        ctx.textAlign = 'start'
-        ctx.globalCompositeOperation = 'lighter'
+        ctx.restore()
       }
 
       // Shooting stars.
@@ -538,12 +566,19 @@ export default function SpaceBackground() {
 
     if (reduced) {
       draw(0)
+      redraw.current = () => draw(0)
       const onResize = () => {
         build()
         draw(0)
       }
+      // Still sky, but the end-of-page galaxy still has to show up when scrolled to.
+      const onScroll = () => draw(0)
       window.addEventListener('resize', onResize)
-      return () => window.removeEventListener('resize', onResize)
+      window.addEventListener('scroll', onScroll, { passive: true })
+      return () => {
+        window.removeEventListener('resize', onResize)
+        window.removeEventListener('scroll', onScroll)
+      }
     }
 
     let raf = 0
@@ -563,6 +598,7 @@ export default function SpaceBackground() {
       pointer.px = pointer.py = -9999
     }
     const onDown = (e: PointerEvent) => {
+      if (onlyStars.current) return
       const target = e.target as Element | null
       if (e.pointerType !== 'mouse' && !target?.closest?.(CONTROLS)) {
         // Tap on the constellation (even over the hero's flame canvas): show its
