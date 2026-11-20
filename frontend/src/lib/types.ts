@@ -305,8 +305,8 @@ export interface AgentResponse {
 export type AgentStreamEvent =
   | { event: 'usage'; used: number; limit: number; remaining: number }
   | { event: 'route'; conversation_id: string; intent: string; selected_tools: string[] }
-  | { event: 'tool_start'; tool: string; input: Record<string, unknown> }
-  | { event: 'tool_end'; tool: string; output: unknown }
+  | { event: 'tool_start'; id?: string; tool: string; input: Record<string, unknown> }
+  | { event: 'tool_end'; id?: string; tool: string; summary?: string; output: unknown }
   | { event: 'token'; text: string }
   | { event: 'final'; response: AgentResponse }
   | { event: 'error'; conversation_id?: string; error: string }

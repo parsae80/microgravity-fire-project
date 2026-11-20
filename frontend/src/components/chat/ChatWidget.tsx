@@ -17,7 +17,7 @@ import { api } from '@/lib/api'
 import { chatHistory, newId, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, titleFrom, type Conversation } from '@/lib/chatHistory'
 import { buildPageContext, FAMILY_LABELS, SUGGESTIONS } from '@/lib/pageContext'
 import type { AgentResponse, AgentStreamEvent, ChatTurn } from '@/lib/types'
-import { useAppStore, type ChatMessage } from '@/store/useAppStore'
+import { useAppStore, type ChatMessage, type ChatStep } from '@/store/useAppStore'
 
 const MAX_HISTORY = 6
 const MAX_TURN_CHARS = 4000
@@ -33,6 +33,65 @@ const TOOL_STATUS: Record<string, string> = {
   compare_experiments: 'Comparing experiments…',
   run_scientific_analysis: 'Running analysis…',
   verify_evidence: 'Checking evidence…',
+}
+
+/** Names for each tool in the step list (the Microgravity Combustion Toolkit tools included). */
+const TOOL_LABEL: Record<string, string> = {
+  search_documents: 'Searched research documents',
+  search_investigations: 'Looked up NASA investigations',
+  query_experimental_data: 'Queried PSI test data',
+  compare_experiments: 'Compared experiments',
+  run_scientific_analysis: 'Ran a data analysis',
+  verify_evidence: 'Checked the evidence',
+  convert_pressure: 'Converted pressure',
+  normalize_oxygen: 'Normalized oxygen fraction',
+  calculate_partial_o2: 'Calculated O₂ partial pressure',
+  classify_gravity: 'Classified gravity level',
+  compare_atmospheres: 'Compared atmospheres',
+  calculate_d2_burning_time: 'Calculated droplet burning time',
+  calculate_d2_diameter: 'Calculated droplet diameter',
+  validate_conditions: 'Checked test conditions',
+}
+const toolLabel = (tool: string) => TOOL_LABEL[tool] ?? tool.replace(/_/g, ' ')
+
+/** The tool's main inputs as one short line, e.g. the search query or the investigations compared. */
+function inputDetail(input: unknown): string {
+  if (!input || typeof input !== 'object') return ''
+  const values = Object.entries(input as Record<string, unknown>)
+    .filter(([key]) => !['k', 'top_k', 'limit', 'max_results'].includes(key))
+    .flatMap(([, v]) => (Array.isArray(v) ? v : [v]))
+    .filter((v) => typeof v === 'string' || typeof v === 'number')
+    .map(String)
+  const text = values.slice(0, 4).join(' · ')
+  return text.length > 90 ? `${text.slice(0, 89)}…` : text
+}
+
+/** "groq/openai/gpt-oss-120b" -> "Groq · gpt-oss-120b"; "gpt-6-luna" -> "OpenAI · gpt-6-luna". */
+function modelLabel(model: string): string {
+  const [head, ...rest] = model.split('/')
+  const vendors: Record<string, string> = { groq: 'Groq', openai: 'OpenAI', openrouter: 'OpenRouter', ollama: 'Ollama', dashscope: 'Qwen' }
+  if (vendors[head] && rest.length) return `${vendors[head]} · ${rest[rest.length - 1]}`
+  return model.startsWith('gpt') ? `OpenAI · ${model}` : model
+}
+
+function StepList({ steps }: { steps: ChatStep[] }) {
+  return (
+    <ol className="space-y-1.5">
+      {steps.map((step) => (
+        <li key={step.id} className="flex items-start gap-2 text-sm">
+          <span aria-hidden className={`mt-[3px] grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] ${
+            step.status === 'running' ? 'border border-accent/60' : step.status === 'failed' ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+            {step.status === 'running' ? <span className="chat-dot h-1.5 w-1.5 rounded-full bg-accent" /> : step.status === 'failed' ? '!' : '✓'}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="text-ink">{toolLabel(step.tool)}</span>
+            {step.detail && <span className="block truncate text-xs text-muted" title={step.detail}>{step.detail}</span>}
+          </span>
+          <span className="sr-only">{step.status}</span>
+        </li>
+      ))}
+    </ol>
+  )
 }
 
 function ChatIcon() {
@@ -118,7 +177,7 @@ function AssistantBubble({ message }: { message: ChatMessage }) {
       <MiniMarkdown text={message.content} citations={citations} className="text-[1rem]" />
       {r && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-          {model && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-accent">{model}</span>}
+          {model && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-accent" title={model}>{modelLabel(model)}</span>}
           <span
             className={`rounded-full px-2 py-0.5 ${
               r.verification.passed ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
@@ -127,6 +186,14 @@ function AssistantBubble({ message }: { message: ChatMessage }) {
             {VERIFICATION_LABELS[r.verification.status] ?? r.verification.status}
           </span>
         </div>
+      )}
+      {message.steps && message.steps.length > 0 && (
+        <details className="group mt-3 rounded-lg border border-line/60 px-3 py-2">
+          <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-widest text-muted hover:text-ink">
+            Tools used · {message.steps.length}
+          </summary>
+          <div className="mt-2"><StepList steps={message.steps} /></div>
+        </details>
       )}
       {r && (r.verification.notes.length > 0 || r.errors.length > 0) && (
         <p className="mt-2 text-xs text-amber-300">{[...r.verification.notes, ...r.errors].join(' ')}</p>
@@ -214,6 +281,7 @@ export default function ChatWidget() {
   const [sending, setSending] = useState(false)
   const [status, setStatus] = useState('')
   const [streamText, setStreamText] = useState('')
+  const [steps, setSteps] = useState<ChatStep[]>([])
   // Questions left under the server's per-user limit, as last reported by the server.
   const [quota, setQuota] = useState<{ remaining: number; limit: number } | null>(null)
   const [storageError, setStorageError] = useState(false)
@@ -351,6 +419,12 @@ export default function ChatWidget() {
       setSending(true)
       setStatus('Thinking…')
       setStreamText('')
+      setSteps([])
+      let collected: ChatStep[] = []
+      const updateSteps = (next: ChatStep[]) => {
+        collected = next
+        setSteps(next)
+      }
       stickRef.current = true
 
       // /api/agent/stream takes only a question, so the page context travels as text.
@@ -381,8 +455,15 @@ export default function ChatWidget() {
             } else if (event.event === 'tool_start') {
               setStatus(TOOL_STATUS[event.tool] ?? `Running ${event.tool}…`)
               setStreamText('') // text before a tool call is the model planning, not the answer
+              updateSteps([...collected, { id: event.id ?? newId(), tool: event.tool, detail: inputDetail(event.input), status: 'running' }])
             } else if (event.event === 'tool_end') {
               setStatus('Reading results…')
+              // Match by run id; without one, the oldest running call of the same tool.
+              const index = collected.findIndex((s) => (event.id ? s.id === event.id : s.tool === event.tool && s.status === 'running'))
+              if (index >= 0) {
+                const status = event.summary === 'failed' ? 'failed' : 'done'
+                updateSteps(collected.map((s, i) => (i === index ? { ...s, status, summary: event.summary } : s)))
+              }
             } else if (event.event === 'token') {
               setStatus('Writing answer…')
               setStreamText((t) => t + event.text)
@@ -403,12 +484,14 @@ export default function ChatWidget() {
         setSending(false)
         setStatus('')
         setStreamText('')
+        setSteps([])
       }
 
       const done = new Date().toISOString()
       const final = response as AgentResponse | null
       const reply: ChatMessage = final
-        ? { id: newId(), role: 'assistant', content: final.answer, createdAt: done, response: final }
+        ? { id: newId(), role: 'assistant', content: final.answer, createdAt: done, response: final,
+            steps: collected.map((s) => (s.status === 'running' ? { ...s, status: 'done' as const } : s)) }
         : { id: newId(), role: 'error', content: failure ?? 'The agent stream ended without an answer.', createdAt: done }
       const latest = chatHistory.list().find((c) => c.id === chat.id) ?? chat
       chat = { ...latest, updatedAt: done, messages: [...latest.messages, reply] }
@@ -740,6 +823,14 @@ export default function ChatWidget() {
                       </div>
                     </div>
                   ),
+                )}
+
+                {sending && steps.length > 0 && (
+                  <div className="flex justify-start">
+                    <div className="w-full max-w-[92%] rounded-2xl rounded-bl-md border border-line/60 bg-surface/60 px-4 py-3">
+                      <StepList steps={steps} />
+                    </div>
+                  </div>
                 )}
 
                 {sending && streamText && (

@@ -6,6 +6,15 @@ export type Tab = 'evidence' | 'ranking' | 'scenario' | 'data' | 'systems' | 'me
 export type GravityView = 'micro' | 'moon' | 'mars' | 'earth'
 export type Audience = 'engineer' | 'student'
 
+/** One tool call the agent made while answering, as shown in the chat. */
+export interface ChatStep {
+  id: string
+  tool: string
+  detail: string
+  status: 'running' | 'done' | 'failed'
+  summary?: string
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant' | 'error'
@@ -13,6 +22,7 @@ export interface ChatMessage {
   createdAt?: string
   response?: AgentResponse
   includedInputs?: boolean
+  steps?: ChatStep[]
 }
 
 const ISS_KPA = psiToKpa(14.7)

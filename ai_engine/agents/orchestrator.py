@@ -78,6 +78,28 @@ def _cite_urls(answer: str, evidence: list[EvidenceRecord]) -> str:
     return answer
 
 
+def _tool_summary(output: Any) -> str:
+    """A few words on what a tool returned, for the chat's live step list."""
+    data = getattr(output, "artifact", None)
+    if not isinstance(data, dict):
+        content = getattr(output, "content", output)
+        data = _parse_json(content) if isinstance(content, str) else content
+    if not isinstance(data, dict):
+        return "done"
+    if data.get("error") or data.get("status") == "error":
+        return "failed"
+    if data.get("status") == "unavailable":
+        return "no data available"
+    if isinstance(data.get("passed"), bool) and "checked_claims" in data:
+        return "claims supported by sources" if data["passed"] else "some claims not supported"
+    for key, noun in (("investigations", "investigation"), ("tests", "test"), ("rows", "row"),
+                      ("results", "result"), ("records", "passage")):
+        value = data.get(key)
+        if isinstance(value, list):
+            return f"{len(value)} {noun}{'' if len(value) == 1 else 's'} found"
+    return "done"
+
+
 def _answered_by(messages: list[Any]) -> str | None:
     """The model that wrote the final answer (with fallbacks it may differ from the configured one)."""
     for message in reversed(messages):
@@ -186,9 +208,12 @@ class AgentOrchestrator:
             ):
                 name = event.get("name", "")
                 if event.get("event") == "on_tool_start":
-                    yield {"event": "tool_start", "tool": name, "input": event.get("data", {}).get("input", {})}
+                    yield {"event": "tool_start", "id": event.get("run_id"), "tool": name,
+                           "input": event.get("data", {}).get("input", {})}
                 elif event.get("event") == "on_tool_end":
-                    yield {"event": "tool_end", "tool": name, "output": event.get("data", {}).get("output")}
+                    output = event.get("data", {}).get("output")
+                    yield {"event": "tool_end", "id": event.get("run_id"), "tool": name,
+                           "summary": _tool_summary(output), "output": output}
                 elif event.get("event") == "on_chat_model_stream":
                     chunk = event.get("data", {}).get("chunk")
                     text = _content_text(chunk) if chunk else ""
