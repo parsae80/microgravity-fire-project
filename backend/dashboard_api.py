@@ -58,6 +58,9 @@ EARTH_USE = {
     'SAME': 'Smoke detectors for other extreme environments, such as submarines and underwater laboratories.',
     'SAME-R': 'Smoke detectors for other extreme environments, such as submarines and underwater laboratories.',
     'DAFT': 'Particle instruments for challenging places such as submarines and underwater laboratories, where accurate smoke detection saves lives.',
+    'ACME-s-Flame': 'Understanding diffusion flames to improve the power, efficiency, emissions and reliability of engines and combustion devices.',
+    'SLICE': 'Cleaner, more efficient engines and industrial burners, and combustion systems designed for minimum emissions.',
+    'SPICE': 'Soot models and insights that could lead to better fuel formulations and combustion processes.',
     'DAFT-2': 'Particle instruments for challenging places such as submarines and underwater laboratories, where accurate smoke detection saves lives.',
 }
 

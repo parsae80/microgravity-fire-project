@@ -1,0 +1,43 @@
+---
+title: Smoke Point In Co-flow Experiment (PSI-107) – NASA PSI investigation page
+url: https://doi.org/10.60555/9kbh-e962
+document_id: psi-107-investigation
+investigation_id: SPICE
+source: NASA Physical Sciences Informatics
+---
+
+# Smoke Point In Co-flow Experiment (SPICE, PSI-107)
+
+Dataset DOI: 10.60555/9kbh-e962. Flight platform: International Space Station (ISS). Hardware: Microgravity Science Glovebox (MSG). Dates listed by PSI: ? to ?.
+
+## Objective
+
+The objective of SPICE is to better understand the complex process of combustion by observing flames in a microgravity environment aboard the International Space Station (ISS) and analogous ground experiments. Specific objectives were: (1) Identify the laminar smoke-point properties of non-buoyant jet diffusion flames under various co-flow conditions in microgravity. (2) Determine the effects of burner diameter and co-flow velocity on the luminous flame lengths and smoke points. (3) Quantify the sooting propensity of different fuels, such as ethylene, propane, and propylene mixtures. (4) Validate the correlation between luminous flame shape and residence time under microgravity conditions. (5) Investigate the impact of air and fuel flow rate variations on smoke point phenomena in space.
+
+## Approach
+
+The experimental setup in the microgravity science glovebox consisted of an apparatus with a flow duct with integrated nozzles, cameras, and fuel delivery systems. Fuels tested included methane, ethylene, propane, propylene, and propylene mixtures. Each flame was ignited in a controlled co-flow air environment, with burner diameters of 0.41 mm, 0.76 mm, and 1.6 mm and co-flow velocities ranging from 5.4 cm/s to 65 cm/s. Fuel flow rates were adjusted to identify the smoke point, marked by the flame's transition to emitting soot. Data such as flame lengths were recorded using still and video cameras. Measurements included flame height, radiative heat losses, and co-flow air velocity distributions. In total 526 flames were studied.
+
+## Hypothesis
+
+The research hypothesizes that by minimizing gravity-driven transport phenomena scientists can study the laminar smoke-point properties of non-buoyant jet diffusion flames. Flame properties are expected to differ significantly from those observed under normal gravity.
+
+## Research impacts
+
+(1) Will improve our understanding of soot formation mechanisms and help design safer spacecraft environments. (2) Will contribute to refining our computational models for predicting flame behaviors under non-buoyant conditions. (3) Will enhance our knowledge of soot generation (4) Could possibly provide insights to better fuel formulations and combustion processes.
+
+## Keywords
+
+Soot, Laminar diffusion flames, Emisssions, butane-lighter flame
+
+## Publications
+
+- Laminar Smoke Points in Coflow Measured Aboard the International Space Station — Dotson Keenan, Sunderland Peter, Yuan Zeng-Guang, Urban David (http://dx.doi.org/10.2514/6.2010-1105)
+- Scaling of Gas-Jet Flame Lengths in Elevated Gravity — Sunderland Peter B., Urban David L., Nayagam Vedha (https://doi.org/10.1007/978-1-4020-8682-3_22)
+- The Microgravity Science Glovebox (MSG), a Resource for Gravity-Dependent Phenomena Research on the International Space Station (ISS) — RA Spivey, LB Jeter, C Vonk (http://ntrs.nasa.gov/archive/nasa/casi.ntrs.nasa.gov/20070013892_2007012126.pdf)
+- The Microgravity Science Glovebox as a Platform for Exploration Research on the International Space Station — Spivey Reggie, Luz Paul (http://dx.doi.org/10.2514/6.2006-941)
+- A Combined Experimental and Computational Study of Soot Formation in Normal and Microgravity Conditions — Dobbins Richard R., Tinjero Jesse, Squeo Joseph, Zhao Xinyu, Hall Robert J., Colket Meredith B., Long Marshall B., Smooke Mitchell D. (http://dx.doi.org/10.1080/00102202.2022.2041621)
+- Shapes of nonbuoyant round hydrocarbon-fueled laminar-jet diffusion flames in still air — Aalburg C., Diez F.J., Faeth G.M., Sunderland P.B., Urban D.L., Yuan Z.-G. (http://dx.doi.org/10.1016/j.combustflame.2004.12.009)
+- Shapes of nonbuoyant round luminous hydrocarbon/air laminar jet diffusion flames — LIN K, FAETH G, SUNDERLAND P, URBAN D, YUAN Z (http://dx.doi.org/10.1016/s0010-2180(98)00100-x)
+- Smoke Points of Microgravity and Normal Gravity Coflow Diffusion — KT Dotson (https://drum.lib.umd.edu/items/e1cf9d1d-2c54-475a-a201-a57d3874011b)
+- Laminar smoke points of coflowing flames in microgravity — Dotson K.T., Sunderland P.B., Yuan Z.-G., Urban D.L. (https://doi.org/10.1016/j.firesaf.2011.08.002)

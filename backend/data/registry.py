@@ -81,11 +81,21 @@ _BASS_COMMON = dict(
     sensors=['video and still cameras', 'anemometer (duct air flow)', 'radiometer (flame output)',
              'mass flow controller (N2 suppressant)'],
 )
+# Saffire PSI pages: instruments on the Cygnus vehicle measure oxygen, carbon dioxide, heat, pressure and flame
+# growth, and two video cameras view the flame.
+_SAFFIRE_SENSORS = ['oxygen and carbon-dioxide sensors', 'heat and pressure sensors', 'two video cameras (flame growth)']
 _SAFFIRE_COMMON = dict(
-    platform='Cygnus', material='cabin_material', phase='solid',
+    platform='Cygnus', material='cabin_material', phase='solid', sensors=_SAFFIRE_SENSORS,
     sample_shape='Large flat samples in a flow duct inside the departed Cygnus vehicle',
 )
 _ACME = dict(platform='ISS', phase='gas')
+# ACME diagnostics, from the ACME Engineering Implementation Report (PSI-22 documents): five video cameras (color,
+# CH* and OH* imaging, soot pyrometry and soot volume fraction), radiometers, thermocouple rakes (2 type-K and 2 type-B
+# each) and thin-filament pyrometry with a crew-replaceable array of five SiC fibers.
+_ACME_SENSORS = ['five video cameras (color, CH* and OH* imaging, soot pyrometry)', 'radiometers',
+                 'thermocouple rakes (type K and B)', 'thin-filament pyrometry (5 SiC fibers)']
+_ACME_SPHERE = '6.35 mm porous stainless-steel spherical burner'
+_ACME_ENG = 'https://doi.org/10.60555/se5a-8c73'  # PSI-22: ACME Engineering Implementation Report
 
 REGISTRY = {item.investigation_id: item for item in [
     # --- Droplet flames (MDCA in the CIR) ---------------------------------------------------------
@@ -109,8 +119,9 @@ REGISTRY = {item.investigation_id: item for item in [
        notes='Four test groups (pure fuel, fuel mixture, convective flow, binary array), 30-60 tests each.',
        **_FLEX_COMMON),
     _i('CFI', 'Cool Flames Investigation', 'droplet', 'MDCA / CIR', ('prevention', 'suppression'),
-       phase='liquid', source_refs=[_CHALLENGE],
-       notes='Burning droplets of liquid fuel in the MDCA (challenge statement). ' + _VERIFY),
+       phase='liquid', source_refs=[_CHALLENGE], fuels=['n-dodecane', 'n-dodecane/iso-dodecane'],
+       sample_shape='Free-floating spherical fuel droplet in the MDCA', sensors=_FLEX_COMMON['sensors'],
+       notes='Burning droplets of liquid fuel in the MDCA (challenge statement); fuels from the PSI-39 table.'),
 
     # --- Solid and gas fuels in the SPICE flow duct (MSG) ------------------------------------------
     _i('BASS', 'Burning and Suppression of Solids', 'flow_duct', 'SPICE flow duct / MSG',
@@ -156,7 +167,8 @@ REGISTRY = {item.investigation_id: item for item in [
        objective='Determine the point at which gas-jet flames (like a butane-lighter flame) begin to emit soot in '
                  'microgravity, because soot dominates the heat a fire emits.',
        fuels=['propylene', 'propane', 'ethylene', 'fuel mixtures'],
-       sample_shape='Laminar gas-jet flame from a nozzle in co-flowing air',
+       sample_shape='Laminar gas-jet flame from a 0.41, 0.76 or 1.6 mm nozzle in co-flowing air (5.4-65 cm/s)',
+       sensors=['Nikon D100 still camera (top window)', 'video camera (via a 45° mirror)', 'thermopile radiometer'],
        measurement_types=['laminar smoke point', 'flame shape', 'flame stabilization height', 'temperature field'],
        varied_vars=['fuel', 'nozzle diameter', 'co-flow velocity'],
        notes='About 250 tests; more than 70 smoke points identified.'),
@@ -165,7 +177,8 @@ REGISTRY = {item.investigation_id: item for item in [
        objective='Characterize the structure and base of coflow diffusion flames from attached to lifted '
                  'conditions and identify liftoff velocity limits; precursor to ACME CLD Flame.',
        fuels=['methane', 'ethylene', 'nitrogen-diluted methane and ethylene'],
-       sample_shape='Coflow laminar diffusion flame from a burner nozzle in air',
+       sample_shape='Coflow laminar diffusion flame from 0.4-3.2 mm burner tubes (SPICE nozzles plus new 2.1 and 3.2 mm tubes)',
+       sensors=['video camera', 'upgraded Nikon still camera with blue-green filter', 'ceramic pyrometry fiber'],
        measurement_types=['flame structure', 'flame base / stabilization', 'liftoff velocity limits'],
        varied_vars=['fuel and dilution', 'burner diameter', 'flow conditions'],
        fixed_vars=['oxidizer: coflowing air']),
@@ -209,12 +222,16 @@ REGISTRY = {item.investigation_id: item for item in [
        source_refs=[_CHALLENGE, _OVERVIEW],
        objective='Study materials flammability in still atmospheres as a function of material properties, while '
                  'burning gaseous fuels.',
+       fuels=['ethylene', 'methane', 'ethylene diluted 50% with nitrogen'],
+       sample_shape='Flat porous gas burner, 25 or 50 mm outlet, standing in for a burning solid surface',
+       sensors=_ACME_SENSORS[:2] + ['burner thermocouples', 'two heat-flux transducers in the burner face'],
+       varied_vars=['ambient O₂ (21-40%)', 'chamber pressure', 'fuel and its nitrogen dilution', 'burner size (25 or 50 mm)'],
        **_ACME),
     _i('ACME-CFI-G', 'ACME Cool Flames Investigation with Gases', 'gaseous', 'ACME / CIR', ('prevention',),
        o2='burner_supplied', source_refs=[_CHALLENGE],
        objective='Study cool flames with an inside-out spherical flame: an O2-N2 mixture of up to 85% oxygen flows '
                  'from a spherical burner into a chamber of nitrogen and a flammable gas such as propane.',
-       fuels=['propane (example)'], sample_shape='Spherical porous burner (inside-out flame)',
+       fuels=['propane (example)'], sample_shape=_ACME_SPHERE + ' (normal and inside-out flames)', sensors=_ACME_SENSORS,
        design_conditions='Normal flames: ambient O2 18-40% at 0.5-3 bar. Inverse flames: burner-supplied O2 up to 85% '
                          '(highest O2 of any microgravity test in PSI).',
        notes='Normal flames burn fuel in an O2/N2 atmosphere (ambient oxygen). Inverse flames feed O2 from the burner '
@@ -222,20 +239,32 @@ REGISTRY = {item.investigation_id: item for item in [
     _i('ACME-E-FIELD', 'ACME Electric-Field Effects on Laminar Diffusion Flames', 'gaseous', 'ACME / CIR',
        ('prevention',), source_refs=[_CHALLENGE],
        objective='Use an electric field acting on the ions in flames to mimic partial gravity.',
+       fuels=['methane', 'ethylene'],
+       sample_shape='Coflow burner (2.16 mm fuel tube in a 25 mm air tube), then a 2.1 mm gas-jet burner, with an applied electric field',
+       sensors=_ACME_SENSORS + ['ion-current measurement'],
+       varied_vars=['electric-field voltage', 'fuel and flow rate', 'burner (coflow or gas jet)'],
        notes='Electric field emulates buoyancy; this is not direct partial-gravity data.', **_ACME),
     _i('ACME-CLD', 'ACME Coflow Laminar Diffusion Flame', 'gaseous', 'ACME / CIR', ('prevention',),
        source_refs=[_SLICE], fuels=('methane', 'ethylene'),
        objective='Characterize weak coflow diffusion flames of methane and ethylene (flame shape, lift-off height, '
                  'temperature, extinction limits and sooting) as velocity and fuel dilution change, to test '
                  'computational models (PSI-21).',
+       sample_shape='Coflow burner: 2.16 mm fuel tube inside a 25 mm coflow tube with a honeycomb outlet',
+       sensors=_ACME_SENSORS, varied_vars=['fuel velocity', 'fuel dilution with nitrogen'],
        notes='SLICE, run in the SPICE flow duct, was its precursor. PSI gives results per test day.', **_ACME),
     _i('ACME-Flame-Design', 'ACME Flame Design', 'gaseous', 'ACME / CIR', ('prevention',),
        objective='Find the soot-inception limits of normal and inverse spherical diffusion flames of ethylene and '
                  'methane, and how flow rate, stoichiometry, inert dilution (N₂ or CO₂) and pressure change flame '
                  'temperature, size and soot (PSI-10).',
+       sample_shape=_ACME_SPHERE + ' (normal and inverse flames)', sensors=_ACME_SENSORS,
+       varied_vars=['flow rate', 'stoichiometric mixture fraction (Zst)', 'inert dilution (N₂ or CO₂)', 'pressure'],
        notes='One of the six ACME experiments; "inverse" flames have oxidizer flowing from the burner into fuel.', **_ACME),
     _i('ACME-s-Flame', 'ACME Structure and Response of Spherical Diffusion Flames', 'gaseous', 'ACME / CIR',
-       ('prevention',), notes='One of the six ACME experiments. ' + _VERIFY, **_ACME),
+       ('prevention',), source_refs=[_ACME_ENG],
+       fuels=['ethylene', 'methane', 'hydrogen', 'hydrogen/methane'], sample_shape=_ACME_SPHERE + ' (normal and inverse flames)',
+       sensors=_ACME_SENSORS, varied_vars=['fuel and oxygen concentrations', 'normal or inverse flame', 'flow rate'],
+       notes='One of the six ACME experiments; fuels from the PSI-23 table, burner and sensors from the ACME '
+             'Engineering Implementation Report.', **_ACME),
 
     # --- Smoke and aerosol detection --------------------------------------------------------------
     _i('SAME', 'Smoke Aerosol Measurement Experiment', 'detection', 'SAME / MSG', ('detection',), material='cabin_material',
@@ -253,6 +282,7 @@ REGISTRY = {item.investigation_id: item for item in [
        objective='Reflight of SAME, with results compared against ground tests that used a reference '
                  'particle-sizing instrument.',
        fuels=['Teflon', 'Kapton', 'cotton', 'silicone rubber', 'Pyrell'],
+       sample_shape='Material samples heated below ignition by an electric heater; airflow quiescent to 8 cm/s, smoke aged 11-800 s',
        sensors=['thermal precipitator (TEM samples)', 'aerosol instruments', 'commercial smoke detector',
                 'ISS and Shuttle smoke detectors'],
        measurement_types=['particle number concentration', 'diameter concentration', 'mass concentration'],
@@ -261,12 +291,17 @@ REGISTRY = {item.investigation_id: item for item in [
        ('detection',), material='none', source_refs=[_DAFT, _OVERVIEW, _CHALLENGE],
        objective='Check that a modified P-Trak ultrafine particle counter works in microgravity before SAME, and '
                  'characterize dust particles in the ISS air.',
-       sensors=['P-Trak ultrafine particle counter (isopropyl-alcohol condensation)'],
+       fuels=['Arizona Road Dust (ARD fine) test dust'],
+       sample_shape='Test-dust aerosol made with ISS nitrogen, plus cabin air sampled near racks and in Node 1',
+       sensors=['P-Trak ultrafine particle counter (isopropyl-alcohol condensation)', 'DustTrak aerosol monitor'],
+       varied_vars=['instrument (modified P-Trak or DustTrak)', 'sampled location on the ISS'],
        measurement_types=['ultrafine particle counts', 'background dust levels'],
        notes='Average particle sizes were larger on orbit than on Earth.'),
     _i('DAFT-2', 'Dust and Aerosol Measurement Feasibility Test 2', 'detection', 'P-Trak particle counter',
        ('detection',), material='none', source_refs=[_DAFT, _CHALLENGE],
-       sensors=['P-Trak ultrafine particle counter'], notes='Second DAFT run. ' + _VERIFY),
+       sensors=['P-Trak ultrafine particle counter'], fuels=['Arizona Road Dust (ARD fine) test dust'],
+       sample_shape='Test-dust aerosol and ISS cabin air',
+       notes='Second DAFT run; PSI-47 covers both DAFT and DAFT-2.'),
 
     # --- Current and future (partial-gravity) experiments: no PSI data yet -------------------------
     _i('FM2', 'Flammability of Materials on the Moon', 'flow_duct', 'Sealed autonomous chamber', ('prevention',),
