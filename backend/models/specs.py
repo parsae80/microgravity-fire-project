@@ -16,7 +16,9 @@ SPECS = [
     ModelSpec('droplet_k','Droplet d²-law K','droplet','regression','k_mm2_s','mm²/s'),
     ModelSpec('flow_burned','Flow-duct burned outcome','flow_duct','classification','outcome_burned',None),
     ModelSpec('flow_spread','Flow-duct spread rate','flow_duct','regression','spread_rate_mm_s','mm/s'),
-    ModelSpec('gaseous_burned','Gaseous burned outcome','gaseous','classification','outcome_burned',None),
+    # Every CFI-G flame burned, so 'burned' carries no information; whether the flame self-extinguished before the
+    # fuel flow was stopped does (PSI-159 'Self-ext or flow term' column).
+    ModelSpec('gaseous_extinguished','Gas-flame self-extinction (ACME CFI-G)','gaseous','classification','outcome_extinguished',None),
     ModelSpec('spacecraft_spread','Spacecraft-scale spread rate','spacecraft_scale','regression','spread_rate_mm_s','mm/s'),
 ]
 
@@ -24,8 +26,11 @@ def specs_for(family: str) -> list[ModelSpec]:
     return [s for s in SPECS if s.family == family]
 
 
-# Fuels a model was trained on, encoded as numeric features. FLEX burned only methanol and heptane.
-FUEL_FEATURES = {'fuel_is_heptane': {'heptane': 1.0, 'n-heptane': 1.0, 'methanol': 0.0}}
+# Fuels a model was trained on, encoded as numeric features. FLEX burned only methanol and heptane;
+# ACME CFI-G burned butane, propane and ethane (butane is the baseline).
+FUEL_FEATURES = {'fuel_is_heptane': {'heptane': 1.0, 'n-heptane': 1.0, 'methanol': 0.0},
+                 'fuel_is_propane': {'propane': 1.0, 'butane': 0.0, 'ethane': 0.0},
+                 'fuel_is_ethane': {'ethane': 1.0, 'butane': 0.0, 'propane': 0.0}}
 
 
 def add_derived_features(df):

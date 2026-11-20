@@ -23,7 +23,8 @@ FEATURE_CANDIDATES={
     # FLEX extinction depends strongly on the suppressant (CO2, He) and on the fuel, not only on O2 and pressure.
     'droplet':['x_o2','x_co2','x_he','pressure_kpa','d0_mm','fuel_is_heptane'],
     'flow_duct':['x_o2','pressure_kpa','flow_cm_s','thickness_mm'],
-    'gaseous':['x_o2','pressure_kpa','flow_cm_s'],
+    # ACME CFI-G normal flames: ambient O2, pressure, fuel flow from the burner, fuel fraction in that flow, fuel type.
+    'gaseous':['x_o2','pressure_kpa','fuel_flow_mg_s','fuel_fraction','fuel_is_propane','fuel_is_ethane'],
     'spacecraft_scale':['x_o2','pressure_kpa','flow_cm_s','thickness_mm'],
 }
 

@@ -133,20 +133,44 @@
   },
   {
     "spec": {
-      "id": "gaseous_burned",
-      "label": "Gaseous burned outcome",
+      "id": "gaseous_extinguished",
+      "label": "Gas-flame self-extinction (ACME CFI-G)",
       "family": "gaseous",
       "kind": "classification",
-      "target": "outcome_burned",
+      "target": "outcome_extinguished",
       "units": null
     },
-    "status": "not_trained",
-    "n_rows": 0,
-    "metrics": null,
-    "chosen_variant": null,
+    "status": "trained",
+    "n_rows": 132,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 41,
+        "calibration_n": 21,
+        "test_accuracy": 0.8048780487804879,
+        "test_roc_auc": 0.843915343915344,
+        "test_average_precision": 0.9092072549765702
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 11,
+        "roc_auc": 0.8088235294117647,
+        "passed": true,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
     "limitations": [
-      "Fewer than 12 sourced complete microgravity rows."
-    ]
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "leave-one-session-out",
+      "n_sessions": 11,
+      "roc_auc": 0.8088235294117647,
+      "passed": true,
+      "rule": "ROC-AUC >= 0.7"
+    }
   },
   {
     "spec": {

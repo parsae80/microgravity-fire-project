@@ -39,6 +39,12 @@ const HE: Field = {
   toDisplay: (v) => v * 100, fromDisplay: (v) => v / 100,
 }
 const FLOW: Field = { key: 'flow_cm_s', label: 'Airflow', kind: 'number', unit: 'cm/s', step: 1 }
+// ACME CFI-G burner inputs: fuel mass flow and the fuel's mole fraction in the burner flow (rest nitrogen).
+const FUEL_FLOW: Field = { key: 'fuel_flow_mg_s', label: 'Fuel flow from burner', kind: 'number', unit: 'mg/s', step: 0.1 }
+const FUEL_FRAC: Field = {
+  key: 'fuel_fraction', label: 'Fuel in burner flow', kind: 'number', unit: '%', step: 1,
+  toDisplay: (v) => v * 100, fromDisplay: (v) => v / 100,
+}
 const DIR: Field = {
   key: 'flow_direction', label: 'Flow direction', kind: 'select', options: ['opposed', 'concurrent', 'none'],
 }
@@ -49,16 +55,19 @@ const DENS: Field = { key: 'density_kg_m3', label: 'Material density', kind: 'nu
 const FIELDS: Record<ModelFamily, Field[]> = {
   droplet: [FUEL, O2, P, CO2, HE, D0],
   flow_duct: [FUEL, O2, P, FLOW, DIR, THICK, DENS],
-  gaseous: [FUEL, O2, P, FLOW],
+  gaseous: [FUEL, O2, P, FUEL_FLOW, FUEL_FRAC],
   spacecraft_scale: [FUEL, O2, P, FLOW, THICK, DENS],
 }
 
 const FAMILY_LABELS: Record<ModelFamily, string> = {
   droplet: 'Droplet (FLEX, FLEX-2, CFI)',
   flow_duct: 'Flow duct (BASS, BASS-II, SPICE, SLICE)',
-  gaseous: 'Gaseous (ACME)',
+  gaseous: 'Gas flames (ACME CFI-G)',
   spacecraft_scale: 'Spacecraft-scale (Saffire)',
 }
+
+// Fuels each trained model was fitted on (backend/models/specs.py FUEL_FEATURES); other fuels cannot be predicted.
+const MODEL_FUELS: Partial<Record<ModelFamily, string[]>> = { droplet: ['heptane', 'methanol'], gaseous: ['butane', 'ethane', 'propane'] }
 
 const num = (v: InputValue | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
@@ -76,6 +85,7 @@ const WHAT_IFS: { id: string; label: string; requires: string; apply: (i: Inputs
   { id: 'co2', label: 'Dilute with 10% CO₂', requires: 'x_co2', apply: (i) => dilute(i, 'x_co2', 0.1) },
   { id: 'he', label: 'Dilute with 10% He', requires: 'x_he', apply: (i) => dilute(i, 'x_he', 0.1) },
   { id: 'flow', label: 'Halve airflow', requires: 'flow_cm_s', apply: (i) => ({ ...i, flow_cm_s: num(i.flow_cm_s) * 0.5 }) },
+  { id: 'fuel', label: 'Halve fuel flow', requires: 'fuel_flow_mg_s', apply: (i) => ({ ...i, fuel_flow_mg_s: num(i.fuel_flow_mg_s) * 0.5 }) },
   { id: 'o2', label: 'Lower O₂ by 3 points', requires: 'x_o2', apply: (i) => ({ ...i, x_o2: Math.max(0.01, num(i.x_o2) - 0.03) }) },
 ]
 
@@ -98,7 +108,7 @@ export default function FireSandbox() {
       .investigations(family)
       .then((rows) => {
         if (!alive) return
-        const all = Array.from(new Set(rows.flatMap((r) => r.fuels))).sort()
+        const all = MODEL_FUELS[family] ?? Array.from(new Set(rows.filter((r) => r.family === family).flatMap((r) => r.fuels))).sort()
         setFuels(all)
         if (!useAppStore.getState().inputs[family].fuel_name && all.length) setInputs(family, { fuel_name: all[0] })
       })
