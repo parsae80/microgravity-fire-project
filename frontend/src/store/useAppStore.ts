@@ -21,7 +21,7 @@ const ISS_KPA = psiToKpa(14.7)
 export const DEFAULT_INPUTS: Record<ModelFamily, Inputs> = {
   droplet: { fuel_name: null, x_o2: 0.21, pressure_kpa: ISS_KPA, x_co2: 0, x_he: 0, d0_mm: 3 },
   flow_duct: {
-    fuel_name: null,
+    fuel_name: 'pmma',
     x_o2: 0.21,
     pressure_kpa: ISS_KPA,
     flow_cm_s: 10,
@@ -29,7 +29,10 @@ export const DEFAULT_INPUTS: Record<ModelFamily, Inputs> = {
     thickness_mm: 1,
     density_kg_m3: null,
   },
-  gaseous: { fuel_name: null, x_o2: 0.21, pressure_kpa: ISS_KPA, flow_cm_s: 10 },
+  gaseous: { fuel_name: 'propane', x_o2: 0.21, pressure_kpa: ISS_KPA, fuel_flow_mg_s: 1, fuel_fraction: 0.3 },
+  // Typical CFI-G inverse flame: 85% O2 from the burner into ethane/N2 (median ethane test).
+  oxygen_fed: { fuel_name: 'ethane', burner_x_o2: 0.85, pressure_kpa: ISS_KPA, fuel_fraction: 0.2, o2_flow_mg_s: 3.7,
+    adiabatic_flame_temp_k: 2760, stoichiometric_mixture_fraction: 0.53 },
   spacecraft_scale: {
     fuel_name: null,
     x_o2: 0.21,

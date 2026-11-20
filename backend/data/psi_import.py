@@ -20,6 +20,7 @@ from pathlib import Path
 import pandas as pd
 
 from backend.config import BASE_DIR
+from backend.data.registry import psi_source_links
 
 EXPERIMENTS_DIR = BASE_DIR / 'data' / 'nasa_psi' / 'experiments'
 RAW_DIR = EXPERIMENTS_DIR / 'raw'
@@ -1216,6 +1217,10 @@ def write(name: str, raw_dir: Path = RAW_DIR, out_dir: Path = OUT_DIR) -> list[R
     out_dir.mkdir(parents=True, exist_ok=True)
     reports = []
     for df, report in CONVERTERS[name](raw_dir):
+        links = psi_source_links(report.psi_id)
+        df['source_file'] = report.source_file
+        df['source_url'] = links.get('url', '')
+        df['psi_record_url'] = links.get('psi_record_url', '')
         df.to_csv(out_dir / report.source_file, index=False)  # same name as the raw PSI file
         reports.append(report)
     return reports

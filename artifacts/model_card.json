@@ -85,23 +85,40 @@
   {
     "spec": {
       "id": "flow_burned",
-      "label": "Flow-duct burned outcome",
+      "label": "Solid burned or not (BASS-II)",
       "family": "flow_duct",
       "kind": "classification",
       "target": "outcome_burned",
       "units": null
     },
-    "status": "insufficient_skill",
+    "status": "low_confidence",
     "n_rows": 47,
-    "metrics": null,
-    "chosen_variant": null,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 6,
+        "calibration_n": 11,
+        "test_accuracy": 0.3333333333333333,
+        "test_roc_auc": null,
+        "test_average_precision": null
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 13,
+        "roc_auc": 0.5934959349593495,
+        "passed": false,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
     "limitations": [
-      "Grouped cross-validation did not meet the publication rule (ROC-AUC >= 0.7); no model is served."
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
     ],
     "cross_validation": {
       "scheme": "leave-one-session-out",
       "n_sessions": 13,
-      "roc_auc": 0.5894308943089431,
+      "roc_auc": 0.5934959349593495,
       "passed": false,
       "rule": "ROC-AUC >= 0.7"
     }
@@ -109,44 +126,292 @@
   {
     "spec": {
       "id": "flow_spread",
-      "label": "Flow-duct spread rate",
+      "label": "Flame spread rate, PMMA sheets (BASS-II)",
       "family": "flow_duct",
       "kind": "regression",
       "target": "spread_rate_mm_s",
       "units": "mm/s"
     },
-    "status": "insufficient_skill",
-    "n_rows": 18,
-    "metrics": null,
-    "chosen_variant": null,
+    "status": "trained",
+    "n_rows": 39,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 20,
+        "calibration_n": 6,
+        "test_mae": 0.023785329671338718,
+        "baseline_mae": 0.01980269230769231
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 7,
+        "mae": 0.01699442106155979,
+        "baseline_mae": 0.0235680473372781,
+        "passed": true,
+        "rule": "MAE at least 10% below the always-mean baseline"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
     "limitations": [
-      "Grouped cross-validation did not meet the publication rule (MAE at least 10% below the always-mean baseline); no model is served."
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
     ],
     "cross_validation": {
       "scheme": "leave-one-session-out",
       "n_sessions": 7,
-      "mae": 0.023821434078801367,
-      "baseline_mae": 0.02135185185185185,
-      "passed": false,
+      "mae": 0.01699442106155979,
+      "baseline_mae": 0.0235680473372781,
+      "passed": true,
       "rule": "MAE at least 10% below the always-mean baseline"
     }
   },
   {
     "spec": {
-      "id": "gaseous_burned",
-      "label": "Gaseous burned outcome",
+      "id": "gaseous_extinguished",
+      "label": "Gas-flame self-extinction (ACME CFI-G)",
       "family": "gaseous",
       "kind": "classification",
-      "target": "outcome_burned",
+      "target": "outcome_extinguished",
       "units": null
     },
-    "status": "not_trained",
-    "n_rows": 0,
-    "metrics": null,
-    "chosen_variant": null,
+    "status": "trained",
+    "n_rows": 132,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 41,
+        "calibration_n": 21,
+        "test_accuracy": 0.8048780487804879,
+        "test_roc_auc": 0.843915343915344,
+        "test_average_precision": 0.9092072549765702
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 11,
+        "roc_auc": 0.8088235294117647,
+        "passed": true,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
     "limitations": [
-      "Fewer than 12 sourced complete microgravity rows."
-    ]
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "leave-one-session-out",
+      "n_sessions": 11,
+      "roc_auc": 0.8088235294117647,
+      "passed": true,
+      "rule": "ROC-AUC >= 0.7"
+    }
+  },
+  {
+    "spec": {
+      "id": "droplet_d_ext",
+      "label": "Droplet extinction diameter (FLEX)",
+      "family": "droplet",
+      "kind": "regression",
+      "target": "d_ext_mm",
+      "units": "mm"
+    },
+    "status": "trained",
+    "n_rows": 196,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 39,
+        "calibration_n": 37,
+        "test_mae": 0.4233949097583694,
+        "baseline_mae": 0.8342200854700854
+      },
+      "grouped_cross_validation": {
+        "scheme": "5-fold grouped by session",
+        "n_sessions": 71,
+        "mae": 0.4354701404363174,
+        "baseline_mae": 0.8562359433569346,
+        "passed": true,
+        "rule": "MAE at least 10% below the always-mean baseline"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "5-fold grouped by session",
+      "n_sessions": 71,
+      "mae": 0.4354701404363174,
+      "baseline_mae": 0.8562359433569346,
+      "passed": true,
+      "rule": "MAE at least 10% below the always-mean baseline"
+    }
+  },
+  {
+    "spec": {
+      "id": "droplet_burn_time",
+      "label": "Droplet burn time (FLEX)",
+      "family": "droplet",
+      "kind": "regression",
+      "target": "burn_time_s",
+      "units": "s"
+    },
+    "status": "trained",
+    "n_rows": 259,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 49,
+        "calibration_n": 53,
+        "test_mae": 3.7271344048779693,
+        "baseline_mae": 4.906496815286624
+      },
+      "grouped_cross_validation": {
+        "scheme": "5-fold grouped by session",
+        "n_sessions": 80,
+        "mae": 4.486382256651473,
+        "baseline_mae": 5.960270717490794,
+        "passed": true,
+        "rule": "MAE at least 10% below the always-mean baseline"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "5-fold grouped by session",
+      "n_sessions": 80,
+      "mae": 4.486382256651473,
+      "baseline_mae": 5.960270717490794,
+      "passed": true,
+      "rule": "MAE at least 10% below the always-mean baseline"
+    }
+  },
+  {
+    "spec": {
+      "id": "droplet_disrupted",
+      "label": "Droplet breakup (FLEX)",
+      "family": "droplet",
+      "kind": "classification",
+      "target": "outcome_disrupted",
+      "units": null
+    },
+    "status": "trained",
+    "n_rows": 261,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 50,
+        "calibration_n": 53,
+        "test_accuracy": 0.84,
+        "test_roc_auc": 0.7386363636363636,
+        "test_average_precision": 0.42504152823920266
+      },
+      "grouped_cross_validation": {
+        "scheme": "5-fold grouped by session",
+        "n_sessions": 80,
+        "roc_auc": 0.8659311562224183,
+        "passed": true,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "5-fold grouped by session",
+      "n_sessions": 80,
+      "roc_auc": 0.8659311562224183,
+      "passed": true,
+      "rule": "ROC-AUC >= 0.7"
+    }
+  },
+  {
+    "spec": {
+      "id": "oxygen_fed_extinguished",
+      "label": "Oxygen-fed flame self-extinction (ACME CFI-G)",
+      "family": "oxygen_fed",
+      "kind": "classification",
+      "target": "outcome_extinguished",
+      "units": null
+    },
+    "status": "trained",
+    "n_rows": 139,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 25,
+        "calibration_n": 37,
+        "test_accuracy": 0.68,
+        "test_roc_auc": 0.3382352941176471,
+        "test_average_precision": 0.26506028383026464
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 12,
+        "roc_auc": 0.835674755214985,
+        "passed": true,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "leave-one-session-out",
+      "n_sessions": 12,
+      "roc_auc": 0.835674755214985,
+      "passed": true,
+      "rule": "ROC-AUC >= 0.7"
+    }
+  },
+  {
+    "spec": {
+      "id": "oxygen_fed_sooty",
+      "label": "Oxygen-fed flame is sooty (ACME CFI-G)",
+      "family": "oxygen_fed",
+      "kind": "classification",
+      "target": "outcome_sooty",
+      "units": null
+    },
+    "status": "trained",
+    "n_rows": 91,
+    "metrics": {
+      "grouped_holdout": {
+        "test_n": 20,
+        "calibration_n": 11,
+        "test_accuracy": 0.9,
+        "test_roc_auc": 0.6078431372549019,
+        "test_average_precision": 0.4658119658119658
+      },
+      "grouped_cross_validation": {
+        "scheme": "leave-one-session-out",
+        "n_sessions": 11,
+        "roc_auc": 0.8463983050847458,
+        "passed": true,
+        "rule": "ROC-AUC >= 0.7"
+      }
+    },
+    "chosen_variant": "raw_initial_conditions",
+    "limitations": [
+      "Simple linear baseline; validate scientific appropriateness before operational use.",
+      "Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.",
+      "No external independent experimental validation performed."
+    ],
+    "cross_validation": {
+      "scheme": "leave-one-session-out",
+      "n_sessions": 11,
+      "roc_auc": 0.8463983050847458,
+      "passed": true,
+      "rule": "ROC-AUC >= 0.7"
+    }
   },
   {
     "spec": {
@@ -158,7 +423,7 @@
       "units": "mm/s"
     },
     "status": "not_trained",
-    "n_rows": 0,
+    "n_rows": 2,
     "metrics": null,
     "chosen_variant": null,
     "limitations": [

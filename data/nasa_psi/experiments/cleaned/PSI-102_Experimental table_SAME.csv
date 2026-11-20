@@ -1,9 +1,9 @@
-test_id,investigation_id,record_type,series_id,source_ref,fuel_name,flow_cm_s,weight_loss_rate_mg_min,aging_min,conditions_as_reported
-SAME-1,SAME,test,Teflon,"PSI-102, experimental table, SAME sample 1 (Teflon)",teflon,5.0,2.0,1.0,
-SAME-2,SAME,test,Teflon,"PSI-102, experimental table, SAME sample 2 (Teflon)",teflon,5.0,1.0,1.0,
-SAME-3,SAME,test,Teflon,"PSI-102, experimental table, SAME sample 3 (Teflon)",teflon,5.0,2.0,20.0,
-SAME-4,SAME,test,Teflon,"PSI-102, experimental table, SAME sample 4 (Teflon)",teflon,10.0,2.0,1.0,
-SAME-5,SAME,condition_summary,Kapton,"PSI-102, experimental table, SAME sample 5 (Kapton)",kapton,,,,same conditions as samples 1-4
-SAME-6,SAME,condition_summary,Silicone Rubber,"PSI-102, experimental table, SAME sample 6 (Silicone Rubber)",silicone rubber,,,,same conditions as samples 1-4
-SAME-7,SAME,condition_summary,Lampwick,"PSI-102, experimental table, SAME sample 7 (Lampwick)",lampwick,,,,same conditions as samples 1-4
-SAME-8,SAME,condition_summary,Dibutyl Phthalate,"PSI-102, experimental table, SAME sample 8 (Dibutyl Phthalate)",dibutyl phthalate,,,,same conditions as samples 1-4
+test_id,investigation_id,record_type,series_id,source_ref,fuel_name,flow_cm_s,weight_loss_rate_mg_min,aging_min,conditions_as_reported,source_file,source_url,psi_record_url
+SAME-1,SAME,test,Teflon,"PSI-102, experimental table, SAME sample 1 (Teflon)",teflon,5.0,2.0,1.0,,PSI-102_Experimental table_SAME.csv,https://doi.org/10.60555/gd4k-8h62,https://psi.nasa.gov/physci/repo/data/investigations/PSI-102
+SAME-2,SAME,test,Teflon,"PSI-102, experimental table, SAME sample 2 (Teflon)",teflon,5.0,1.0,1.0,,PSI-102_Experimental table_SAME.csv,https://doi.org/10.60555/gd4k-8h62,https://psi.nasa.gov/physci/repo/data/investigations/PSI-102
+SAME-3,SAME,test,Teflon,"PSI-102, experimental table, SAME sample 3 (Teflon)",teflon,5.0,2.0,20.0,,PSI-102_Experimental table_SAME.csv,https://doi.org/10.60555/gd4k-8h62,https://psi.nasa.gov/physci/repo/data/investigations/PSI-102
+SAME-4,SAME,test,Teflon,"PSI-102, experimental table, SAME sample 4 (Teflon)",teflon,10.0,2.0,1.0,,PSI-102_Experimental table_SAME.csv,https://doi.org/10.60555/gd4k-8h62,https://psi.nasa.gov/physci/repo/data/investigations/PSI-102
+SAME-5,SAME,condition_summary,Kapton,"PSI-102, experimental table, SAME sample 5 (Kapton)",kapton,,,,same conditions as samples 1-4,PSI-102_Experimental table_SAME.csv,https://doi.org/10.60555/gd4k-8h62,https://psi.nasa.gov/physci/repo/data/investigations/PSI-102
+SAME-6,SAME,condition_summary,Silicone Rubber,"PSI-102, experimental table, SAME sample 6 (Silicone Rubber)",silicone rubber,,,,same conditions as samples 1-4,PSI-102_Experimental table_SAME.csv,https://doi.org/10.60555/gd4k-8h62,https://psi.nasa.gov/physci/repo/data/investigations/PSI-102
+SAME-7,SAME,condition_summary,Lampwick,"PSI-102, experimental table, SAME sample 7 (Lampwick)",lampwick,,,,same conditions as samples 1-4,PSI-102_Experimental table_SAME.csv,https://doi.org/10.60555/gd4k-8h62,https://psi.nasa.gov/physci/repo/data/investigations/PSI-102
+SAME-8,SAME,condition_summary,Dibutyl Phthalate,"PSI-102, experimental table, SAME sample 8 (Dibutyl Phthalate)",dibutyl phthalate,,,,same conditions as samples 1-4,PSI-102_Experimental table_SAME.csv,https://doi.org/10.60555/gd4k-8h62,https://psi.nasa.gov/physci/repo/data/investigations/PSI-102

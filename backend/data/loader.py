@@ -8,16 +8,17 @@ from dataclasses import dataclass, field, asdict
 from functools import lru_cache
 from pathlib import Path
 import math
+import re
 import pandas as pd
 from backend.config import DATA_DIR, PSI_TO_KPA, ATM_TO_KPA
-from backend.data.registry import REGISTRY
+from backend.data.registry import REGISTRY, psi_source_links
 
 # record_type: 'test' (one experiment run) or a summary row such as 'test_day', 'condition_summary',
 # 'session' or 'maintenance'. Only 'test' rows count as tests.
-COLUMNS = ['test_id','investigation_id','series_id','record_type','source_ref','family','hardware','platform','fuel_name','fuel_phase','material_class','x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','flow_direction','d0_mm','thickness_mm','density_kg_m3','gravity_g','oxygen_location','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s']
-NUMERIC = ['x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','d0_mm','thickness_mm','density_kg_m3','gravity_g','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s']
-FRACTIONS = ['x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe']
-NONNEGATIVE = ['pressure_kpa','d0_mm','thickness_mm','density_kg_m3','gravity_g','k_mm2_s','spread_rate_mm_s']
+COLUMNS = ['test_id','investigation_id','series_id','record_type','source_ref','source_file','source_url','psi_record_url','family','hardware','platform','fuel_name','fuel_phase','material_class','x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','flow_direction','d0_mm','thickness_mm','density_kg_m3','gravity_g','oxygen_location','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s','fuel_flow_mg_s','fuel_fraction','d_ext_mm','o2_flow_mg_s','burn_time_s','flow_cm_s_values','spread_rate_mm_s_values','test_end','flame_color','adiabatic_flame_temp_k','stoichiometric_mixture_fraction']
+NUMERIC = ['x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','pressure_kpa','flow_cm_s','d0_mm','thickness_mm','density_kg_m3','gravity_g','outcome_burned','outcome_extinguished','k_mm2_s','spread_rate_mm_s','fuel_flow_mg_s','fuel_fraction','d_ext_mm','o2_flow_mg_s','burn_time_s','adiabatic_flame_temp_k','stoichiometric_mixture_fraction']
+FRACTIONS = ['x_o2','burner_x_o2','x_co2','x_he','x_n2','x_ar','x_xe','fuel_fraction','stoichiometric_mixture_fraction']
+NONNEGATIVE = ['adiabatic_flame_temp_k','fuel_flow_mg_s','o2_flow_mg_s','d_ext_mm','burn_time_s','pressure_kpa','d0_mm','thickness_mm','density_kg_m3','gravity_g','k_mm2_s','spread_rate_mm_s']
 
 @dataclass(frozen=True)
 class ProvenanceEntry:
@@ -93,6 +94,13 @@ def _parse_tests(directory: Path) -> TestCollection:
                 provenance.append(ProvenanceEntry(str(path),'legacy_column','pressure_k interpreted as pressure_kpa',int(df['pressure_kpa'].notna().sum())))
         for col in COLUMNS:
             if col not in df: df[col] = pd.NA
+        df['source_file'] = path.name
+        file_psi = re.match(r'(PSI-\d+)', path.name, flags=re.IGNORECASE)
+        if file_psi:
+            links = psi_source_links(file_psi.group(1).upper())
+            if links:
+                df['source_url'] = df['source_url'].fillna(links['url']).replace('', links['url'])
+                df['psi_record_url'] = df['psi_record_url'].fillna(links['psi_record_url']).replace('', links['psi_record_url'])
         df['record_type'] = df['record_type'].fillna('test')
         for col in NUMERIC:
             original = df[col].copy()
@@ -118,6 +126,10 @@ def _parse_tests(directory: Path) -> TestCollection:
             if not info:
                 provenance.append(ProvenanceEntry(str(path),'unknown_investigation',str(key),int(mask.sum())))
                 continue
+            links = psi_source_links(info.psi_id)
+            if links:
+                df.loc[mask, 'source_url'] = df.loc[mask, 'source_url'].fillna(links['url']).replace('', links['url'])
+                df.loc[mask, 'psi_record_url'] = df.loc[mask, 'psi_record_url'].fillna(links['psi_record_url']).replace('', links['psi_record_url'])
             for column, value in [('family',info.family),('hardware',info.hardware),('platform',info.platform),('fuel_phase',info.fuel_phase),('material_class',info.material_class)]:
                 df.loc[mask,column] = value
             # Oxygen source can differ per test (e.g. ACME CFI-G normal vs inverse flames): keep a

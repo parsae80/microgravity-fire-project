@@ -153,6 +153,77 @@ function GravityBounds({ data }: { data: NonNullable<NonNullable<Evidence['preve
   </div>
 }
 
+const LIMIT_GROUPS: { label: string; match: (inv: string) => boolean }[] = [
+  { label: 'Solid materials', match: (i) => i.startsWith('BASS') || i.startsWith('Saffire') },
+  { label: 'Material emulator (gas burner)', match: (i) => i === 'ACME-BRE' },
+  { label: 'Fuel droplets', match: (i) => i === 'FLEX' },
+  { label: 'Gas flames', match: (i) => i === 'ACME-CFI-G' },
+]
+
+// Display names for materials and fuels as written in the PSI tables.
+const MATERIAL_NAMES: Record<string, string> = { pmma: 'PMMA', sibal: 'SIBAL fabric', nomex: 'Nomex', silicone: 'Silicone' }
+const materialName = (s: string) => s.split(/(\s+|&)/).map((w) => MATERIAL_NAMES[w.toLowerCase()] ?? (/^[a-z]/.test(w) && w.length > 2 && !['gas', 'burner)', 'flame', 'droplet'].includes(w) ? w[0].toUpperCase() + w.slice(1) : w)).join('')
+
+function FlammabilityLimits({ data }: { data: NonNullable<NonNullable<Evidence['prevention']>['flammability_limits']> }) {
+  return <div className="space-y-2">
+    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Observed flammability limits</p>
+    {data.headline?.gas_kept_o2_pct && data.headline.quench_flow_cm_s && <Headline>
+      Gas flames needed at least {data.headline.gas_kept_o2_pct.join('–')}% O₂ to keep burning, while SIBAL fabric went out when the airflow dropped to {data.headline.quench_flow_cm_s.map((v) => Math.round(v * 10) / 10).join('–')} cm/s.
+    </Headline>}
+    <p className="text-sm text-slate-300">{data.reading}</p>
+    <div className="overflow-x-auto rounded-xl border border-line/70">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Experiment</th><th className="p-2">Material / fuel</th><th className="p-2">Tested</th><th className="p-2">What was observed</th><th className="p-2">Limit</th><th className="p-2 text-right">Tests</th></tr></thead>
+        {LIMIT_GROUPS.map((group) => {
+          const rows = data.rows.filter((r) => group.match(r.investigation_id))
+          if (!rows.length) return null
+          return <tbody key={group.label}>
+            <tr><th colSpan={6} className="bg-white/[0.03] px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">{group.label}</th></tr>
+            {rows.map((r, i) => <tr key={`${r.experiment}-${r.subject}-${r.condition}-${i}`} className="border-b border-line/40 align-top">
+              <td className="p-2 text-slate-300">{r.experiment}</td>
+              <td className="p-2 text-slate-100">{materialName(r.subject)}</td>
+              <td className="p-2 text-slate-300">{r.condition}</td>
+              <td className="p-2 text-slate-200">{r.observed}</td>
+              <td className="p-2"><span className="whitespace-nowrap rounded-full bg-orange-500/10 px-2 py-0.5 text-xs text-orange-200">{r.kind}</span></td>
+              <td className="p-2 text-right tabular-nums text-slate-300">{r.n_tests}</td>
+            </tr>)}
+          </tbody>
+        })}
+      </table>
+    </div>
+    <Limits items={data.limits} />
+    <Sources sources={data.sources} />
+  </div>
+}
+
+function EfieldEvidence({ data }: { data: NonNullable<NonNullable<Evidence['prevention']>['efield']> }) {
+  const v = data.buoyant_velocity
+  return <div className="space-y-2">
+    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Partial gravity without a Moon flight · ACME E-FIELD</p>
+    <Headline>An electric field gives a flame a flow of about {data.ion_wind_m_s} m/s, the same order as the buoyancy that Moon or Mars gravity would add.</Headline>
+    <p className="text-sm text-slate-300">{data.reading} On the ISS, E-FIELD ran {data.test_days} test days and ignited {data.flames_ignited} {data.fuels.join(' and ')} flames.</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <Plot
+        data={[{ type: 'bar', orientation: 'h', name: 'Buoyant flow (scaled estimate)', y: v.map((x) => `${x.label} · ${x.gravity_g} g`), x: v.map((x) => x.velocity_m_s),
+          marker: { color: v.map((x) => (x.gravity_g === 0 ? '#64748b' : x.gravity_g === 1 ? '#d95926' : '#3987e5')) },
+          text: v.map((x) => `${x.velocity_m_s.toFixed(2)} m/s`), textposition: 'outside', textfont: { color: '#e2e8f0' },
+          hovertemplate: '%{y}: about %{x:.2f} m/s buoyant flow<extra></extra>' }]}
+        layout={{ ...LAYOUT, autosize: true, height: 250, margin: { l: 150, r: 40, t: 28, b: 48 }, showlegend: false,
+          xaxis: { ...AXIS, title: { text: 'Flow past a ~1 cm flame (m/s)', font: { color: '#cbd5e1' } }, range: [0, 1.25] },
+          yaxis: { ...AXIS, autorange: 'reversed', showgrid: false },
+          shapes: [{ type: 'rect', xref: 'x', yref: 'paper', x0: 0, x1: data.ion_wind_m_s, y0: 0, y1: 1, fillcolor: 'rgba(201,133,0,0.10)', line: { width: 0 } },
+            { type: 'line', xref: 'x', yref: 'paper', x0: data.ion_wind_m_s, x1: data.ion_wind_m_s, y0: 0, y1: 1, line: { color: '#c98500', width: 1.5, dash: 'dot' } }],
+          annotations: [{ x: data.ion_wind_m_s / 2, y: 1.02, xref: 'x', yref: 'paper', yanchor: 'bottom', showarrow: false,
+            text: `E-FIELD ion wind: adjustable up to ~${data.ion_wind_m_s} m/s`, font: { color: '#fcd34d', size: 11 } }] }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+    </div>
+    <p className="text-sm text-slate-300"><span className="font-semibold text-slate-100">Electric-field effects on flames listed by the E-FIELD team: </span>{data.effects.join('; ').toLowerCase()}.</p>
+    <Limits items={data.limits} />
+    <div className="flex flex-wrap gap-1.5">{data.documents.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer"
+      className="whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{d.label} ↗</a>)}</div>
+  </div>
+}
+
 function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
   const rows = ['BASS-II', 'Saffire-I', 'Saffire-II', 'ACME-BRE']
   const outcomes = ['Burned', 'Did not burn', 'Flames ignited (BRE test day)', 'Outcome not in table'].filter((o) => data.solid_tests_by_oxygen.some((p) => p.outcome === o))
@@ -255,7 +326,9 @@ function Prevention({ data }: { data: NonNullable<Evidence['prevention']> }) {
     </div>
     <Limits items={data.limits} />
     <Sources sources={data.sources} />
+    {data.flammability_limits && <div className="border-t border-line/60 pt-4"><FlammabilityLimits data={data.flammability_limits} /></div>}
     {data.gravity_bounds && <div className="border-t border-line/60 pt-4"><GravityBounds data={data.gravity_bounds} /></div>}
+    {data.efield && <div className="border-t border-line/60 pt-4"><EfieldEvidence data={data.efield} /></div>}
   </div>
 }
 
@@ -265,6 +338,52 @@ const SAME_FINDINGS = [
   'Teflon smoke was mostly particles smaller than 1 micron; for most materials, much of the mass was above 1 micron.',
   'All samples produced many sub-micron particles, which ionization detectors sense better; light-scattering detectors would still work in most cases.',
 ]
+
+const AGE_COLOR: Record<string, string> = { Unaged: '#3987e5', 'Aged 720 s': '#d95926' }
+
+function ParticleSizes({ data }: { data: NonNullable<NonNullable<Evidence['detection']>['particle_sizes']> }) {
+  const [table, setTable] = useState(false)
+  const samer = data.rows.filter((r) => r.study === 'SAME-R' && r.avg_mass_diameter_um != null)
+  const materials = [...new Set(samer.map((r) => r.material))]
+    .sort((a, b) => (samer.find((r) => r.material === a && r.state === 'Unaged')?.avg_mass_diameter_um ?? 0)
+      - (samer.find((r) => r.material === b && r.state === 'Unaged')?.avg_mass_diameter_um ?? 0))
+  const val = (m: string, st: string) => samer.find((r) => r.material === m && r.state === st)?.avg_mass_diameter_um ?? null
+  return <div className="space-y-2">
+    <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Smoke particle size by material (SAME-R)</p>
+    <Headline>Teflon and Kapton smoke is the smallest; aging for 12 minutes makes most smoke particles grow substantially.</Headline>
+    <p className="text-sm text-slate-300">{data.reading} Size is the diameter of average mass, the size that matters for light-scattering detectors.</p>
+    <div className="rounded-xl border border-line/70 bg-black/10 p-2">
+      <Plot
+        data={[
+          { type: 'scatter', mode: 'lines', showlegend: false, hoverinfo: 'skip',
+            x: materials.flatMap((m) => [val(m, 'Unaged'), val(m, 'Aged 720 s'), null]), y: materials.flatMap((m) => [m, m, null]),
+            line: { color: 'rgba(148,163,184,0.5)', width: 2 } },
+          ...(['Unaged', 'Aged 720 s'] as const).map((st) => {
+            const rows = materials.map((m) => samer.find((r) => r.material === m && r.state === st)).filter(Boolean) as typeof samer
+            return { type: 'scatter', mode: 'markers', name: st === 'Unaged' ? 'Fresh smoke' : 'Aged 720 s', x: rows.map((r) => r.avg_mass_diameter_um), y: rows.map((r) => r.material),
+              marker: { size: 13, color: AGE_COLOR[st], line: { color: SURFACE, width: 2 } },
+              customdata: rows.map((r) => [r.geometric_mean_um, r.count_mean_um, r.sigma_g]),
+              hovertemplate: `<b>%{y}</b> · ${st}<br>Diameter of average mass %{x:.3f} µm<br>Geometric mean %{customdata[0]:.3f} µm · count mean %{customdata[1]:.3f} µm<br>σg %{customdata[2]:.2f}<extra></extra>` }
+          }),
+        ]}
+        layout={{ ...LAYOUT, autosize: true, height: 80 + materials.length * 44, margin: { l: 90, r: 16, t: 12, b: 80 },
+          legend: { orientation: 'h', y: -0.35, x: 0, font: { color: '#e2e8f0' } },
+          xaxis: { ...AXIS, title: { text: 'Diameter of average mass (µm)', font: { color: '#cbd5e1' } }, rangemode: 'tozero' },
+          yaxis: { ...AXIS, showgrid: false } }}
+        config={CONFIG} style={{ width: '100%' }} useResizeHandler />
+    </div>
+    <button type="button" onClick={() => setTable(!table)} aria-expanded={table} className="text-sm font-semibold text-orange-300 hover:underline">{table ? 'Hide' : 'Show'} data table</button>
+    {table && <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
+      <thead><tr className="border-b border-line text-slate-300"><th className="p-2">Material</th><th className="p-2">Smoke</th><th className="p-2">Geometric mean</th><th className="p-2">Count mean</th><th className="p-2">Avg-mass diameter</th><th className="p-2">σg</th><th className="p-2">Study</th></tr></thead>
+      <tbody>{data.rows.map((r) => <tr key={`${r.study}-${r.material}-${r.state}`} className="border-b border-line/50">
+        <td className="p-2 text-slate-100">{r.material}</td><td className="p-2">{r.state}</td>
+        {[r.geometric_mean_um, r.count_mean_um, r.avg_mass_diameter_um].map((v, i) => <td key={i} className="p-2 tabular-nums">{v != null ? `${v.toFixed(3)} µm` : '—'}</td>)}
+        <td className="p-2 tabular-nums">{r.sigma_g != null ? r.sigma_g.toFixed(2) : '—'}</td><td className="p-2">{r.study}</td></tr>)}</tbody>
+    </table></div>}
+    <div className="flex flex-wrap gap-1.5">{data.sources.map((src) => <a key={src.url} href={src.url} target="_blank" rel="noopener noreferrer"
+      className="whitespace-nowrap rounded-full border border-line px-2 py-0.5 text-[11px] text-slate-300 hover:border-orange-400 hover:text-orange-200">{src.label} ↗</a>)}</div>
+  </div>
+}
 
 function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
   const { materials, conditions, counts } = data.samer_test_matrix
@@ -287,6 +406,7 @@ function Detection({ data }: { data: NonNullable<Evidence['detection']> }) {
         </tr>)}</tbody>
       </table>
     </div>
+    {data.particle_sizes && <ParticleSizes data={data.particle_sizes} />}
     <div className="rounded-xl border border-line/70 p-3">
       <p className="text-xs font-semibold uppercase tracking-widest text-orange-300">Measured particle findings (SAME)</p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-200">{SAME_FINDINGS.map((f) => <li key={f}>{f}</li>)}</ul>

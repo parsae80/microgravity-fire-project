@@ -15,6 +15,7 @@ import re
 import sqlite3
 from pathlib import Path
 from backend.config import BASE_DIR
+from backend.data.registry import psi_source_links
 
 CORPUS_DIR=BASE_DIR / 'data' / 'research'
 DEFAULT_MANIFEST=CORPUS_DIR / 'manifest.json'
@@ -223,6 +224,16 @@ def build_index(manifest: Path = DEFAULT_MANIFEST, target: Path = DEFAULT_INDEX,
                     url=entry.get('url') or front.get('url')
                     doc_meta={k:v for k,v in front.items() if k not in ('title','document_id','source','url')}
                     doc_meta.update(entry.get('metadata',{}))
+                    psi_match=re.match(r'(PSI-\d+)',src.name,re.I)
+                    if psi_match:
+                        psi_id=psi_match.group(1).upper()
+                        links=psi_source_links(psi_id)
+                        url=url or links.get('url')
+                        doc_meta.setdefault('psi_id',psi_id)
+                        doc_meta.setdefault('psi_record_url',links.get('psi_record_url',''))
+                        if links.get('doi'):
+                            doc_meta.setdefault('doi',links['doi'])
+                    doc_meta.setdefault('source_file',src.name)
                 meta={**doc_meta,**section_meta,'document_id':doc_id}
                 conn.execute('INSERT INTO passages VALUES (?,?,?,?,?,?,?,?,?,?)',
                              (f'{doc_id}:{idx}',doc_id,title,source_ref,source_file(src),url,section,page,text,json.dumps(meta)))

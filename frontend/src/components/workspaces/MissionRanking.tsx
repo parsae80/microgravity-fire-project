@@ -3,12 +3,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
 import type { RankedInvestigation, ScoreKey } from '@/lib/types'
+import { kpaToPsi } from '@/lib/units'
 import { useAppStore } from '@/store/useAppStore'
 import { Card, Notice } from '@/components/ui'
+import SafetyFocusFilter from './SafetyFocusFilter'
 
 const UNMATCHED_ATMOS = 0.25
 const FLAG_LABEL: Record<string, string> = {
   atmosphere_not_recorded: 'No test records both O₂ and pressure',
+  atmosphere_from_documents: 'Atmosphere from mission documents, not recorded per test',
   day_level_records_only: 'PSI gives results per test day, not per test',
   summary_records_only: 'Only condition-summary records are loaded',
   no_psi_records_loaded: 'No PSI records loaded',
@@ -51,13 +54,26 @@ export default function MissionRanking() {
       <h2 className="font-display text-2xl font-semibold text-white">Which investigations matter for this mission?</h2>
       <p className="mt-1 text-sm text-slate-300">Prioritize research by habitat and fire-safety goal. These are relevance scores, not fire-risk ratings.</p>
     </header>
-    <div className="flex flex-wrap items-end gap-4 rounded-xl border border-line bg-panel p-4">
-      <label className="w-full max-w-sm text-sm font-semibold text-slate-100">Mission environment
-        <select className="lab-input mt-2" value={habitatKey} onChange={(event) => setHabitatKey(event.target.value)}>
-          {habitats.length ? habitats.map((item) => <option key={item.key} value={item.key}>{item.label}{item.assumption ? ' (assumed atmosphere)' : ''}</option>) : <option value={habitatKey}>{habitatKey.replace('_', ' ')} (loading)</option>}
-        </select>
-      </label>
-      <div className="max-w-xl text-xs leading-relaxed text-slate-300">{habitat?.assumption ? 'This habitat atmosphere is an assumption. ' : ''}No directly measured Moon or Mars partial-gravity combustion evidence is available in PSI.</div>
+    <SafetyFocusFilter />
+    <div className="rounded-xl border border-line bg-panel p-4">
+      <h3 className="text-sm font-semibold text-white">Mission environment</h3>
+      <p className="mt-1 text-xs text-slate-400">Choose a habitat preset to update the relevance ranking.</p>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Mission environment">
+        {habitats.map((item) => <button key={item.key} type="button" aria-pressed={habitatKey === item.key} onClick={() => setHabitatKey(item.key)}
+          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${habitatKey === item.key ? 'border-orange-400 bg-orange-500 text-slate-950' : 'border-line bg-white/5 text-slate-200 hover:border-orange-300 hover:text-white'}`}>
+          {item.label}{item.assumption ? ' *' : ''}
+        </button>)}
+        {!habitats.length && <span className="text-sm text-slate-400">Loading habitat presets…</span>}
+      </div>
+      {habitat && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+        {habitat.x_o2 != null && <span>O₂ <strong className="text-white">{(habitat.x_o2 * 100).toFixed(1)}%</strong></span>}
+        {habitat.pressure_kpa != null && <span>Pressure <strong className="text-white">{kpaToPsi(habitat.pressure_kpa).toFixed(1)} psi</strong></span>}
+        {habitat.gravity_g != null && <span>Gravity <strong className="text-white">{habitat.gravity_g.toFixed(2)} g</strong></span>}
+        {habitat.assumption && <span className="text-amber-200">* Assumed atmosphere</span>}
+      </div>}
+      {(habitatKey === 'moon_base' || habitatKey === 'rover' || habitatKey === 'mars_base')
+        ? <div className="mt-4"><Notice tone="warn"><strong>Evidence limit:</strong> This ranks investigations by atmosphere, materials, scale, available data, and safety goal. Gravity is not part of the score because PSI has no direct lunar or Martian partial-gravity combustion tests. The selected atmosphere is a scenario assumption, so this is not validation for that habitat.</Notice></div>
+        : <p className="mt-4 text-xs leading-relaxed text-slate-400">Moon and Mars scenarios use assumed habitat conditions. PSI has no direct partial-gravity combustion evidence.</p>}
     </div>
     {error && <Notice tone="error">Mission ranking is unavailable: {error}</Notice>}
     {loading && <p role="status" className="text-sm text-slate-300">Loading mission relevance…</p>}
@@ -82,11 +98,13 @@ export default function MissionRanking() {
           </div>
           <div className="mt-3 flex flex-wrap gap-2">{item.safety_functions.map((goal) => <span key={goal} className="rounded-full bg-orange-500/15 px-2 py-1 text-xs capitalize text-orange-200">{goal}</span>)}</div>
           <p className={`mt-3 text-xs leading-relaxed ${measured ? 'text-emerald-200' : 'text-amber-200'}`}>{measured ? `${item.n_tests} ${RECORDS[item.record_level ?? 'test'] ?? 'records'} loaded` : 'Catalog-based relevance only — no PSI records loaded'}
-            {measured && item.breakdown.S_atm !== null && <span className="text-slate-300"> · {near} within the habitat’s O₂/pressure range</span>}</p>
+            {measured && item.atmosphere_basis === 'measured' && <span className="text-slate-300"> · {near} within the habitat’s O₂/pressure range</span>}</p>
           <details className="mt-4 border-t border-line pt-3 text-sm">
             <summary className="cursor-pointer font-semibold text-orange-300">Why this score?</summary>
             <p className="mt-2 text-xs text-slate-300">{item.flags.includes('atmosphere_not_applicable_detection')
               ? `Smoke-detection tests have no flame atmosphere to match the habitat, so atmosphere counts as ${UNMATCHED_ATMOS}.`
+              : item.atmosphere_basis === 'documented'
+                ? 'The test tables don’t record O₂ or pressure, so atmosphere uses the O₂ range and cabin pressure stated in the mission documents.'
               : item.breakdown.S_atm === null
                 ? `No test records both O₂ and pressure, so atmosphere counts as ${UNMATCHED_ATMOS}: above zero, but below a measured match.`
                 : 'Atmosphere uses the single test closest to the habitat’s O₂ and pressure.'}</p>
@@ -109,6 +127,7 @@ export default function MissionRanking() {
         <p className="font-mono text-xs text-orange-200">score = 0.2 × (atmosphere + material + scale + data + safety goal)</p>
         <p>Atmosphere comes from the single test closest to the habitat’s O₂ and pressure. When no test records both, or for smoke-detection tests, it counts as {UNMATCHED_ATMOS}. Available data weighs how many records are loaded and whether PSI gives them per test, per test day or only as summaries. Investigations with no PSI records are listed separately, below those with data.</p>
         <p>This is a research relevance heuristic, not a validated prediction of fire risk. The detailed methodology is in Methods &amp; sources.</p>
+        <p>Gravity is not a ranking factor. For lunar and Martian scenarios, treat the results as studies to consult; the PSI data does not validate how those tests transfer to partial gravity.</p>
       </div>}
     </div>
   </div>

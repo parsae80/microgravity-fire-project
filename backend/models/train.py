@@ -22,14 +22,21 @@ from .specs import SPECS,ModelSpec,add_derived_features
 FEATURE_CANDIDATES={
     # FLEX extinction depends strongly on the suppressant (CO2, He) and on the fuel, not only on O2 and pressure.
     'droplet':['x_o2','x_co2','x_he','pressure_kpa','d0_mm','fuel_is_heptane'],
-    'flow_duct':['x_o2','pressure_kpa','flow_cm_s','thickness_mm'],
-    'gaseous':['x_o2','pressure_kpa','flow_cm_s'],
-    'spacecraft_scale':['x_o2','pressure_kpa','flow_cm_s','thickness_mm'],
+    'flow_duct':['x_o2','flow_cm_s','thickness_mm'],
+    # ACME CFI-G normal flames: ambient O2, pressure, fuel flow from the burner, fuel fraction in that flow, fuel type.
+    'gaseous':['x_o2','pressure_kpa','fuel_flow_mg_s','fuel_fraction','fuel_is_propane','fuel_is_ethane'],
+    'spacecraft_scale':['x_o2','flow_cm_s','thickness_mm'],
+    # CFI-G inverse flames: O2 in the burner stream, pressure, fuel fraction in the chamber, O2 mass flow, fuel type.
+    'oxygen_fed':['burner_x_o2','pressure_kpa','fuel_fraction','o2_flow_mg_s','fuel_is_propane','fuel_is_ethane',
+                  'adiabatic_flame_temp_k','stoichiometric_mixture_fraction'],
 }
 
 # Per-model inputs where a model needs fewer than its family. The burned/not-burned BASS-II tests include SIBAL
 # fabric, which has no thickness in the data; requiring thickness would leave only PMMA tests, which all burned.
-SPEC_FEATURES={'flow_burned':['x_o2','pressure_kpa','flow_cm_s']}
+SPEC_FEATURES={'flow_burned':['x_o2','flow_cm_s','material_is_sibal'],
+               # BASS-II Summary Report: spread rate at each airflow step of the PMMA opposed-flow tests.
+               'flow_spread':['flow_cm_s','inv_thickness_mm','x_o2','material_is_pmma']}
+# BASS-II ran at 1 atm and Saffire records no pressure, so pressure is not a usable input for solids.
 
 def _features(spec: ModelSpec) -> list[str]:
     return SPEC_FEATURES.get(spec.id, FEATURE_CANDIDATES[spec.family])
@@ -64,16 +71,39 @@ def _grouped_cv(spec: ModelSpec, X: np.ndarray, y: np.ndarray, groups: np.ndarra
             'passed':mae<=(1-MIN_REGRESSION_GAIN)*base,'rule':f'MAE at least {int(MIN_REGRESSION_GAIN*100)}% below the always-mean baseline'}
 
 
-def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DIR) -> dict:
-    card={'spec':asdict(spec),'status':'not_trained','n_rows':0,'metrics':None,
-          'chosen_variant':None,'limitations':[]}
+def training_rows(spec: ModelSpec, tests: pd.DataFrame) -> pd.DataFrame:
+    """The exact rows a model trains on: ambient-oxygen microgravity tests of its family with every input, the
+    target and a source reference. Shared with the model-ready CSV export so the two cannot drift apart."""
     needed=_features(spec)+[spec.target,'investigation_id','test_id','source_ref','gravity_g','oxygen_location']
-    part=tests[(tests['family']==spec.family) & (tests['oxygen_location']=='ambient') & tests['gravity_g'].le(.05)].copy()
-    # Require at least a real source reference per training row.
+    # Oxygen-fed flames are the burner-supplied-oxygen gas tests; every other model uses ambient-oxygen tests.
+    data_family,o2_source=('gaseous','burner_supplied') if spec.family=='oxygen_fed' else (spec.family,'ambient')
+    part=tests[(tests['family']==data_family) & (tests['oxygen_location']==o2_source) & tests['gravity_g'].le(.05)].copy()
+    if spec.id=='flow_spread':
+        part=_explode_steps(part)
     part=part.dropna(subset=needed)
     part=part[part['source_ref'].astype(str).str.strip().ne('')]
     if spec.kind=='classification': part=part[part[spec.target].isin((0,1))]
     elif spec.kind=='regression': part=part[part[spec.target].ge(0)]
+    return part
+
+def _explode_steps(part: pd.DataFrame) -> pd.DataFrame:
+    """One row per airflow step from the BASS-II per-step lists ('20; 15' cm/s with '0.052; 0.033' mm/s)."""
+    rows=[]
+    for _,r in part.dropna(subset=['flow_cm_s_values','spread_rate_mm_s_values']).iterrows():
+        flows=[v.strip() for v in str(r['flow_cm_s_values']).split(';') if v.strip()]
+        rates=[v.strip() for v in str(r['spread_rate_mm_s_values']).split(';') if v.strip()]
+        for k,(f,v) in enumerate(zip(flows,rates),1):
+            row=r.copy(); row['flow_cm_s']=float(f); row['spread_rate_mm_s']=float(v)
+            row['test_id']=f"{r['test_id']}#step{k}"; rows.append(row)
+    return pd.DataFrame(rows) if rows else part.iloc[0:0]
+
+def feature_names(spec: ModelSpec) -> list[str]:
+    return _features(spec)
+
+def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DIR) -> dict:
+    card={'spec':asdict(spec),'status':'not_trained','n_rows':0,'metrics':None,
+          'chosen_variant':None,'limitations':[]}
+    part=training_rows(spec,tests)
     card['n_rows']=len(part)
     if len(part)<MIN_ROWS_TO_TRAIN:
         card['limitations'].append(f'Fewer than {MIN_ROWS_TO_TRAIN} sourced complete microgravity rows.')
@@ -103,12 +133,9 @@ def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DI
         make_model=lambda: Pipeline([('scale',StandardScaler()),('model',Ridge(alpha=1.0))])
     cv=_grouped_cv(spec,X,y,groups,make_model)
     card['cross_validation']=cv
-    stale=out_dir/f'{spec.id}.joblib'
-    if not cv['passed']:
-        if stale.exists(): stale.unlink()
-        card.update(status='insufficient_skill')
-        card['limitations'].append(f"Grouped cross-validation did not meet the publication rule ({cv['rule']}); no model is served.")
-        return card
+    # A model that misses the rule is still served when it has enough rows, but marked low_confidence: the UI
+    # shows it with a 'few data, use with caution' note and its validation score.
+    low_confidence=not cv['passed']
     model=make_model()
     model.fit(X[train_idx],y[train_idx])
     if spec.kind=='classification':
@@ -125,13 +152,15 @@ def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DI
         test_pred=model.predict(X[test_idx]);metrics={'test_n':len(test_idx),'calibration_n':len(calib_idx),
                                                         'test_mae':float(mean_absolute_error(y[test_idx],test_pred)),
                                                         'baseline_mae':float(mean_absolute_error(y[test_idx],np.full(len(test_idx),np.mean(y[train_idx]))))}
-    card.update(status='trained',metrics={'grouped_holdout':metrics,'grouped_cross_validation':cv},chosen_variant='raw_initial_conditions',
+    card.update(status='low_confidence' if low_confidence else 'trained',metrics={'grouped_holdout':metrics,'grouped_cross_validation':cv},chosen_variant='raw_initial_conditions',
                 limitations=['Simple linear baseline; validate scientific appropriateness before operational use.',
                              'Conformal uncertainty depends on calibration exchangeability; not a certified safety interval.',
                              'No external independent experimental validation performed.'])
-    bounds={key:[float(np.min(X[train_idx,j])),float(np.max(X[train_idx,j]))] for j,key in enumerate(features)}
+    # 'Tested range' and the nearest-test check use every tested row, not only the training share: with small sets
+    # the training share alone would make the range far narrower than what was actually tested.
+    bounds={key:[float(np.min(X[:,j])),float(np.max(X[:,j]))] for j,key in enumerate(features)}
     # Compute standardized nearest-neighbour leave-one-out coverage threshold.
-    train_features=X[train_idx]
+    train_features=X
     mean=np.mean(train_features,axis=0)
     std=np.std(train_features,axis=0)
     std=np.where(std<1e-12,1.,std)
@@ -144,13 +173,19 @@ def train_one(spec: ModelSpec, tests: pd.DataFrame, out_dir: Path = ARTIFACTS_DI
     else: threshold=float('inf')
     nearest_coverage={'normalized':normalized.tolist(),'mean':mean.tolist(),'std':std.tolist(),'loo_p95':threshold}
     artifact={'nearest_coverage':nearest_coverage,'spec_id':spec.id,'kind':spec.kind,'units':spec.units,'pipeline':model,'features':features,
-              'calibration':q,'bounds':bounds,'n_rows':len(train_idx), 'calibration_n':len(calib_idx)}
+              'calibration':q,'bounds':bounds,'n_rows':len(train_idx), 'calibration_n':len(calib_idx),
+              'low_confidence':low_confidence,'n_total':len(part),
+              'validation_summary':(f"AUC {cv['roc_auc']:.2f}" if cv.get('roc_auc') is not None else
+                                    f"{100*(1-cv['mae']/cv['baseline_mae']):.0f}% vs a simple average" if cv.get('mae') is not None else '')}
     out_dir.mkdir(parents=True,exist_ok=True)
     import joblib
     joblib.dump(artifact,out_dir/f'{spec.id}.joblib')
     return card
 
 def main():
+    import warnings
+    # NumPy 2.x on Apple silicon emits spurious 'encountered in matmul' warnings even for well-conditioned data.
+    warnings.filterwarnings('ignore', message='.*encountered in matmul', category=RuntimeWarning)
     tests=add_derived_features(load_tests().tests)
     cards=[train_one(spec,tests) for spec in SPECS]
     ARTIFACTS_DIR.mkdir(parents=True,exist_ok=True)

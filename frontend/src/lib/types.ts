@@ -1,7 +1,8 @@
 export type Family = 'droplet' | 'flow_duct' | 'gaseous' | 'spacecraft_scale' | 'detection'
-export type ModelFamily = Exclude<Family, 'detection'>
+/** Model hardware families; 'oxygen_fed' = CFI-G inverse flames (O2 from the burner into fuel gas), a model-only family. */
+export type ModelFamily = Exclude<Family, 'detection'> | 'oxygen_fed'
 export type SafetyFunction = 'prevention' | 'detection' | 'suppression'
-export type CoverageFlag = 'inside' | 'extrapolation' | 'no_data'
+export type CoverageFlag = 'inside' | 'inside_box' | 'extrapolation' | 'no_data'
 export type Range = [number, number] | null
 
 export interface Habitat {
@@ -14,8 +15,18 @@ export interface Habitat {
   note: string
 }
 
+export interface DocumentedAtmosphere {
+  x_o2: [number, number | null]
+  pressure_kpa: number
+  pressure: string
+  note: string
+  sources: string[]
+}
+
 export interface InvestigationSummary {
   investigation_id: string
+  /** Test atmosphere stated in mission documents when the PSI table does not record it per test. */
+  documented_atmosphere?: DocumentedAtmosphere | null
   family: Family
   hardware: string
   platform: string | null
@@ -73,6 +84,7 @@ export interface RankedInvestigation extends InvestigationSummary {
   flags: string[]
   record_level?: 'test' | 'test_day' | 'condition_summary' | null
   n_tests_near_habitat?: number
+  atmosphere_basis?: 'measured' | 'documented' | null
   evidence_level?: 'measured_tests' | 'day_level_records' | 'summary_records' | 'metadata_only'
 }
 
@@ -107,6 +119,17 @@ export interface TargetPrediction {
   physics_baseline?: number | null
   coverage?: Coverage
   missing_inputs?: string[]
+  /** 'microgravity_bound': a Moon/Mars/rover habitat predicted at 0 g with the same atmosphere. */
+  basis?: 'microgravity_bound'
+  /** True when the inputs are outside the model's training data: shown, but with a caution and no interval. */
+  extrapolated?: boolean
+  /** Served although validation was weak (few tests); data_note explains. */
+  low_data?: boolean
+  data_note?: string
+  /** Training range of each model input, [min, max] in backend units. */
+  ranges?: Record<string, [number, number]>
+  bound_note?: string
+  requested_gravity_g?: number | null
 }
 
 export interface GravityReference extends NearestTest {
@@ -120,6 +143,9 @@ export interface GravityBounds {
   gravity_g: number
   habitat_label: string
   note: string
+  regime?: string
+  partial_gravity?: boolean
+  one_g_evidence?: string | null
   emulation_reference: string
   normal_gravity_reference: GravityReference[]
 }
@@ -320,6 +346,17 @@ export interface SafetyEvidence {
     bass2_report: string
     gas_flame_o2_pct_range: [number, number] | null
     saffire_tests: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null; burned: boolean | null; spread_rate_mm_s: number | null }[]
+    flammability_limits?: {
+      rows: { experiment: string; subject: string; condition: string; observed: string; kind: string; n_tests: number; investigation_id: string; source: string | null }[]
+      headline?: { gas_kept_o2_pct: [number, number] | null; quench_flow_cm_s: [number, number] | null }
+      reading: string; limits: string[]; sources: EvidenceSource[]
+    }
+    efield?: {
+      test_days: number; flames_ignited: number; fuels: string[]
+      buoyant_velocity: { label: string; gravity_g: number; velocity_m_s: number }[]
+      ion_wind_m_s: number; effects: string[]; reading: string; limits: string[]
+      documents: { label: string; url: string }[]; sources: EvidenceSource[]
+    }
     gravity_bounds?: {
       pairs: { test_id: string; material: string; thickness_mm: number | null; flow_cm_s: number | null; flow_direction: string | null; o2_pct: number | null
         sample_length_cm: number | null; ug_burn_as_reported: string | null; one_g_burn_as_reported: string | null; one_g_spread_as_reported: string | null
@@ -334,6 +371,12 @@ export interface SafetyEvidence {
   detection?: {
     samer_test_matrix: { materials: string[]; conditions: string[]; counts: number[][] }
     samer_counts: { tests: number; aging_measurements: number; flow_cm_s_range: [number, number] }
+    particle_sizes?: {
+      rows: { material: string; state: string; geometric_mean_um: number | null; count_mean_um: number | null
+        avg_mass_diameter_um: number | null; sigma_g: number | null; study: string }[]
+      sources: { label: string; url: string }[]
+      reading: string
+    }
     reading: string
     limits: string[]
     sources: EvidenceSource[]
@@ -351,4 +394,24 @@ export interface DatasetInfo {
   n_rows: number
   n_columns: number
   record_types: Record<string, number>
+}
+
+/** /api/model-data: the exact training set of one model target, downloadable as CSV. */
+export interface ModelDataInfo {
+  id: string
+  label: string
+  family: string
+  kind: 'classification' | 'regression'
+  target: string
+  features: string[]
+  n_rows: number
+  n_sessions: number
+  investigations: string[]
+  units: Record<string, string>
+  status: 'trained' | 'low_confidence' | 'insufficient_skill' | 'not_trained'
+  /** passed: served and validated; borderline: served but the final holdout is below the rule; withheld: not served. */
+  reliability: 'passed' | 'borderline' | 'withheld'
+  cross_validation: { scheme?: string; n_sessions?: number; roc_auc?: number | null; mae?: number; baseline_mae?: number; passed?: boolean; rule?: string }
+  holdout: { test_n?: number; test_accuracy?: number; test_roc_auc?: number | null; test_mae?: number; baseline_mae?: number }
+  limitations: string[]
 }

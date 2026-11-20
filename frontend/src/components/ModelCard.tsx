@@ -7,6 +7,7 @@ import { Card, Notice } from './ui'
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   trained: { label: 'Trained · served', cls: 'bg-emerald-500/15 text-emerald-300' },
+  low_confidence: { label: 'Few data · served with caution', cls: 'bg-amber-500/15 text-amber-300' },
   insufficient_skill: { label: 'Insufficient skill · not served', cls: 'bg-amber-500/15 text-amber-300' },
   not_trained: { label: 'Not trained', cls: 'bg-slate-500/20 text-slate-300' },
 }

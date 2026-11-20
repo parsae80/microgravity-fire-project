@@ -3,7 +3,6 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
 import SiteHeader from '@/components/layout/SiteHeader'
-import SafetyFocusFilter from '@/components/workspaces/SafetyFocusFilter'
 import { Notice } from '@/components/ui'
 import { api, DASHBOARD_DATA, preload } from '@/lib/api'
 import { useAppStore, type Tab } from '@/store/useAppStore'
@@ -94,8 +93,6 @@ export default function DashboardPage() {
       {apiError && tab !== 'data' && <div className="mb-5"><Notice tone="warn">The server is unavailable ({apiError}). Investigation data cannot be loaded. You can still explore a local file under “Data for modeling”.</Notice></div>}
       {habitat?.assumption && tab === 'ranking' && <div className="mb-5"><Notice tone="warn">{habitat.note || 'The selected habitat atmosphere is an assumption, not a measured Mars atmosphere.'}</Notice></div>}
       {/* The safety-goal filter changes ranking scores; the evidence catalog shows each card's safety steps instead. */}
-      {tab === 'ranking' && <SafetyFocusFilter />}
-
       <section aria-label={NAV.find((item) => item.id === tab)?.name ?? 'Methods and sources'}>
         {tab === 'evidence' && <EvidenceExplorer />}
         {tab === 'ranking' && <MissionRanking />}
@@ -104,9 +101,6 @@ export default function DashboardPage() {
         {tab === 'systems' && <SafetySystems />}
         {tab === 'methods' && <MethodsData />}
       </section>
-      <footer className="mt-12 border-t border-line/70 pt-6 text-xs leading-relaxed text-slate-400">
-        Research decision support, not a certified fire-safety rating. PSI does not provide direct lunar/Martian partial-gravity combustion evidence. Catalog metadata, experimental measurements, model estimates and illustrations must not be conflated.
-      </footer>
     </main>
   </>
 }

@@ -16,7 +16,7 @@ import pandas as pd
 
 from backend.config import DATA_DIR
 from backend.data.loader import COLUMNS, load_tests
-from backend.data.registry import REGISTRY, InvestigationInfo
+from backend.data.registry import REGISTRY, InvestigationInfo, psi_source_links
 
 # Columns shown to the model for individual tests, in order of usefulness.
 ROW_COLUMNS = [
@@ -25,6 +25,7 @@ ROW_COLUMNS = [
     'outcome_extinguished', 'k_mm2_s', 'spread_rate_mm_s', 'd_ext_mm', 'burn_time_s', 'test_end', 'flame_type',
     'cool_flame', 'sample_shape', 'heating_level', 'flow_condition', 'net_aging_s', 'record_type', 'test_date',
     'ambient_o2_pct_values', 'fuel_concentrations', 'flames_ignited', 'flow_mode', 'source_ref',
+    'source_file', 'source_url', 'psi_record_url',
 ]
 MEASURED = ['k_mm2_s', 'd_ext_mm', 'burn_time_s', 'spread_rate_mm_s', 'net_aging_s']
 RANGES = ['x_o2', 'burner_x_o2', 'x_co2', 'x_he', 'pressure_kpa', 'flow_cm_s', 'd0_mm', 'thickness_mm']
@@ -115,6 +116,7 @@ def _summary(investigation_id: str, part: pd.DataFrame) -> dict[str, Any]:
     summary: dict[str, Any] = {
         'source_id': _source_id(info), 'investigation_id': investigation_id, 'title': info.title,
         'status': info.status, 'psi_id': info.psi_id, 'doi': info.doi,
+        'source_files': sorted(set(part['source_file'].dropna().astype(str))) if 'source_file' in part else [],
     }
     if len(part) and 'record_type' in part:
         other = part[part['record_type'].ne('test')]
@@ -143,10 +145,12 @@ def _summary(investigation_id: str, part: pd.DataFrame) -> dict[str, Any]:
 def _record(summary: dict[str, Any]) -> dict[str, Any]:
     """Evidence record the orchestrator can verify and cite."""
     info = REGISTRY[summary['investigation_id']]
-    facts = {k: v for k, v in summary.items() if k not in ('source_id', 'investigation_id', 'title', 'doi')}
+    facts = {k: v for k, v in summary.items() if k not in ('source_id', 'investigation_id', 'title', 'doi', 'source_files')}
     provenance = {'source_ref': f'NASA PSI {info.psi_id} experimental table' if info.psi_id else 'investigation registry'}
-    if info.doi:
-        provenance['url'] = f'https://doi.org/{info.doi}'
+    links = psi_source_links(info.psi_id)
+    provenance.update({k: v for k, v in links.items() if k in ('url', 'psi_record_url')})
+    if summary.get('source_files'):
+        provenance['source_file'] = ', '.join(summary['source_files'])
     return {'source_id': summary['source_id'], 'source_title': f'{info.title} ({info.investigation_id})',
             'section': 'NASA PSI test data' if summary.get('n_tests') else 'investigation catalog',
             'text': str(facts), 'provenance': provenance}

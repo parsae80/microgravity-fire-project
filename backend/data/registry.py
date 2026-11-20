@@ -223,11 +223,16 @@ REGISTRY = {item.investigation_id: item for item in [
        objective='Use an electric field acting on the ions in flames to mimic partial gravity.',
        notes='Electric field emulates buoyancy; this is not direct partial-gravity data.', **_ACME),
     _i('ACME-CLD', 'ACME Coflow Laminar Diffusion Flame', 'gaseous', 'ACME / CIR', ('prevention',),
-       source_refs=[_SLICE],
-       objective='Coflow laminar diffusion flame study; SLICE was its precursor in the SPICE hardware.',
-       notes='Only mentioned in the SLICE fact sheet. ' + _VERIFY, **_ACME),
+       source_refs=[_SLICE], fuels=('methane', 'ethylene'),
+       objective='Characterize weak coflow diffusion flames of methane and ethylene (flame shape, lift-off height, '
+                 'temperature, extinction limits and sooting) as velocity and fuel dilution change, to test '
+                 'computational models (PSI-21).',
+       notes='SLICE, run in the SPICE flow duct, was its precursor. PSI gives results per test day.', **_ACME),
     _i('ACME-Flame-Design', 'ACME Flame Design', 'gaseous', 'ACME / CIR', ('prevention',),
-       notes='One of the six ACME experiments. ' + _VERIFY, **_ACME),
+       objective='Find the soot-inception limits of normal and inverse spherical diffusion flames of ethylene and '
+                 'methane, and how flow rate, stoichiometry, inert dilution (N₂ or CO₂) and pressure change flame '
+                 'temperature, size and soot (PSI-10).',
+       notes='One of the six ACME experiments; "inverse" flames have oxidizer flowing from the burner into fuel.', **_ACME),
     _i('ACME-s-Flame', 'ACME Structure and Response of Spherical Diffusion Flames', 'gaseous', 'ACME / CIR',
        ('prevention',), notes='One of the six ACME experiments. ' + _VERIFY, **_ACME),
 
@@ -304,5 +309,35 @@ DOIS = {'FLEX': '10.60555/mbq8-0451', 'FLEX-2': '10.60555/byp8-h018', 'CFI': '10
         'BASS': '10.60555/58h4-dy80', 'BASS-II': '10.60555/4qc4-de67', 'Saffire-I': '10.60555/0t15-1z43',
         'Saffire-II': '10.60555/2chp-m469', 'Saffire-III': '10.60555/040q-4h36', 'ACME-BRE': '10.60555/vb93-3y72',
         'ACME-CFI-G': '10.60555/cyt1-kh64', 'SAME': '10.60555/gd4k-8h62', 'SAME-R': '10.60555/2np7-jv14',
-        'DAFT': '10.60555/ztgj-d202', 'DAFT-2': '10.60555/ztgj-d202'}
+        'DAFT': '10.60555/ztgj-d202', 'DAFT-2': '10.60555/ztgj-d202',
+        'ACME-Flame-Design': '10.60555/w4zy-bt45', 'ACME-CLD': '10.60555/23e1-9950',
+        'ACME-E-FIELD': '10.60555/se5a-8c73', 'SPICE': '10.60555/9kbh-e962'}
 REGISTRY = {key: replace(info, psi_id=PSI_IDS.get(key), doi=DOIS.get(key)) for key, info in REGISTRY.items()}
+
+
+def psi_source_links(psi_id: str | None) -> dict[str, str]:
+    """Return the stable PSI DOI (when known) and the browseable NASA record URL."""
+    if not psi_id:
+        return {}
+    record_url = f'https://psi.nasa.gov/physci/repo/data/investigations/{psi_id}'
+    doi = next((DOIS[inv] for inv, value in PSI_IDS.items()
+                if value == psi_id and inv in DOIS), None)
+    return {
+        'url': f'https://doi.org/{doi}' if doi else record_url,
+        'psi_record_url': record_url,
+        **({'doi': doi} if doi else {}),
+    }
+
+# Test atmosphere stated in mission documents, for investigations whose PSI tables do not record O2 or pressure
+# per test. Used (and labelled) as documented, not measured. Pressure is "ISS cabin ambient" in the documents;
+# its value is the nominal ISS cabin pressure used by the ISS habitat preset (14.7 psi).
+DOCUMENTED_ATMOSPHERE: dict[str, dict] = {
+    'SPICE': {'x_o2': [0.19, 0.24], 'pressure_kpa': 101.325, 'pressure': 'ISS cabin ambient',
+              'note': 'The glovebox was flushed with ISS cabin air between burns; cabin O₂ is held at 19–24%; '
+                      'the glovebox runs about 1.3 mbar below cabin pressure.',
+              'sources': ['SPICE Final Report (2012), PSI-107', 'SPICE Science Verification Report RPT-002 (2007), PSI-107']},
+    'BASS': {'x_o2': [0.21, None], 'pressure_kpa': 101.325, 'pressure': 'ISS cabin ambient',
+             'note': 'Burned in the ISS cabin atmosphere inside the glovebox; testing restricted to 21% O₂ or more; '
+                     'ambient pressure (the requirements list "Shuttle ambient pressure", carried over from SPICE).',
+             'sources': ['BASS Science Requirements Document (2010), PSI-26']},
+}
