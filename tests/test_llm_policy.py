@@ -108,3 +108,34 @@ def test_stream_reports_usage_and_refunds_failures(monkeypatch):
     for _ in range(25):  # failures are refunded, so they never reach the limit
         res = client.post("/api/agent/stream", json={"question": "hello"}, headers=headers)
         assert res.status_code == 200 and '"event": "usage"' in res.text
+
+
+class _Request:
+    def __init__(self, model=None):
+        self.model = model
+
+    def override(self, model):
+        return _Request(model)
+
+
+def test_fallback_skips_failed_models_and_reports_each_error():
+    import asyncio
+    from ai_engine.agents.orchestrator import AllModelsFailed, _model_fallbacks
+
+    tried = []
+
+    async def handler(request):
+        tried.append(request.model)
+        if request.model != "luna":
+            raise RuntimeError(f"{request.model} rate limited")
+        return "answer"
+
+    middleware = _model_fallbacks(["groq1", "groq2", "luna"], ["groq …1", "groq …2", "openai/luna"])
+    assert asyncio.run(middleware.awrap_model_call(_Request(), handler)) == "answer"
+    assert tried == ["groq1", "groq2", "luna"]
+
+    everyone_fails = _model_fallbacks(["groq1", "groq2"], ["groq …1", "groq …2"])
+    with pytest.raises(AllModelsFailed) as exc:
+        asyncio.run(everyone_fails.awrap_model_call(_Request(), handler))
+    assert "groq …1: RuntimeError: groq1 rate limited" in str(exc.value)
+    assert "groq …2: RuntimeError: groq2 rate limited" in str(exc.value)

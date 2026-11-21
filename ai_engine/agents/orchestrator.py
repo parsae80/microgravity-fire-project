@@ -13,7 +13,7 @@ from ai_engine.agents.router import route_question
 from ai_engine.agents.tool_registry import build_tool_registry
 from ai_engine.agents.workflows import build_workflow
 from ai_engine.llm.config import LLMConfig
-from ai_engine.llm.policy import MODEL_CHAIN
+from ai_engine.llm.policy import MODEL_CHAIN, describe
 from ai_engine.llm.provider import LLMProvider
 from ai_engine.rag.interface import ScientificRetriever
 from ai_engine.schemas.agent import AgentRequest, AgentResponse, ToolEvent
@@ -63,6 +63,53 @@ def _tool_errors_as_results() -> Any:
                 return failed(request, exc)
 
     return ToolErrorsAsResults()
+
+
+class AllModelsFailed(RuntimeError):
+    """Every model in the fallback chain failed; the message lists each model's error."""
+
+
+def _model_fallbacks(models: list[Any], labels: list[str]) -> Any:
+    """Middleware that tries each model in order until one answers.
+
+    Unlike LangChain's ModelFallbackMiddleware it logs every failed attempt and, when all fail,
+    raises one error naming each model and its error. Otherwise only the last model's error
+    shows, which hides why the earlier ones (say, Luna) failed.
+    """
+    from langchain.agents.middleware import AgentMiddleware
+    from langgraph.errors import GraphBubbleUp
+
+    def failure(errors: list[str]) -> AllModelsFailed:
+        return AllModelsFailed("All models failed. " + " | ".join(errors))
+
+    def note(errors: list[str], label: str, exc: Exception) -> None:
+        logger.warning("Model %s failed, trying the next one: %s: %s", label, type(exc).__name__, exc)
+        errors.append(f"{label}: {type(exc).__name__}: {str(exc)[:300]}")
+
+    class ModelFallbacks(AgentMiddleware):
+        def wrap_model_call(self, request: Any, handler: Any) -> Any:
+            errors: list[str] = []
+            for model, label in zip(models, labels):
+                try:
+                    return handler(request.override(model=model))
+                except GraphBubbleUp:
+                    raise
+                except Exception as exc:  # noqa: BLE001 - any error moves on to the next model
+                    note(errors, label, exc)
+            raise failure(errors)
+
+        async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+            errors: list[str] = []
+            for model, label in zip(models, labels):
+                try:
+                    return await handler(request.override(model=model))
+                except GraphBubbleUp:
+                    raise
+                except Exception as exc:  # noqa: BLE001
+                    note(errors, label, exc)
+            raise failure(errors)
+
+    return ModelFallbacks()
 
 
 def _parse_json(content: Any) -> Any:
@@ -186,8 +233,7 @@ class AgentOrchestrator:
                 models.append(provider.as_langchain_model())
             model = models[0]
             if len(models) > 1:
-                from langchain.agents.middleware import ModelFallbackMiddleware
-                middleware.append(ModelFallbackMiddleware(*models[1:]))
+                middleware.append(_model_fallbacks(models, [describe(c) for c in chain]))
         else:
             self.provider.validate(require_tools=True)
             model = self.provider.as_langchain_model()
