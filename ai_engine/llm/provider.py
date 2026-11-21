@@ -79,6 +79,9 @@ class LLMProvider:
             "temperature": self.config.temperature,
             "timeout": self.config.request_timeout,
             "num_retries": self.config.max_retries,
+            # Drop settings a model rejects instead of failing the request, e.g. reasoning models
+            # such as gpt-6-luna accept only temperature=1 and reject the default of 0.
+            "drop_params": True,
             **kwargs,
         }
         if self.config.provider == "ollama":
@@ -136,7 +139,8 @@ class LLMProvider:
             chat_class = _NoReasoningHistoryChatLiteLLM
 
         args = {"model": self.litellm_model, "temperature": self.config.temperature,
-                "timeout": self.config.request_timeout, "max_retries": self.config.max_retries}
+                "timeout": self.config.request_timeout, "max_retries": self.config.max_retries,
+                "model_kwargs": {"drop_params": True}}  # see _completion_args
         if self.config.provider == "ollama":
             args["api_base"] = self.config.ollama_base_url
         elif self.config.api_key:
