@@ -1,6 +1,28 @@
-# Prometheus: AI-Powered Fire Safety Insights
+# Prometheus: AI-Powered Fire Safety Insights for Space Habitats
 
-Research dashboard for NASA microgravity combustion investigations, with a Next.js frontend, a FastAPI backend and a scientific AI agent (Prometheus AI). Built for the NASA Space Apps 2026 challenge *Flame in Freefall*.
+[![NASA Space Apps 2026](https://img.shields.io/badge/NASA%20Space%20Apps-2026-0b3d91)](https://www.spaceappschallenge.org/)
+[![Live demo](https://img.shields.io/badge/demo-prometheus--project.si-ff7a3d)](https://prometheus-project.si/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Next.js](https://img.shields.io/badge/Next.js-14-black)
+![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688)
+![LangGraph](https://img.shields.io/badge/LangGraph-AI%20agent-1c3c3c)
+
+**Fire doesn't rise in space.** Prometheus turns decades of NASA microgravity combustion experiments into fire-safety evidence for the spacecraft, Moon bases and Mars habitats we are about to build. It is an open-source research dashboard with an evidence-grounded AI agent, built for the NASA Space Apps Challenge 2026 challenge *Flame in Freefall*.
+
+**Live demo: [prometheus-project.si](https://prometheus-project.si/)**
+
+![Prometheus story page: "Fire doesn't rise in space."](docs/images/prometheus-home.png)
+
+## What it does
+
+- **Explores NASA PSI data:** 28 combustion investigations from NASA's Physical Sciences Informatics (PSI) database (FLEX, FLEX-2, CFI, BASS, SPICE, ACME, Saffire and more), with 1,939 cleaned test records grouped by the hardware that produced them.
+- **Fire-safety insights:** measured evidence for the three steps of spacecraft fire safety: prevention, detection and suppression.
+- **Mission relevance ranking:** ranks investigations for the ISS, a lunar base, a pressurized rover or a Mars base, using each habitat's oxygen level and pressure, and shows where no evidence exists yet.
+- **Prometheus AI:** a scientific chat agent (LangChain, LangGraph, LiteLLM) that searches the PSI data and research documents and cites its sources.
+- **Data for modeling:** extracts PSI tables or analyzes your own uploaded data, and checks predictions against real tests.
+- **Interactive story:** a scroll-driven explainer with a live 3D flame, real NASA droplet-flame footage from the International Space Station and an animated night sky.
+
+**Keywords:** microgravity combustion, spacecraft fire safety, NASA Space Apps Challenge, NASA PSI, flame in microgravity, lunar habitat, Mars habitat, space exploration, AI agent, retrieval-augmented generation (RAG), scientific data visualization.
 
 ## Structure
 
